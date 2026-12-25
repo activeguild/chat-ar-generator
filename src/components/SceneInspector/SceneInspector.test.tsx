@@ -1,13 +1,14 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
 import { OpenFolds } from '../../../test/OpenFolds';
 import type { Ar360Config } from '../../lib/ar360/config';
 import { draftErrors } from '../../lib/ar360/editing';
 import { SCENES } from '../../lib/ar360/scenes';
 import type { UploadedImage } from '../../lib/projects/types';
+import { playSoundSample, stopSoundSample } from '../../lib/ui/soundSample';
 import { FoldProvider } from '../FoldGroup/FoldGroup';
 import {
   SceneHierarchy,
@@ -23,6 +24,8 @@ vi.mock('../PhotoSample/PhotoSample', () => ({
     <div role="img" aria-label="撮った写真の見本" data-background={background} />
   ),
 }));
+
+vi.mock('../../lib/ui/soundSample', () => ({ playSoundSample: vi.fn(), stopSoundSample: vi.fn() }));
 
 let latest: Ar360Config = editConfig;
 
@@ -70,6 +73,44 @@ const object = (index: number): SceneSelection => ({ kind: 'object', index });
 const section = (name: SceneSection): SceneSelection => ({ kind: 'section', section: name });
 
 const BEACH = { type: 'scene' as const, scene: 'beach-day' as const };
+
+/** 「機能」から始まり、「背景」と行き来できる編集画面。onChange には、環境音と、別の 1 回分にするかを渡す */
+function SoundEditor({
+  sound,
+  onChange,
+}: {
+  sound?: 'waves';
+  onChange: (sound: string | undefined, separate?: boolean) => void;
+}) {
+  const [config, setConfig] = useState<Ar360Config>({
+    ...editConfig,
+    features: { ...editConfig.features, ...(sound && { ambientSound: sound }) },
+  });
+  const [selection, setSelection] = useState<SceneSelection>(section('features'));
+  return (
+    <FoldProvider>
+      <button type="button" onClick={() => setSelection(section('background'))}>
+        背景へ
+      </button>
+      <button type="button" onClick={() => setSelection(section('features'))}>
+        機能へ
+      </button>
+      <SceneInspector
+        projectId="p1"
+        config={config}
+        uploads={editUploads}
+        errors={[]}
+        originalBackground={null}
+        selection={selection}
+        onChange={(next, separate) => {
+          onChange(next.features.ambientSound, separate);
+          setConfig(next);
+        }}
+        onUpload={vi.fn()}
+      />
+    </FoldProvider>
+  );
+}
 
 describe('SceneInspector', () => {
   it('選んだオブジェクトの大きさを、ほかのオブジェクトにもそろえる', async () => {
@@ -472,11 +513,103 @@ describe('SceneInspector', () => {
     expect(screen.queryByRole('checkbox', { name: '押すと説明を出す' })).toBeNull();
   });
 
-  it('環境音を選べ、編集画面では鳴らないことと、音のボタンのすすめを添える（ar360-ambient-sound.md の R8）', async () => {
+  describe('環境音を聞いて選ぶ（editor-sound-samples.md）', () => {
+    const FOLD = '環境音を聞いて選ぶ';
+    const list = () => within(screen.getByRole('list', { name: '環境音の見本' }));
+    const chosen = () =>
+      list()
+        .getAllByRole('button', { pressed: true })
+        .map((b) => b.textContent);
+    const onChange = vi.fn();
+
+    const click = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+
+    beforeEach(() => {
+      vi.mocked(playSoundSample).mockReset().mockReturnValue(true);
+      vi.mocked(stopSoundSample).mockReset();
+      onChange.mockReset();
+    });
+
+    it('始めは閉じていて、開くと選択欄と同じ順に並び、いまの音を示す（R1・R2）', async () => {
+      render(<SoundEditor onChange={onChange} />);
+      expect(screen.getByRole('button', { name: FOLD, expanded: false })).toBeInTheDocument();
+      expect(screen.queryByRole('list', { name: '環境音の見本' })).toBeNull();
+      await click(FOLD);
+      const items = list().getAllByRole('listitem');
+      expect(items.map((li) => li.textContent)).toEqual(
+        optionTexts(screen.getByLabelText('環境音')),
+      );
+      expect(chosen()).toEqual(['なし']);
+      expect(
+        items.map((li) => within(li).queryByRole('button', { name: /を聞く$/ }) !== null),
+      ).toEqual([false, ...Array(10).fill(true)]);
+    });
+
+    it('聞いても設定は変わらず、名前を押すと、鳴らしたまま別の 1 回分として変わる（R3・R4・R5）', async () => {
+      render(<SoundEditor onChange={onChange} />);
+      await click(FOLD);
+      await click('「風鈴」を聞く');
+      expect(playSoundSample).toHaveBeenCalledExactlyOnceWith('windchime', expect.any(Function));
+      expect(onChange).not.toHaveBeenCalled();
+      await click('風鈴');
+      await click('波');
+      expect(onChange.mock.calls).toEqual([
+        ['windchime', true],
+        ['waves', true],
+      ]);
+      expect(chosen()).toEqual(['波']);
+      expect(screen.getByLabelText('環境音')).toHaveValue('waves');
+      expect(stopSoundSample).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: '「風鈴」を止める' })).toBeEnabled();
+    });
+
+    it('いまの音を押しても、何も知らせない（R5）', async () => {
+      render(<SoundEditor sound="waves" onChange={onChange} />);
+      await click(FOLD);
+      await click('波');
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['欄を閉じる', FOLD],
+      ['ほかの項目へ移る', '背景へ'],
+    ])('%s と、鳴っている音を止める（R4）', async (_, name) => {
+      render(<SoundEditor onChange={onChange} />);
+      await click(FOLD);
+      await click('「波」を聞く');
+      await click(name);
+      expect(stopSoundSample).toHaveBeenCalledTimes(1);
+    });
+
+    it('ほかの項目へ移って戻っても、開いたまま（R6）', async () => {
+      render(<SoundEditor onChange={onChange} />);
+      await click(FOLD);
+      await click('背景へ');
+      expect(screen.queryByRole('button', { name: FOLD })).toBeNull();
+      await click('機能へ');
+      expect(screen.getByRole('button', { name: FOLD, expanded: true })).toBeInTheDocument();
+    });
+
+    it('選ぶと出る添え書きは見本より下。上に出ると見本がずれ、続けて押すと隣の「聞く」に当たる（R1）', async () => {
+      render(<SoundEditor onChange={vi.fn()} />);
+      await click(FOLD);
+      await click('波');
+      const samples = screen.getByRole('list', { name: '環境音の見本' });
+      for (const text of [/^3D ビューでは鳴りません/, /^音を消せるように/]) {
+        expect(samples.compareDocumentPosition(screen.getByText(text))).toBe(
+          Node.DOCUMENT_POSITION_FOLLOWING,
+        );
+      }
+    });
+  });
+
+  it('環境音を選べ、3D ビューでは鳴らないことと、音のボタンのすすめを添える（ar360-ambient-sound.md の R8・editor-sound-samples.md の R8）', async () => {
     const { unmount } = render(<Harness start={section('features')} />);
     const field = screen.getByLabelText('環境音');
-    const silent = '編集画面では鳴りません。書き出したページで体験を始めると流れます';
+    const silent = '3D ビューでは鳴りません。書き出したページで体験を始めると流れます';
     const advice = '音を消せるように、体験中の UI で「音のボタン」を出すのがおすすめです';
+    /** 「なし」の間は、見本の位置が動かないよう、見えない文の場所だけを空けておく */
+    const notes = () => screen.getByText(silent).parentElement;
     expect(field).toHaveValue('none');
     expect([...field.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
       'なし',
@@ -491,16 +624,16 @@ describe('SceneInspector', () => {
       'セミの声',
       '風鈴',
     ]);
-    expect(screen.queryByText(silent)).toBeNull();
-    expect(screen.queryByText(advice)).toBeNull();
+    expect(notes()).toHaveClass('notes', 'reserved');
+    expect(notes()).toContainElement(screen.getByText(advice));
     await userEvent.selectOptions(field, '波');
     expect(latest.features).toEqual({ ...editConfig.features, ambientSound: 'waves' });
-    expect(screen.getByText(silent)).toBeInTheDocument();
-    expect(screen.getByText(advice)).toBeInTheDocument();
+    expect(notes()).not.toHaveClass('reserved');
+    expect(notes()).toContainElement(screen.getByText(advice));
     await userEvent.selectOptions(field, 'なし');
     expect(latest.features).toEqual({ ...editConfig.features, ambientSound: 'none' });
-    expect(screen.queryByText(silent)).toBeNull();
-    expect(screen.queryByText(advice)).toBeNull();
+    expect(notes()).toHaveClass('notes', 'reserved');
+    expect(notes()).toContainElement(screen.getByText(advice));
     unmount();
     const withButton: Ar360Config = {
       ...editConfig,
@@ -508,7 +641,7 @@ describe('SceneInspector', () => {
       ui: { ...editConfig.ui, sound: 'bottom' },
     };
     render(<Harness initial={withButton} start={section('features')} />);
-    expect(screen.getByText(silent)).toBeInTheDocument();
+    expect(notes()).not.toHaveClass('reserved');
     expect(screen.queryByText(advice)).toBeNull();
   });
 
