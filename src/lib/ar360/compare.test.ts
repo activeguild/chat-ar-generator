@@ -161,7 +161,12 @@ describe('境目を動かす（lp-compare.md の R3・R4）', () => {
     startLpCompare();
   });
 
-  const send = (type: string, x: number, y = 0, init: { button?: number } & Partial<PointerEventInit> = {}) => {
+  const send = (
+    type: string,
+    x: number,
+    y = 0,
+    init: { button?: number } & Partial<PointerEventInit> = {},
+  ) => {
     const { button = 0, ...pointer } = init;
     const event = new MouseEvent(type, { clientX: x, clientY: y, button, bubbles: true });
     Object.assign(event, { pointerId: 1, isPrimary: true, pointerType: 'touch', ...pointer });
@@ -219,6 +224,24 @@ describe('境目を動かす（lp-compare.md の R3・R4）', () => {
     send('pointercancel', 76, 58);
     send('pointermove', 170, 58);
     expect(at()).toBe('');
+  });
+
+  it('横にぶれて動き出した後でも、ブラウザがスクロールに使ったら、押す前の境目に戻す', () => {
+    send('pointerdown', 170, 50);
+    send('pointermove', 164, 48);
+    expect(at()).toBe('72%');
+    send('pointercancel', 164, 40);
+    expect(at()).toBe('50%');
+    expect(range().value).toBe('50');
+    expect(range().getAttribute('aria-valuetext')).toBe('左の写真が 50% 見えています');
+  });
+
+  it('出だしが縦にぶれても、横になぞれば付いてくる', () => {
+    send('pointerdown', 170, 50);
+    send('pointermove', 168, 45);
+    expect(at()).toBe('');
+    send('pointermove', 70, 45);
+    expect(at()).toBe('25%');
   });
 
   it('縦に動かして離したときも、押したことにしない', () => {

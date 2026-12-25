@@ -1856,6 +1856,15 @@ body:not(.by-pointer) .lp-share button:focus-visible {
   box-shadow:
     0 0 0 3px var(--ink),
     0 0 0 6px var(--card);
+  /* ハイコントラストの表示では影が消える。ふだんは見えない */
+  outline: 3px solid transparent;
+  outline-offset: 3px;
+}
+@media (forced-colors: active) {
+  .lp-compare i::after {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
 }
 .lp-compare figcaption {
   margin-top: 6px;

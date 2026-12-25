@@ -8,40 +8,48 @@ const SLOP = 4;
 export function startLpCompare() {
   for (const frame of document.querySelectorAll('.lp-compare-frame')) {
     const range = frame.querySelector('input');
+    let at = Number(range.value);
     const show = (percent) => {
+      at = percent;
       frame.style.setProperty('--at', `${percent}%`);
       range.setAttribute('aria-valuetext', `左の写真が ${Math.round(percent)}% 見えています`);
+    };
+    const move = (percent) => {
+      range.value = `${percent}`;
+      show(percent);
     };
     // Safari のスライダーは、つまみからなぞらないと動かないので、枠のほうで受ける
     const moveTo = (x) => {
       const { left, width } = frame.getBoundingClientRect();
-      const percent = Math.min(100, Math.max(0, ((x - left) / width) * 100));
-      range.value = `${percent}`;
-      show(percent);
+      move(Math.min(100, Math.max(0, ((x - left) / width) * 100)));
     };
     let pressed = null;
     frame.addEventListener('pointerdown', (e) => {
       if (!e.isPrimary || e.button !== 0) return;
-      pressed = { id: e.pointerId, x: e.clientX, y: e.clientY, moving: e.pointerType === 'mouse' };
+      const mouse = e.pointerType === 'mouse';
+      pressed = { id: e.pointerId, x: e.clientX, y: e.clientY, from: at, moving: mouse, tap: true };
       // 枠の外へはみ出しても、離すまで付いてくるようにする
       frame.setPointerCapture(e.pointerId);
-      if (pressed.moving) moveTo(e.clientX);
+      if (mouse) moveTo(e.clientX);
     });
     frame.addEventListener('pointermove', (e) => {
       if (pressed?.id !== e.pointerId) return;
       const dx = Math.abs(e.clientX - pressed.x);
       const dy = Math.abs(e.clientY - pressed.y);
-      if (!pressed.moving && dx >= SLOP && dx > dy) pressed.moving = true;
+      if (dx >= SLOP || dy >= SLOP) pressed.tap = false;
+      // 出だしが縦にぶれただけのこともあるので、横の動きが勝つのを待つ
+      if (dx >= SLOP && dx > dy) pressed.moving = true;
       if (pressed.moving) moveTo(e.clientX);
-      // 縦に動かしたら、離しても押したことにしない
-      else if (dy >= SLOP) pressed = null;
     });
     frame.addEventListener('pointerup', (e) => {
       if (pressed?.id !== e.pointerId) return;
-      if (!pressed.moving) moveTo(e.clientX);
+      if (pressed.tap) moveTo(e.clientX);
       pressed = null;
     });
-    frame.addEventListener('pointercancel', () => {
+    // ブラウザが縦のスクロールに使った。横にぶれて動いた分は、押す前に戻す
+    frame.addEventListener('pointercancel', (e) => {
+      if (pressed?.id !== e.pointerId) return;
+      if (pressed.moving) move(pressed.from);
       pressed = null;
     });
     range.addEventListener('input', () => show(Number(range.value)));
