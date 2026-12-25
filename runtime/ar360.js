@@ -3,7 +3,15 @@
 // ページの DOM（開始画面・HUD・ボタン）は index.html 側にあり、ここでは id で参照する。
 import { createAmbient } from './ambient.js';
 import { createSoundGate, playAmbientSound } from './ambient-sound.js';
-import { canSound, keepSoundAwake, onComeBack, soundWhenAwake } from './come-back.js';
+import {
+  cameraOnReturn,
+  canSound,
+  isLive,
+  keepSoundAwake,
+  onReturn,
+  soundWhenAwake,
+  wakeSound,
+} from './come-back.js';
 import { createContextGuard } from './context-lost.js';
 import { createFramePace } from './frame-pace.js';
 import { createLookHint } from './look-hint.js';
@@ -1747,7 +1755,7 @@ export function startAr360(THREE, config) {
     }
     knock(o);
     // 見つけたときは markFound が弾けさせるので、重ねて出さない
-    if (!markFound(o)) burstFrom(o);
+    if (!markFound(o, true)) burstFrom(o);
   }
 
   // ---------- 「見つけた」判定 ----------
@@ -1808,7 +1816,7 @@ export function startAr360(THREE, config) {
     setLabel(o, o.labelText ? `× ${o.labelText}` : '×');
   }
   // 新しく見つけたら true
-  function markFound(o) {
+  function markFound(o, pressed = false) {
     if (!features.findGame || o.found || !isTurn(o)) return false;
     setOrderGuide('');
     o.found = true;
@@ -1821,7 +1829,7 @@ export function startAr360(THREE, config) {
     o.mesh.getWorldPosition(tmpV);
     sparks.spawn(tmpV, 70, 2.2, o.color, 1.0, 1.5);
     burstFrom(o);
-    foundSound(o);
+    foundSound(o, pressed);
     showCount();
     if (navigator.vibrate) navigator.vibrate(30);
     if (foundCount === total) {
@@ -2028,7 +2036,7 @@ export function startAr360(THREE, config) {
       // 体験画面のプレビューでは、音の準備（最初に画面を押したとき）より先にボタンで消せる
       master.gain.value = soundOn ? 0.7 : 0;
       master.connect(actx.destination);
-      actx.resume();
+      wakeSound(actx);
       keepSoundAwake(actx);
       noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate);
       const d = noiseBuf.getChannelData(0);
@@ -2086,8 +2094,10 @@ export function startAr360(THREE, config) {
     tone(p, o.freq, t, 0.7, 0.45);
     tone(p, o.freq * 2, t, 0.35, 0.12);
   }
-  function foundSound(o) {
+  function foundSound(o, pressed) {
     if (!features.spatialAudio) return;
+    // 見つめた・近づいただけのときは、止められた音を戻さない（イヤホンを抜いた人の周りに、急に音が出る）
+    if (!pressed && !canSound(actx)) return;
     soundWhenAwake(actx, () => {
       const p = objPanner(o);
       const t = actx.currentTime;
@@ -2151,7 +2161,7 @@ export function startAr360(THREE, config) {
       // 体験画面のプレビューでは、画面を押す前にキーだけで「音あり」にできる。
       // 開始画面の裏にあるボタンも Tab で選べるので、体験を始める前は鳴らさない
       if (soundOn && $('start').style.display === 'none') initAudio();
-      if (actx && soundOn) actx.resume();
+      if (actx && soundOn) wakeSound(actx);
       if (soundOn) soundGate?.reopen();
       $('snd').setAttribute('aria-pressed', String(soundOn));
       $('snd').textContent = soundOn ? '音あり' : '音なし';
@@ -2558,33 +2568,49 @@ export function startAr360(THREE, config) {
   const CAMERA_REFUSED =
     'カメラを使えませんでした。ブラウザの設定でカメラを許可し、ほかのアプリがカメラを使っていないか確かめてから、もう一度押してください。';
   let wantsCam = false;
-  /** 背景の切り替えの「カメラ」。初めて押したときに許可を求める */
+  let opening = false;
+  let lostCam = false; // 映していたカメラを、端末に切られた。開き直せなかったら、次に戻ったときに試し直す
+  let cameBack = false; // 開くのを待つ間に、また別のアプリへ移って戻った
+  const cameraStream = () => $('cam')?.srcObject ?? null;
+  /** 背景の切り替えの「カメラ」。初めて押したときに許可を求め、端末に切られていたら開き直す */
   async function chooseCamera() {
     wantsCam = true;
-    if (!camOk) {
+    if (opening) return;
+    if (!isLive(cameraStream())) {
       const button = $('mCam');
+      opening = true;
+      lostCam ||= camOk;
+      camOk = false;
+      // 開き直す間も、真っ黒な背景を見せない・撮らせない
+      setBg('pano');
       button.disabled = true;
-      const opened = await openCamera();
+      do {
+        cameBack = false;
+        await openCamera();
+      } while (cameBack && wantsCam && !isLive(cameraStream()));
       button.disabled = false;
+      opening = false;
+      if (camOk) lostCam = false;
       // 許可の答えを待つ間に「360度画像」を押していたら、後から勝手に替えない
-      cameraGuide = opened || !wantsCam ? '' : CAMERA_REFUSED;
+      cameraGuide = camOk || !wantsCam ? '' : CAMERA_REFUSED;
       showGuide();
     }
     setBg(camOk && wantsCam ? 'cam' : 'pano');
   }
-
-  // 戻ったときに、止まった映像を流し直す。別のアプリがカメラを使うと、端末がカメラを切ることがある
-  onComeBack(() => {
-    const video = $('cam');
-    if (!camOk || !wantsCam) return;
-    if (video.srcObject.getVideoTracks().every((track) => track.readyState === 'live')) {
-      video.play().catch((err) => console.warn(err));
+  onReturn((pressed) => {
+    if (opening) {
+      if (!pressed) cameBack = true;
       return;
     }
-    camOk = false;
-    // 開き直す間も、真っ黒な背景を見せない・撮らせない
-    setBg('pano');
-    chooseCamera().catch((err) => console.error(err));
+    const next = cameraOnReturn({
+      wants: wantsCam,
+      stream: cameraStream(),
+      lost: lostCam,
+      pressed,
+    });
+    if (next === 'open') chooseCamera().catch((err) => console.error(err));
+    const video = $('cam');
+    if (next === 'play' && video.paused) video.play().catch((err) => console.warn(err));
   });
 
   // カメラの無い端末・HTTPS でないページでは、押しても使えないので押せなくする

@@ -62,6 +62,9 @@ describe('ランタイムが読むファイル', () => {
     // 写真に QR コードを入れるときだけ読む（docs/specs/photo-qr.md）
     expect(await importsOf('photo-qr-load.js', /QR_SCRIPT = '\.\/([\w-]+\.js)'/g)).toEqual(lazy);
     expect(await readdir(outputDir)).toEqual(expect.arrayContaining([...imports, ...lazy]));
+    // 順に読むファイルは、先に読ませておく
+    const html = await readFile(join(outputDir, 'index.html'), 'utf8');
+    for (const file of imports) expect(html).toContain(String(file));
   });
 
   it('画像トラッキングの生成ページのフォルダに、image-tracking.js が読むファイルがすべて入る', async () => {
@@ -95,6 +98,9 @@ describe('ランタイムが読むファイル', () => {
     const lazy = await importsOf('open-on-phone.js', /QR_SCRIPT = '\.\/([\w-]+\.js)'/g);
     expect(lazy).toEqual(['qrcode.js']);
     expect(await readdir(outputDir)).toEqual(expect.arrayContaining([...imports, ...lazy]));
+    // 順に読むファイルは、先に読ませておく
+    const html = await readFile(join(outputDir, 'index.html'), 'utf8');
+    for (const file of imports) expect(html).toContain(String(file));
   });
 
   it('編集画面（/editor/）は、どのランタイムが読むファイルも返す', async () => {

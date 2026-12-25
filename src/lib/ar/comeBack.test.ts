@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  cameraOnReturn,
   canSound,
   createPlayback,
   keepSoundAwake,
-  onComeBack,
+  onReturn,
   soundWhenAwake,
 } from '../../../runtime/come-back.js';
 
@@ -28,6 +29,7 @@ const press = () => window.dispatchEvent(new Event('pointerup'));
 class FakeMedia extends EventTarget {
   paused = true;
   ended = false;
+  currentTime = 0;
   play = vi.fn(async () => {
     this.paused = false;
     this.ended = false;
@@ -56,13 +58,26 @@ describe('動画・声（ar-come-back.md の R1〜R3）', () => {
     const { el, play, playback } = open();
     playback.start(el);
     expect(play.mock.calls).toEqual([[el]]);
+    el.currentTime = 3;
     setHidden(true);
     expect(el.paused).toBe(true);
     press();
     expect(el.paused).toBe(true);
     setHidden(false);
     expect(el.paused).toBe(false);
+    expect(el.currentTime).toBe(3);
     expect(play).toHaveBeenCalledTimes(2);
+  });
+
+  it('drop したものは、戻っても押しても流さない', () => {
+    const { el, play, playback } = open();
+    playback.start(el);
+    el.paused = true;
+    playback.drop(el);
+    setHidden(true);
+    setHidden(false);
+    press();
+    expect(play).toHaveBeenCalledTimes(1);
   });
 
   it('隠れる前に端末が止めていても、戻ったら流す', () => {
@@ -222,17 +237,39 @@ describe('soundWhenAwake（押した結果の音）', () => {
   });
 });
 
-describe('onComeBack', () => {
-  it('戻ったときだけ呼び、やめると呼ばない', () => {
+describe('360 度のカメラ（R5）', () => {
+  const stream = (...states: string[]) => ({
+    getVideoTracks: () => states.map((readyState) => ({ readyState })),
+  });
+  const live = stream('live');
+  const dead = stream('ended');
+  it.each([
+    ['「360度画像」にしている', { wants: false, stream: dead, lost: true, pressed: false }, 'none'],
+    ['映像があり、戻った', { wants: true, stream: live, lost: false, pressed: false }, 'play'],
+    ['映像があり、押した', { wants: true, stream: live, lost: false, pressed: true }, 'play'],
+    ['切られていて、戻った', { wants: true, stream: dead, lost: false, pressed: false }, 'open'],
+    ['切られていて、押した', { wants: true, stream: dead, lost: false, pressed: true }, 'none'],
+    ['開き直せずに、また戻った', { wants: true, stream: null, lost: true, pressed: false }, 'open'],
+    ['初めの許可を断った', { wants: true, stream: null, lost: false, pressed: false }, 'none'],
+  ])('%s', (_, now, next) => {
+    expect(cameraOnReturn(now)).toBe(next);
+  });
+});
+
+describe('onReturn', () => {
+  it('戻ったときと押したときに、押したかを渡して呼ぶ。やめると呼ばない', () => {
     const back = vi.fn();
-    const stop = onComeBack(back);
+    const stop = onReturn(back);
     setHidden(true);
+    press();
     expect(back).not.toHaveBeenCalled();
     setHidden(false);
-    expect(back).toHaveBeenCalledTimes(1);
+    press();
+    expect(back.mock.calls).toEqual([[false], [true]]);
     stop();
     setHidden(true);
     setHidden(false);
-    expect(back).toHaveBeenCalledTimes(1);
+    press();
+    expect(back).toHaveBeenCalledTimes(2);
   });
 });

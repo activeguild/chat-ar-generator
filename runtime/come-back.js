@@ -3,34 +3,47 @@
  * スマホのブラウザは、隠れたページの動画・声・音・カメラの映像を止め、戻っても自分では流し直さない
  */
 
-/** ページが隠れて、戻ったときに呼ぶ。返した関数を呼ぶと、見るのをやめる */
-export function onComeBack(back) {
+/**
+ * 戻ったときと、画面を押したとき（端末が、押すまで流させないことがある）に、back(押したか) を呼ぶ。
+ * 返した関数を呼ぶと、見るのをやめる
+ */
+export function onReturn(back) {
   const update = () => {
-    if (!document.hidden) back();
+    if (!document.hidden) back(false);
+  };
+  const press = () => {
+    if (!document.hidden) back(true);
   };
   document.addEventListener('visibilitychange', update);
-  return () => document.removeEventListener('visibilitychange', update);
-}
-
-/** 戻ったときと、画面を押したとき（端末が、押すまで音を戻させないことがある）に呼ぶ */
-function onReturn(back) {
-  const press = () => {
-    if (!document.hidden) back();
-  };
-  const stopWatching = onComeBack(back);
   window.addEventListener('pointerup', press);
   return () => {
-    stopWatching();
+    document.removeEventListener('visibilitychange', update);
     window.removeEventListener('pointerup', press);
   };
 }
 
+/** カメラの映像が、端末に切られていないか */
+export const isLive = (stream) =>
+  stream?.getVideoTracks().every((track) => track.readyState === 'live') ?? false;
+
+/**
+ * 戻ったとき・画面を押したときに、背景のカメラをどうするか。play は止まった映像を流す、open は開き直す。
+ * lost は、映していたカメラを切られたまま、開き直せていないか。押すたびに許可を求めないよう、開き直すのは戻ったときだけ
+ */
+export function cameraOnReturn({ wants, stream, lost, pressed }) {
+  if (!wants) return 'none';
+  if (isLive(stream)) return 'play';
+  return !pressed && (stream || lost) ? 'open' : 'none';
+}
+
+/** 音を出せる状態へ戻す。iOS の Safari は、電話などで止めると 'interrupted' にする */
+export function wakeSound(actx) {
+  if (actx.state !== 'running') actx.resume().catch((err) => console.warn(err));
+}
+
 /** 端末に止められた AudioContext を戻す */
 export function keepSoundAwake(actx) {
-  return onReturn(() => {
-    // iOS の Safari は、電話などで止めると 'interrupted' にする
-    if (actx.state !== 'running') actx.resume().catch((err) => console.warn(err));
-  });
+  return onReturn(() => wakeSound(actx));
 }
 
 /** 音を鳴らせるか。止められている間は時計が進まず、その間に鳴らした音は、戻った瞬間にまとめて鳴る */
@@ -76,6 +89,8 @@ export function createPlayback(play) {
       playing.add(el);
       if (!document.hidden) play(el);
     },
+    /** 流れているはずのものから外す。戻っても押しても流さない */
+    drop: (el) => playing.delete(el),
     /** 流れているはずのものを止めて返す。返したものは、start するまで流さない */
     cut() {
       const cut = [...playing].filter((el) => !el.ended);

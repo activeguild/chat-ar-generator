@@ -175,6 +175,8 @@ export function startImageTracking(THREE, config) {
 
   // 点けたままにした画面を元に戻す。3D の準備に失敗したときの案内（showError）からも呼ぶので、その前に置く
   let letScreenSleep = () => {};
+  const media = [];
+  const playback = createPlayback(play);
 
   // ---------- 3D の基本 ----------
   let renderer;
@@ -222,8 +224,6 @@ export function startImageTracking(THREE, config) {
   scene.add(anchor);
 
   // ---------- 音・動画 ----------
-  const media = [];
-  const playback = createPlayback(play);
   let soundOn = true;
   function makeVideo(file, loop) {
     const video = document.createElement('video');
@@ -253,7 +253,10 @@ export function startImageTracking(THREE, config) {
       // 動画を流せない（自動再生を断られた・形式に対応していない）と ended が来ない。動画の後に出すリンクなどが
       // 出ないままにならないよう、すぐに出す。AbortError は見失って止めただけなので出さない
       const cannotPlay = err?.name === 'NotAllowedError' || err?.name === 'NotSupportedError';
-      if (cannotPlay && el === videoPart?.media) revealAfterVideo?.();
+      if (!cannotPlay || el !== videoPart?.media) return;
+      // 後に出す声と、押して流し直した動画の音が重ならないようにする
+      if (parts.some((part) => part.waiting && part.media)) playback.drop(el);
+      revealAfterVideo?.();
     });
   }
   $('snd')?.addEventListener('click', () => {
@@ -1476,6 +1479,9 @@ void main() {
   function showError(kind) {
     letScreenSleep();
     document.body.classList.add('it-error');
+    // 案内の裏で流し続けない。音のボタンも隠れるので、消す手段が無くなる
+    playback.cut();
+    playback.stop();
     aim.hide();
     showTrouble(note, kind, { preview });
   }
