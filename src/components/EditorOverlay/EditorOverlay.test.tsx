@@ -9,9 +9,11 @@ import { stubMatchMedia } from '../../../test/matchMedia';
 import type { Ar360Config } from '../../lib/ar360/config';
 import { cutOutImage } from '../../lib/images/cutOutImage';
 import type { ImageTrackingPart } from '../../lib/imageTracking/config';
+import { playSoundSample, stopSoundSample } from '../../lib/ui/soundSample';
 import { EditorOverlay, NARROW_MESSAGE } from './EditorOverlay';
 
 vi.mock('../../lib/images/cutOutImage', () => ({ cutOutImage: vi.fn() }));
+vi.mock('../../lib/ui/soundSample', () => ({ playSoundSample: vi.fn(), stopSoundSample: vi.fn() }));
 
 type Props = ComponentProps<typeof EditorOverlay>;
 
@@ -1015,6 +1017,83 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     setup({ target: 'scene' });
     await userEvent.click(screen.getByRole('button', { name: '2. 円すい' }));
     expect(screen.getByRole('button', { name: '見本から選ぶ' })).toBeInTheDocument();
+  });
+
+  describe('環境音を聞いて選ぶ（editor-sound-samples.md）', () => {
+    const click = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+    /** 「機能」の欄を開いて「波」を鳴らす */
+    const listen = async () => {
+      stubMatchMedia(true);
+      const view = setup({ target: 'scene' });
+      await click('機能');
+      await click('環境音を聞いて選ぶ');
+      await click('「波」を聞く');
+      vi.mocked(stopSoundSample).mockClear();
+      return view;
+    };
+
+    beforeEach(() => {
+      let onStop: (() => void) | undefined;
+      vi.mocked(playSoundSample)
+        .mockReset()
+        .mockImplementation((_, stopped) => {
+          onStop = stopped;
+          return true;
+        });
+      vi.mocked(stopSoundSample)
+        .mockReset()
+        .mockImplementation(() => onStop?.());
+    });
+
+    it('3D ビューに触れたら、組み直した後のページでも止める（R4。指でなぞるだけでは blur が起きない）', async () => {
+      await listen();
+      const touch = () => {
+        post({ type: 'opened' });
+        act(() => {
+          (frame().contentWindow as Window).dispatchEvent(new Event('pointerdown'));
+        });
+      };
+      touch();
+      expect(stopSoundSample).toHaveBeenCalled();
+      await click('「波」を聞く');
+      await click('波');
+      expect(screen.getByRole('button', { name: '「波」を止める' })).toBeInTheDocument();
+      touch();
+      expect(screen.getByRole('button', { name: '「波」を聞く' })).toBeInTheDocument();
+    });
+
+    it('確定を送って隠れたら止め、断られて戻ったときは「聞く」に戻っている（R4）', async () => {
+      const { props, rerender } = await listen();
+      rerender(<EditorOverlay {...props} hidden />);
+      expect(stopSoundSample).toHaveBeenCalledTimes(1);
+      rerender(<EditorOverlay {...props} error="断られました" />);
+      expect(screen.getByRole('button', { name: '「波」を聞く' })).toBeInTheDocument();
+    });
+
+    it('閉じたら止め、開き直すと欄は閉じている（R4・R6）', async () => {
+      const { unmount } = await listen();
+      unmount();
+      expect(stopSoundSample).toHaveBeenCalledTimes(1);
+      setup({ target: 'scene' });
+      await click('機能');
+      expect(
+        screen.getByRole('button', { name: '環境音を聞いて選ぶ', expanded: false }),
+      ).toBeInTheDocument();
+    });
+
+    it('続けて選んでも 1 回ずつ戻り、いまの音を押しても 1 回分にならない（R5）', async () => {
+      await listen();
+      await click('なし');
+      expect(undo()).toBeDisabled();
+      await click('波');
+      await click('風鈴');
+      expect(screen.getByLabelText('環境音')).toHaveValue('windchime');
+      await userEvent.click(undo());
+      expect(screen.getByLabelText('環境音')).toHaveValue('waves');
+      await userEvent.click(undo());
+      expect(screen.getByLabelText('環境音')).toHaveValue('none');
+      expect(undo()).toBeDisabled();
+    });
   });
 
   it('アップロードを待つ間・確定を送っている間は、ボタンもキーも働かない。断られて戻れば使える', async () => {

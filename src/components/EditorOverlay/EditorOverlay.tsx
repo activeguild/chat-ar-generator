@@ -26,6 +26,7 @@ import {
   startHistory,
 } from '../../lib/ui/editHistory';
 import { ignoreHeldKey } from '../../lib/ui/heldKey';
+import { stopSoundSample } from '../../lib/ui/soundSample';
 import { useWideScreen } from '../../lib/useWideScreen';
 import { Button } from '../Button/Button';
 import { focusSelectedRow } from '../EditorRow/focusSelectedRow';
@@ -260,6 +261,10 @@ export function EditorOverlay({
     keepsFocus.current = true;
     (overlay.current as HTMLDivElement).focus();
   }, [draft, revision]);
+  // 確定を送っている間は隠れるだけで消えないので、止めるボタンが見えないまま試し聞きが鳴り続ける
+  useEffect(() => {
+    if (hidden) stopSoundSample();
+  }, [hidden]);
   // 受け口は付け直さず、いつも最新の処理を呼ぶ
   const latest = useRef({ onKey, step, revision, renumbered });
   latest.current = { onKey, step, revision, renumbered };
@@ -268,6 +273,8 @@ export function EditorOverlay({
     const onFrameKey = (event: KeyboardEvent) => latest.current.onKey(event, true);
     const onFrameTouch = () => {
       touched.current = 'middle';
+      // 指でなぞるだけでは、この画面の blur にならず、環境音の試し聞きが止まらない
+      stopSoundSample();
     };
     const onTouch = ({ target }: Event) => {
       // 組み直す間に外枠へ預かり、開いたページへ返すフォーカスでは、触った場所を変えない
