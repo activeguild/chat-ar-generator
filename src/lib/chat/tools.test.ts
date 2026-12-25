@@ -469,6 +469,29 @@ describe('TOOLS', () => {
     }
   });
 
+  it('LP の見出しの飾り・開始ボタンの動きを選ぶときは、lphead-・lpgo- を付けた値の選択肢で、見本つきで候補を出させる（lp-accent-choice-samples.md の R7）', () => {
+    const lines = SYSTEM_PROMPT.split('\n').filter((l) => l.includes('value を lphead- に'));
+    expect(lines).toHaveLength(1);
+    for (const text of [
+      '360 度・画像トラッキングのどちらでも',
+      'questions は使わず、multiple は false・allowText は true',
+      'いま付いているものを除いて',
+      'value を lphead- に lp.headingMark の値をつなげたもの',
+      'lpgo- に lp.buttonMotion の値をつなげたもの',
+      'lphead-・lpgo- の値は書かない',
+      'colors は付けない',
+      '見本の文字と色は例で',
+      '飾りと輪の色は LP の開始ボタンの色から決まる',
+      '1 つの質問に混ぜず',
+      '9 文字を超える見出しがあれば、rays を候補に入れない',
+      '見出しが 1 つも無ければ、飾りの選択肢は出さず',
+      '選ぶ質問以外では、value を lphead-・lpgo- で始めない',
+      '見本を出さずに書き出す',
+    ]) {
+      expect(lines[0]).toContain(text);
+    }
+  });
+
   it('押したときの音を選ぶときは、tapsound- を付けた値の選択肢で、聞いて選べるように候補を出させる（tap-sound-choice-samples.md の R5）', () => {
     const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('value を tapsound- に'));
     for (const text of [
@@ -1716,7 +1739,7 @@ describe('BAD_QUESTION', () => {
 
   it('選択肢の文字数の上限も伝える（上限を超えた質問を Claude が直せるように）', () => {
     expect(BAD_QUESTION).toBe(
-      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・tapsound-・layout-・lpblock-・motion-・entrance-・appear-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・tapsound-・layout-・motion-・entrance-・appear- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・tapsound-・layout-・lpblock-・motion-・entrance-・appear- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・tapsound-・layout-・lpblock-・lphead-・lpgo-・motion-・entrance-・appear-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・tapsound-・layout-・lphead-・lpgo-・motion-・entrance-・appear- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・tapsound-・layout-・lpblock-・lphead-・lpgo-・motion-・entrance-・appear- の選択肢には colors を付けず、lphead- と lpgo- は 1 つの質問に混ぜない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
     );
     const label = (n: number) => ({
       text: '？',
@@ -2545,6 +2568,37 @@ describe('parseQuestion', () => {
     // 見本の付かない質問は、いままでどおり受け付ける
     expect(ask('どれですか', { label: 'lpblock-steps', value: 'any' })).not.toBeNull();
     expect(ask('どれですか', { label: 'ボタン', value: 'lpblock-button' })).not.toBeNull();
+  });
+
+  it('LP の見出しの飾り・開始ボタンの動きの見本が付く質問は、文や選択肢に値がある・複数選べる・色が付いている・2 つが混ざるなら受け付けない（lp-accent-choice-samples.md の R4）', () => {
+    const ask = (
+      text: string,
+      option: { label: string; value?: string; colors?: string[] },
+      { multiple = false, others = [] as { label: string; value: string }[] } = {},
+    ) =>
+      parseQuestion('q', {
+        text,
+        options: [{ value: 'lphead-marker', ...option }, ...others],
+        multiple,
+        allowText: true,
+      });
+    const underline = { label: '短い下線', value: 'lphead-underline' };
+    const ripple = { label: '輪が広がる', value: 'lpgo-ripple' };
+    expect(ask('どれにしますか', { label: '蛍光ペン' }, { others: [underline] })).not.toBeNull();
+    expect(ask('どれにしますか', ripple)).not.toBeNull();
+    expect(ask('どれにしますか', { label: '蛍光ペン（lphead-marker）' })).toBeNull();
+    expect(ask('lphead-marker でよいですか', { label: '蛍光ペン' })).toBeNull();
+    expect(ask('lpgo- から選んでください', ripple)).toBeNull();
+    expect(ask('どれにしますか', { label: '蛍光ペン' }, { multiple: true })).toBeNull();
+    expect(ask('どれにしますか', ripple, { multiple: true })).toBeNull();
+    expect(ask('どれにしますか', { label: '蛍光ペン', colors: ['#1D4F8C'] })).toBeNull();
+    expect(ask('どれにしますか', { ...ripple, colors: ['#1D4F8C'] })).toBeNull();
+    expect(ask('どれにしますか', { label: '蛍光ペン' }, { others: [ripple] })).toBeNull();
+    // 見本の付かない質問は、いままでどおり受け付ける
+    expect(ask('どれですか', { label: 'lphead-marker', value: 'any' })).not.toBeNull();
+    expect(
+      ask('どれですか', { label: '帯', value: 'lphead-ribbon' }, { multiple: true }),
+    ).not.toBeNull();
   });
 
   it('押したときの音を聞いて選ぶ質問は、文や選択肢に音の値がある・複数選べる・色が付いているなら受け付けない（tap-sound-choice-samples.md の R3）', () => {
