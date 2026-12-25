@@ -1454,6 +1454,60 @@ describe('写真の枠（photo-frame.md）', () => {
   });
 });
 
+describe('写真の日付（photo-date.md）', () => {
+  const withUi = (ui: object) => ({ ...valid, ui: { ...valid.ui, ...ui } });
+
+  it.each([
+    ['下', { photo: 'bottom', photoDate: true }],
+    ['下で false', { photo: 'bottom', photoDate: false }],
+    ['出さない（R5）', { photo: 'none', photoDate: true }],
+    ['設定に無い（R5）', { photoDate: true }],
+  ])('撮影ボタンが %s でも受け付ける', (_name, ui) => {
+    const config = withUi(ui);
+    expect(parseAr360Config(config)).toEqual({ ok: true, config });
+  });
+
+  it('true / false のほかは断る', () => {
+    const result = parseAr360Config(withUi({ photo: 'bottom', photoDate: 'yes' }));
+    expect(result.ok ? [] : result.errors).toEqual(['ui.photoDate: boolean にしてください']);
+  });
+
+  describe('書き忘れの引き継ぎ（R6）', () => {
+    const previous = withUi({ photo: 'bottom', photoDate: true }) as Ar360Config;
+
+    it('日付だけ省いたら、前の ON を残してやめ方を伝える', () => {
+      const next = withUi({ photo: 'top' }) as Ar360Config;
+      expect(keepOmitted(previous, next).ui).toEqual({ ...next.ui, photoDate: true });
+      expect(keptNotice(previous, next)).toBe(
+        'ui.photoDate（true）は書かれていなかったので、前の値を残しました。写真に日付を入れるのをやめるときは ui.photoDate に false を書いてください。',
+      );
+    });
+
+    it('撮影ボタンも省いたら、どちらも残す', () => {
+      expect(keepOmitted(previous, valid)).toEqual(previous);
+    });
+
+    it('撮影ボタンを出さない書き出しでは引き継がない', () => {
+      const none = withUi({ photo: 'none' }) as Ar360Config;
+      expect(keepOmitted(previous, none)).toEqual(none);
+      expect(keptNotice(previous, none)).toBe('');
+    });
+
+    it('書いてあればその値にする', () => {
+      for (const photoDate of [true, false]) {
+        const next = withUi({ photo: 'bottom', photoDate }) as Ar360Config;
+        expect(keepOmitted(previous, next)).toEqual(next);
+        expect(keptNotice(previous, next)).toBe('');
+      }
+    });
+
+    it('前が false なら、引き継いでも伝えない', () => {
+      const off = withUi({ photo: 'bottom', photoDate: false }) as Ar360Config;
+      expect(keptNotice(off, withUi({ photo: 'bottom' }) as Ar360Config)).toBe('');
+    });
+  });
+});
+
 describe('LP のよくある質問（lp-faq.md の R1）', () => {
   const pair = (question = '質問', answer = '答え') => ({ question, answer });
   const withFaq = (questions: unknown) => ({

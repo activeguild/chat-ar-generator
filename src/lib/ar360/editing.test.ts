@@ -715,6 +715,14 @@ describe('sameConfig', () => {
     expect(sameConfig(config, all)).toBe(true);
   });
 
+  it('写真の日付は「設定に無い」と false を同じとみなす（photo-date.md の R7）', () => {
+    const off = { ...config, ui: { ...config.ui, photoDate: false } };
+    const on = { ...config, ui: { ...config.ui, photoDate: true } };
+    expect(sameConfig(config, off)).toBe(true);
+    expect(sameConfig(off, config)).toBe(true);
+    expect(sameConfig(off, on)).toBe(false);
+  });
+
   it('クリアのメッセージは「設定に無い」と「なし」を同じとみなす（決定 172）', () => {
     const none = {
       ...config,

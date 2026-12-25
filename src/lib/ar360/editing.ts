@@ -469,7 +469,7 @@ export function withoutImplicitNone(value: unknown): unknown {
       ambientSound?: unknown;
     };
     lp?: { entrance?: unknown; pattern?: unknown };
-    ui?: { photo?: unknown; photoCaption?: unknown; photoFrame?: unknown };
+    ui?: { photo?: unknown; photoCaption?: unknown; photoDate?: unknown; photoFrame?: unknown };
     objects?: unknown;
     target?: { showOnPc?: unknown };
   } | null;
@@ -516,6 +516,9 @@ export function withoutImplicitNone(value: unknown): unknown {
   }
   if (config?.ui?.photoCaption === '') {
     result = { ...result, ui: { ...result?.ui, photoCaption: undefined } };
+  }
+  if (config?.ui?.photoDate === false) {
+    result = { ...result, ui: { ...result?.ui, photoDate: undefined } };
   }
   if (config?.ui?.photoFrame === 'none') {
     result = { ...result, ui: { ...result?.ui, photoFrame: undefined } };
