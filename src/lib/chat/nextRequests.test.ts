@@ -17,7 +17,14 @@ const button: LpBlock = { type: 'button', text: '始める' };
 /** 360 度の案をすべて使っている設定 */
 const full: Ar360Config = {
   ...editConfig,
-  objects: editConfig.objects.map((o, i) => ({ ...o, glow: i === 1, decoy: i === 2 })),
+  layout: { type: 'manual' },
+  objects: editConfig.objects.map((o, i) => ({
+    ...o,
+    azimuth: i * 90,
+    distance: 5,
+    glow: i === 1,
+    decoy: i === 2,
+  })),
   lp: {
     ...editConfig.lp,
     blocks: [logo, button, share],
@@ -76,6 +83,7 @@ describe('nextRequests（360 度）', () => {
         '開始画面の背景に模様を付けたいです。雰囲気に合うものを提案してください。',
       ],
       ['物を光らせる', '置いた物を光らせてください。'],
+      ['物の並べ方を変える', '置いた物の並べ方を変えたいです。合う並べ方の候補を見せてください。'],
       ['背景の景色を選び直す', '背景の景色を変えたいです。合う景色の候補を見せてください。'],
       ['色や雰囲気を変える', '全体の色や雰囲気を変えたいです。案をいくつか出してください。'],
     ]);
@@ -213,6 +221,20 @@ describe('nextRequests（360 度）', () => {
     expect(make({ pickUp: false })).toContain(PICK_UP);
     expect(make({ pickUp: true })).not.toContain(PICK_UP);
     expect(make({ findGame: true })).not.toContain(PICK_UP);
+  });
+
+  it('物が 2 つ以上で、手で場所を決めていなければ、並べ方を変える案を返す（layout-choice-samples.md の R7）', () => {
+    const LAYOUT = '物の並べ方を変える';
+    const make = (count: number, layout: Ar360Config['layout']) =>
+      labels({ ...full, objects: full.objects.slice(0, count), layout });
+    expect(make(2, { type: 'spiral', distance: 5 }).slice(-3)).toEqual([
+      LAYOUT,
+      '背景の景色を選び直す',
+      '色や雰囲気を変える',
+    ]);
+    expect(make(1, { type: 'spiral', distance: 5 })).not.toContain(LAYOUT);
+    expect(make(2, { type: 'manual' })).not.toContain(LAYOUT);
+    expect(labels(itConfig)).not.toContain(LAYOUT);
   });
 
   it('開始画面に動きが無ければ、付ける案を返す', () => {
