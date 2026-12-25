@@ -71,6 +71,7 @@ describe('ランタイムが読むファイル', () => {
         'look-hint.js',
         'part-info.js',
         'pick-up.js',
+        'scenery-tour.js',
         'spark-points.js',
         'auto-look.js',
       ]),
