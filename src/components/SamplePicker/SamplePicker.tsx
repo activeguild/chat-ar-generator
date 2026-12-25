@@ -1,0 +1,77 @@
+import { ChevronDown, type LucideIcon } from 'lucide-react';
+import { Button } from '../Button/Button';
+import { SelectField } from '../EditFields/EditFields';
+import { ignoreHeldEnter, useFold } from '../FoldGroup/FoldGroup';
+import { SampleChoices } from '../SampleChoices/SampleChoices';
+import styles from './SamplePicker.module.scss';
+
+/** 見本の絵の無いもの（icon）は、選択欄からだけ選べる。選んでいる間は、絵の場所に印を出す */
+type Option<T extends string> = { value: T; label: string } & (
+  | { image: string }
+  | { icon: LucideIcon }
+);
+
+type Props<T extends string> = {
+  label: string;
+  value: T;
+  options: readonly Option<T>[];
+  /** 格子の上に、いつも出しておく断り。選んだ値で出し入れすると、見本の位置が動いて隣に当たる */
+  note: string;
+  /** separate なら、続けて選んでも「元に戻す」の別の 1 回分にする */
+  onChange: (value: T, separate?: boolean) => void;
+};
+
+/** 名前の選択欄と、その下で開く見本の絵の格子の、どちらからでも選べる欄（docs/specs/editor-shape-picker.md） */
+export function SamplePicker<T extends string>({
+  label,
+  value,
+  options,
+  note,
+  onChange,
+}: Props<T>) {
+  const samples = `${label}の見本`;
+  const [open, setOpen] = useFold(samples);
+  const current = options.find((option) => option.value === value) as Option<T>;
+  return (
+    <div className={styles.picker}>
+      <SelectField
+        label={label}
+        value={value}
+        options={options}
+        onChange={(next) => onChange(next)}
+      />
+      <Button
+        variant="soft"
+        className={styles.toggle}
+        aria-expanded={open}
+        onKeyDown={ignoreHeldEnter}
+        onClick={() => setOpen(!open)}
+      >
+        {'image' in current ? (
+          <img className={styles.current} src={current.image} alt="" />
+        ) : (
+          <span className={`${styles.current} ${styles.icon}`} aria-hidden="true">
+            <current.icon size={18} />
+          </span>
+        )}
+        <span className={styles.text}>{open ? '見本を閉じる' : '見本から選ぶ'}</span>
+        <ChevronDown className={styles.mark} size={18} aria-hidden="true" />
+      </Button>
+      {open && (
+        <>
+          <p className={styles.note}>{note}</p>
+          <SampleChoices
+            label={samples}
+            narrow
+            options={options.filter((option) => 'image' in option)}
+            multiple={false}
+            value={[value]}
+            setValue={([next]) => {
+              if (next !== value) onChange(next as T, true);
+            }}
+          />
+        </>
+      )}
+    </div>
+  );
+}
