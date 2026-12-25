@@ -213,8 +213,8 @@ describe('見つけた物の一覧を開く（find-game-list.md）', () => {
 
   it('close イベントが届く前でも、閉じた直後と分かる', () => {
     tellsClose = false;
-    stray = 'closed';
     get('count').click();
+    stray = 'closed';
     expect(list.justClosed({})).toBe(false);
     list.close();
     expect(list.justClosed({})).toBe(true);
