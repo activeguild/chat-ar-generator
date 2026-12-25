@@ -410,16 +410,6 @@ export function SceneInspector({
             options={SOUND_OPTIONS}
             onChange={(sound) => setAmbientSound(sound)}
           />
-          {playsAmbientSound(config) && (
-            <p className={styles.note}>
-              3D ビューでは鳴りません。書き出したページで体験を始めると流れます
-            </p>
-          )}
-          {playsAmbientSound(config) && config.ui.sound === 'none' && (
-            <p className={styles.note}>
-              音を消せるように、体験中の UI で「音のボタン」を出すのがおすすめです
-            </p>
-          )}
           <FoldGroup title="環境音を聞いて選ぶ">
             <SampleChoices
               label="環境音の見本"
@@ -432,6 +422,17 @@ export function SceneInspector({
               }}
             />
           </FoldGroup>
+          {/* 選ぶと出る文は見本より下に置く。上に出すと見本がずれて、続けて押したときに隣に当たる */}
+          {playsAmbientSound(config) && (
+            <p className={styles.note}>
+              3D ビューでは鳴りません。書き出したページで体験を始めると流れます
+            </p>
+          )}
+          {playsAmbientSound(config) && config.ui.sound === 'none' && (
+            <p className={styles.note}>
+              音を消せるように、体験中の UI で「音のボタン」を出すのがおすすめです
+            </p>
+          )}
         </FieldGroup>
       )}
       {selection.section === 'ui' && (

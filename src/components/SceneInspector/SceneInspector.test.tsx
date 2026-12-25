@@ -589,6 +589,18 @@ describe('SceneInspector', () => {
       await click('機能へ');
       expect(screen.getByRole('button', { name: FOLD, expanded: true })).toBeInTheDocument();
     });
+
+    it('選ぶと出る添え書きは見本より下。上に出ると見本がずれ、続けて押すと隣の「聞く」に当たる（R1）', async () => {
+      render(<SoundEditor onChange={vi.fn()} />);
+      await click(FOLD);
+      await click('波');
+      const samples = screen.getByRole('list', { name: '環境音の見本' });
+      for (const text of [/^3D ビューでは鳴りません/, /^音を消せるように/]) {
+        expect(samples.compareDocumentPosition(screen.getByText(text))).toBe(
+          Node.DOCUMENT_POSITION_FOLLOWING,
+        );
+      }
+    });
   });
 
   it('環境音を選べ、3D ビューでは鳴らないことと、音のボタンのすすめを添える（ar360-ambient-sound.md の R8・editor-sound-samples.md の R8）', async () => {
