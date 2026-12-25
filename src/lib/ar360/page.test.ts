@@ -90,10 +90,13 @@ describe('renderAr360Page の LP', () => {
       'div.lp-spacer.lp-spacer-medium',
       'button',
       'h2.lp-h-small',
-      'p.small',
+      'div.lp-how',
     ]);
     expect(doc.querySelector('#start h1')?.textContent).toBe('夜の宝探し');
-    expect(doc.querySelector('#start h2')?.textContent).toBe('注意');
+    // 「使い方」のすぐ上に見出しがあれば、部品の見出しは出さない
+    expect(Array.from(doc.querySelectorAll('#start h2')).map((e) => e.textContent)).toEqual([
+      '注意',
+    ]);
     expect(doc.querySelector('#start .lead')?.textContent).toBe('星を 5 つ探そう');
     expect(
       Array.from(doc.querySelectorAll('#start .lp-list li')).map((li) => li.textContent),
@@ -228,38 +231,34 @@ describe('renderAr360Page の LP', () => {
   });
 
   it('操作説明は ON の機能に合わせる', () => {
-    expect(render().querySelector('#start .small')?.textContent).toBe(
-      '傾きセンサーの許可を求められたら「許可」を選んでください。画面中央の照準で見つめ続けるか、タップすると「見つけた」になります。パソコンや、センサーが使えない環境ではドラッグ（または←・→キー）で見回せます。W・Sキー（または↑・↓キー）で前後に移動できます。360度画像の背景では、ピンチやマウスのホイールで拡大できます。「カメラ」を押すと、カメラに映る実際の景色に切り替わります。',
+    expect(render().querySelector('#start .lp-how')?.textContent).toBe(
+      '遊び方「許可」を選ぶ傾きに合わせて景色を動かすために使いますスマホを動かして見回すセンサーを使えないときは、画面をなぞって見回せます物を照準に合わせて待つ押しても見つけられますパソコンでの操作・拡大などパソコンでは、ドラッグ（または←・→キー）で見回せます。W・Sキー（または↑・↓キー）で前後に移動できます。360度画像の背景では、ピンチやマウスのホイールで拡大できます。「カメラ」を押すと、カメラに映る実際の景色に切り替わります。',
     );
     expect(
-      render({ features: NO_FEATURES, ui: NO_UI }).querySelector('#start .small')?.textContent,
+      render({ features: NO_FEATURES, ui: NO_UI }).querySelector('#start .lp-how')?.textContent,
     ).toBe(
-      '傾きセンサーの許可を求められたら「許可」を選んでください。パソコンや、センサーが使えない環境ではドラッグ（または←・→・↑・↓キー）で見回せます。360度画像の背景では、ピンチやマウスのホイールで拡大できます。',
+      '使い方「許可」を選ぶ傾きに合わせて景色を動かすために使いますスマホを動かして見回すセンサーを使えないときは、画面をなぞって見回せますパソコンでの操作・拡大などパソコンでは、ドラッグ（または←・→・↑・↓キー）で見回せます。360度画像の背景では、ピンチやマウスのホイールで拡大できます。',
     );
-    expect(render(blocks({ type: 'button', text: 'a' })).querySelector('#start .small')).toBeNull();
+    expect(render(blocks({ type: 'button', text: 'a' })).querySelector('.lp-how')).toBeNull();
   });
 
   it('照準を出さないときの操作説明は照準に触れない（見つめる判定は残る）', () => {
-    expect(render(ui({ reticle: false })).querySelector('#start .small')?.textContent).toBe(
-      '傾きセンサーの許可を求められたら「許可」を選んでください。画面の中央で見つめ続けるか、タップすると「見つけた」になります。パソコンや、センサーが使えない環境ではドラッグ（または←・→キー）で見回せます。W・Sキー（または↑・↓キー）で前後に移動できます。360度画像の背景では、ピンチやマウスのホイールで拡大できます。「カメラ」を押すと、カメラに映る実際の景色に切り替わります。',
-    );
+    const text = render(ui({ reticle: false })).querySelector('#start .lp-how')?.textContent;
+    expect(text).toContain('物を画面の真ん中に合わせて待つ押しても見つけられます');
+    expect(text).not.toContain('照準');
   });
 
-  it('回る物があるときの操作説明は、タップで見つけることを書く（回る物は見つめても見つからない）', () => {
+  it('回る物があるときの操作説明は、押して見つけることを書く（回る物は見つめても見つからない）', () => {
     const base = config.objects[0] as Ar360Config['objects'][number];
     const orbiting = { ...base, orbit: 'slow' as const };
     const text = (patch: Partial<Ar360Config>) =>
-      render(patch).querySelector('#start .small')?.textContent;
-    const some = text({ objects: [base, orbiting] });
-    expect(some).toContain(
-      'タップすると「見つけた」になります。周りを回っている物は、タップで見つけます。パソコンや',
+      render(patch).querySelector('#start .lp-how')?.textContent;
+    expect(text({ objects: [base, orbiting] })).toContain(
+      '物を照準に合わせて待つ回っている物は、押して見つけます',
     );
-    expect(some).toContain('画面中央の照準で見つめ続けるか');
     const all = text({ objects: [orbiting, orbiting] });
-    expect(all).toContain(
-      '「許可」を選んでください。周りを回っている物をタップすると「見つけた」になります。パソコンや',
-    );
-    expect(all).not.toContain('見つめ');
+    expect(all).toContain('回っている物を押す押すと見つかります');
+    expect(all).not.toContain('合わせて待つ');
     expect(text({ objects: [orbiting], features: NO_FEATURES })).not.toContain('見つけ');
   });
 
@@ -270,22 +269,20 @@ describe('renderAr360Page の LP', () => {
     expect(doc.getElementById('count')?.textContent).toBe('見つけた 0 / 2');
     expect(doc.getElementById('done')?.textContent).toBe('2つ全部見つけました');
     expect(doc.getElementById('reticle')?.hasAttribute('hidden')).toBe(true);
-    const text = doc.querySelector('#start .small')?.textContent;
-    expect(text).toContain(
-      '「許可」を選んでください。探している物をタップすると「見つけた」になります。はずれの物も混ざっています。パソコンや',
-    );
-    expect(text).not.toContain('見つめ');
+    const text = doc.querySelector('#start .lp-how')?.textContent;
+    expect(text).toContain('探している物を押すはずれの物も混ざっています');
+    expect(text).not.toContain('合わせて待つ');
     // 見つけるゲームが OFF なら、はずれは効かない
     const off = render({ objects, features: NO_FEATURES, ui: NO_UI });
-    expect(off.querySelector('#start .small')?.textContent).not.toContain('はずれ');
+    expect(off.querySelector('#start .lp-how')?.textContent).not.toContain('はずれ');
     // 編集画面で OFF にしただけの間は、見つけた数の欄が残る
     const counting = render({ objects, features: NO_FEATURES, ui: { ...NO_UI, counter: 'top' } });
     expect(counting.getElementById('count')?.textContent).toBe('見つけた 0 / 4');
     // 全部が回っていても、はずれの説明だけにする
     const orbiting = objects.map((o) => ({ ...o, orbit: 'slow' as const }));
-    const all = render({ objects: orbiting }).querySelector('#start .small')?.textContent;
-    expect(all).toContain('はずれの物も混ざっています。');
-    expect(all).not.toContain('周りを回っている物');
+    const all = render({ objects: orbiting }).querySelector('#start .lp-how')?.textContent;
+    expect(all).toContain('はずれの物も混ざっています');
+    expect(all).not.toContain('回っている物');
   });
 
   it('文言の HTML は実行せず、記号は文字参照にする', () => {
@@ -306,7 +303,8 @@ describe('renderAr360Page の LP', () => {
     expect(html).toContain('<meta name="description" content="x &amp; &#39;y&#39;">');
     expect(html).toContain('alt="&quot;&gt;&lt;b&gt;"');
     const doc = parse(html);
-    expect(doc.querySelector('b, i, u')).toBeNull();
+    // ページ自身の絵（i.icon）は数えない
+    expect(doc.querySelector('b, u, i:not(.icon)')).toBeNull();
     expect(doc.querySelectorAll('img')).toHaveLength(2);
     expect(doc.querySelector('#start h1')?.textContent).toBe('<img src=x onerror=alert(1)>');
     expect(doc.querySelector('#start .lp-list li')?.textContent).toBe('<u>u</u>');
@@ -492,15 +490,20 @@ describe('renderAr360Page の LP', () => {
 describe('renderAr360Page の体験中の UI', () => {
   it('上と下に、選んだ部品を決まった順で置く。案内は常に下の先頭', () => {
     const doc = render();
-    expect(ids(doc.querySelector('.hud-top'))).toEqual(['tape', 'count']);
+    expect(ids(doc.querySelector('.hud-top'))).toEqual(['count', 'tape']);
     expect(ids(doc.querySelector('.hud-bottom'))).toEqual([
       'lookHint',
       'note',
-      'mCam',
-      'mPano',
       'snd',
       'reset',
+      'mCam',
     ]);
+    // 見つけた数と目盛りは 1 つの面に、操作は 1 段の帯にまとめる
+    expect(ids(doc.querySelector('.hud-top > .status.has-tape'))).toEqual(['count', 'tape']);
+    const dock = doc.querySelector('.hud-bottom > .dock');
+    expect(ids(dock)).toEqual(['snd', 'reset', 'mCam']);
+    expect(dock?.getAttribute('role')).toBe('group');
+    expect(dock?.getAttribute('aria-label')).toBe('操作');
     const moved = render(
       ui({
         compass: 'bottom',
@@ -510,8 +513,27 @@ describe('renderAr360Page の体験中の UI', () => {
         recenter: 'top',
       }),
     );
-    expect(ids(moved.querySelector('.hud-top'))).toEqual(['mCam', 'mPano', 'snd', 'reset']);
-    expect(ids(moved.querySelector('.hud-bottom'))).toEqual(['lookHint', 'note', 'tape', 'count']);
+    expect(ids(moved.querySelector('.hud-top'))).toEqual(['snd', 'reset', 'mCam']);
+    expect(ids(moved.querySelector('.hud-bottom'))).toEqual(['lookHint', 'note', 'count', 'tape']);
+  });
+
+  it('撮影ボタンの無い帯に印を付ける（撮影までの秒を数えている間のカードが、撮影のある帯だけを残す）', () => {
+    const doc = render({ ui: { ...NO_UI, sound: 'top', photo: 'bottom' } });
+    const docks = [...doc.querySelectorAll('.dock')];
+    expect(docks.map((dock) => dock.className)).toEqual(['dock no-shutter', 'dock']);
+  });
+
+  it('見つけた数だけの面と、目盛りの面を見分ける（説明を読む間は、目盛りだけを残す）', () => {
+    const doc = render(ui({ counter: 'top', compass: 'bottom' }));
+    expect(doc.querySelector('.hud-top > .status')?.className).toBe('status');
+    expect(doc.querySelector('.hud-bottom > .status')?.className).toBe('status has-tape');
+  });
+
+  it('LP で選んだボタンの色・形と書体を、体験中にも使う', () => {
+    const html = renderAr360Page(config);
+    expect(html).toContain(
+      '<body class="lp-font-gothic lp-btn-rounded" style="--lp-button: #F2A541; --lp-button-text: #14213D">',
+    );
   });
 
   it('出さない部品は置かない（案内だけは残す）', () => {
@@ -530,11 +552,10 @@ describe('renderAr360Page の体験中の UI', () => {
     expect(doc.getElementById('tape')?.getAttribute('aria-label')).toBe('向きの目盛り');
     expect(doc.getElementById('count')?.textContent).toBe('見つけた 0 / 3');
     // 体験は 360 度画像の景色から始まる（scene-background.md の R7）
-    expect(doc.getElementById('mCam')?.getAttribute('aria-pressed')).toBe('false');
-    expect(doc.getElementById('mPano')?.getAttribute('aria-pressed')).toBe('true');
-    expect(doc.getElementById('mPano')?.textContent).toBe('360度画像');
+    expect(doc.getElementById('mCam')?.textContent).toBe('カメラ');
     expect(doc.getElementById('snd')?.textContent).toBe('音あり');
-    expect(doc.getElementById('reset')?.textContent).toBe('中央に戻って正面をそろえる');
+    expect(doc.getElementById('reset')?.textContent).toBe('正面へ');
+    expect(doc.getElementById('reset')?.getAttribute('aria-label')).toBe('正面へ戻る');
     expect(doc.getElementById('done')?.textContent).toBe('3つ全部見つけました');
     expect(doc.getElementById('cam')?.hasAttribute('playsinline')).toBe(true);
   });
@@ -551,39 +572,34 @@ describe('renderAr360Page の体験中の UI', () => {
     expect(doc.getElementById('done')).not.toBeNull();
     // 文字だけ消えて、地の付いた空の枠が残らない
     expect(doc.getElementById('count')).toBeNull();
-    expect(doc.querySelector('.count')).toBeNull();
+    expect(render(ui({ counter: 'none', compass: 'none' })).querySelector('.status')).toBeNull();
   });
 });
 
 describe('renderAr360Page の撮影ボタン（R26）', () => {
-  it('撮影ボタンは上・下の段の最後に置き、写真のプレビューと白く光る幕も置く', () => {
+  it('撮影ボタンは帯の真ん中に置き、写真のプレビューと白く光る幕も置く', () => {
     const bottom = render(ui({ photo: 'bottom' }));
     expect(ids(bottom.querySelector('.hud-bottom'))).toEqual([
       'lookHint',
       'note',
-      'mCam',
-      'mPano',
       'snd',
       'reset',
       'photo',
       'photoTimer',
+      'mCam',
     ]);
-    expect(bottom.getElementById('photo')?.textContent).toBe('撮影');
+    expect(bottom.getElementById('photo')?.getAttribute('aria-label')).toBe('撮影');
     expect(bottom.getElementById('photo')?.getAttribute('type')).toBe('button');
     const top = render(ui({ photo: 'top' }));
-    expect(ids(top.querySelector('.hud-top'))).toEqual(['tape', 'count', 'photo', 'photoTimer']);
+    expect(ids(top.querySelector('.hud-top'))).toEqual(['count', 'tape', 'photo', 'photoTimer']);
     expect(ids(top.querySelector('.hud-bottom'))).not.toContain('photo');
   });
 
-  it('撮影とタイマーを 1 つにまとめ、残りの秒数を出す所を空で置く（photo-timer.md）', () => {
+  it('撮影のすぐ後にタイマーを置き、残りの秒数を出す所を空で置く（photo-timer.md）', () => {
     const doc = render(ui({ photo: 'bottom' }));
-    const group = doc.querySelector('.shoot');
-    expect(group?.getAttribute('role')).toBe('group');
-    expect(group?.getAttribute('aria-label')).toBe('撮影');
-    expect(Array.from(group?.children ?? []).map((b) => b.textContent)).toEqual([
-      '撮影',
-      'タイマー なし',
-    ]);
+    const timer = doc.querySelector('#photo + #photoTimer');
+    expect(timer?.textContent).toBe('タイマー');
+    expect(timer?.getAttribute('aria-label')).toBe('タイマー なし');
     const count = doc.getElementById('photoCount');
     expect(count?.textContent).toBe('');
     expect(count?.getAttribute('role')).toBe('status');
@@ -602,7 +618,10 @@ describe('renderAr360Page の撮影ボタン（R26）', () => {
     expect(view?.querySelector('img')?.id).toBe('photoImg');
     expect(view?.querySelector('img')?.getAttribute('alt')).toBe('撮影した写真');
     expect(
-      Array.from(view?.querySelectorAll('button') ?? []).map((b) => [b.id, b.textContent]),
+      Array.from(view?.querySelectorAll('button') ?? []).map((b) => [
+        b.id,
+        b.getAttribute('aria-label') ?? b.textContent,
+      ]),
     ).toEqual([
       ['photoSave', '保存・共有'],
       ['photoClose', '閉じる'],
@@ -635,7 +654,7 @@ describe('renderAr360Page のクリアのメッセージ（R27）', () => {
       features: { ...config.features, completion: { type: 'message', heading, text } },
     });
 
-  it('全部見つけたときのカードを隠して置き、個数・見出し・文・「もう一度遊ぶ」・「閉じる」をこの順に持つ', () => {
+  it('全部見つけたときのカードを隠して置き、個数・見出し・文・「もう一度遊ぶ」をこの順に、「閉じる」を先頭に持つ', () => {
     const doc = withMessage('クリアおめでとう！', '受付でこの画面を見せると\n記念品がもらえます');
     const done = doc.getElementById('done');
     expect(done?.classList.contains('card')).toBe(true);
@@ -646,14 +665,14 @@ describe('renderAr360Page のクリアのメッセージ（R27）', () => {
       Array.from(done?.querySelectorAll('p, h2, button') ?? []).map((e) => [
         e.tagName,
         e.id || e.className,
-        e.textContent,
+        e.getAttribute('aria-label') ?? e.textContent,
       ]),
     ).toEqual([
+      ['BUTTON', 'doneClose', '閉じる'],
       ['P', 'done-count', '3つ全部見つけました'],
       ['H2', 'doneHeading', 'クリアおめでとう！'],
       ['P', 'done-text', '受付でこの画面を見せると\n記念品がもらえます'],
       ['BUTTON', 'doneReplay', 'もう一度遊ぶ'],
-      ['BUTTON', 'doneClose', '閉じる'],
     ]);
     for (const id of ['doneReplay', 'doneClose']) {
       expect(doc.getElementById(id)?.getAttribute('type')).toBe('button');
@@ -672,9 +691,9 @@ describe('renderAr360Page のクリアのメッセージ（R27）', () => {
       });
       const buttons = Array.from(doc.querySelectorAll('#done button'));
       expect(buttons.map((e) => [e.id, e.textContent, e.getAttribute('type')])).toEqual([
+        ['doneClose', '', 'button'],
         ['donePhoto', '記念写真を撮る', 'button'],
         ['doneReplay', 'もう一度遊ぶ', 'button'],
-        ['doneClose', '閉じる', 'button'],
       ]);
     },
   );
@@ -689,6 +708,7 @@ describe('renderAr360Page のクリアのメッセージ（R27）', () => {
     });
     const box = doc.querySelector('#done > .done-box');
     expect(Array.from(box?.children ?? []).map((e) => e.className)).toEqual([
+      'btn-close',
       'done-body',
       'done-actions',
     ]);
@@ -697,17 +717,17 @@ describe('renderAr360Page のクリアのメッセージ（R27）', () => {
         (e) => e.id || e.className,
       );
     expect(ids('.done-body')).toEqual(['done-count', 'doneHeading', 'done-text']);
-    expect(ids('.done-actions')).toEqual(['donePhoto', 'doneReplay', 'doneClose']);
+    expect(ids('.done-actions')).toEqual(['donePhoto', 'doneReplay']);
   });
 
-  it('撮影ボタンも文も無いときは、読む所に個数と見出し、ボタンの所に 2 つだけを持つ', () => {
+  it('撮影ボタンも文も無いときは、読む所に個数と見出し、ボタンの所に「もう一度遊ぶ」だけを持つ', () => {
     const doc = withMessage('おめでとう', '');
     const parts = (part: string) =>
       Array.from(doc.querySelectorAll(`${part} :is(p, h2, button)`)).map(
         (e) => e.id || e.className,
       );
     expect(parts('.done-body')).toEqual(['done-count', 'doneHeading']);
-    expect(parts('.done-actions')).toEqual(['doneReplay', 'doneClose']);
+    expect(parts('.done-actions')).toEqual(['doneReplay']);
   });
 
   it('撮影ボタンがあっても、クリアのメッセージが無ければ「記念写真を撮る」は置かない', () => {
@@ -814,7 +834,7 @@ describe('renderAr360Page の HTML', () => {
   it('部品は 1 行ずつ置き、出さない部品・空の本文の場所には何も残さない', () => {
     const on = renderAr360Page(config);
     expect(on).toContain(
-      '<div class="hud hud-top">\n  <canvas id="tape" aria-label="向きの目盛り"></canvas>\n  <div class="count"><button id="count" type="button" aria-haspopup="dialog">見つけた 0 / 3</button></div>\n</div>',
+      '<div class="hud hud-top">\n  <div class="status has-tape"><button id="count" type="button" aria-haspopup="dialog"><span>見つけた 0 / 3</span><i class="icon icon-list" aria-hidden="true"></i></button><canvas id="tape" aria-label="向きの目盛り"></canvas></div>\n</div>',
     );
     expect(on).toContain('<div id="reticle" aria-hidden="true"><svg');
     expect(on).toContain('</svg></div>\n<div id="done">');
@@ -831,7 +851,7 @@ describe('renderAr360Page の HTML', () => {
       'style="--lp-bg: #FBF7EF; --lp-text: #14213D; --lp-button: #F2A541; --lp-button-text: #14213D">\n  <div class="intro">\n    <button id="go" type="button" disabled>始める</button>\n  </div>\n</div>',
     );
     expect(on).toContain(
-      '<div class="intro">\n    <h1 class="lp-h-large">LP の見出し</h1>\n    <p class="lead">LP の本文</p>\n    <p class="small">',
+      '<div class="intro">\n    <h1 class="lp-h-large">LP の見出し</h1>\n    <p class="lead">LP の本文</p>\n    <div class="lp-how"><h2>遊び方</h2>',
     );
   });
 });

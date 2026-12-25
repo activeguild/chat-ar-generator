@@ -1,4 +1,6 @@
+import { type HowTo, howToHtml, INFO_STEP, pickUpStep } from '../ar/howTo';
 import { loadGuard } from '../ar/loadGuard';
+import { lpTheme } from '../ar/theme';
 import type { UploadedImage } from '../projects/types';
 import {
   type Ar360Config,
@@ -32,55 +34,68 @@ function targetCount({ features, objects }: Ar360Config): number {
   return objects.filter((o) => !(features.findGame && o.decoy === true)).length;
 }
 
-/** 押すと出る説明のある物があるときに、「使い方」に足す文（AR の種類に依らない） */
-export const INFO_HOW_TO = '「＋」の付いた物を押すと、説明が出ます。';
-
-function howToText(config: Ar360Config): string {
-  const { features } = config;
-  const parts = ['傾きセンサーの許可を求められたら「許可」を選んでください。'];
-  if (features.findGame) {
-    if (hasFindOrder(config)) parts.push('番号の順に見つけていきます。');
-    // 照準を出さなくても、見つめる判定は画面の中央で働く
-    const where = config.ui.reticle ? '画面中央の照準' : '画面の中央';
-    // 回る物は見つめても見つからない（ar360.js の updateGaze）
-    const orbiting = config.objects.filter((o) => o.orbit !== undefined).length;
-    if (hasDecoys(config)) {
-      // はずれがあると、見つめる判定は働かない（ar360.js の tapOnly）
-      parts.push('探している物をタップすると「見つけた」になります。はずれの物も混ざっています。');
-    } else if (orbiting === config.objects.length) {
-      parts.push('周りを回っている物をタップすると「見つけた」になります。');
-    } else {
-      parts.push(`${where}で見つめ続けるか、タップすると「見つけた」になります。`);
-      if (orbiting > 0) parts.push('周りを回っている物は、タップで見つけます。');
-    }
-    if (hidesNames(config) && config.objects.some((o) => o.label)) {
-      parts.push('物の名前は、見つけると分かります。');
-    }
+/** 見つけるゲームの「使い方」の手順。はずれ・順番・回る物で、見つけ方が変わる */
+function findStep(config: Ar360Config): HowTo['steps'][number] {
+  const order = hasFindOrder(config) ? '番号の順に探します。' : '';
+  // 回る物は見つめても見つからない（ar360.js の updateGaze）
+  const orbiting = config.objects.filter((o) => o.orbit !== undefined).length;
+  // はずれがあると、見つめる判定は働かない（ar360.js の tapOnly）
+  if (hasDecoys(config)) {
+    return { icon: 'tap', title: '探している物を押す', detail: 'はずれの物も混ざっています' };
   }
+  if (orbiting === config.objects.length) {
+    return { icon: 'tap', title: '回っている物を押す', detail: `${order}押すと見つかります` };
+  }
+  return {
+    icon: 'look',
+    // 照準を出さなくても、見つめる判定は画面の中央で働く
+    title: `物を${config.ui.reticle ? '照準' : '画面の真ん中'}に合わせて待つ`,
+    detail: `${order}${orbiting > 0 ? '回っている物は、押して見つけます' : '押しても見つけられます'}`,
+  };
+}
+
+function howTo(config: Ar360Config): HowTo {
+  const { features } = config;
+  const steps: HowTo['steps'] = [
+    {
+      icon: 'allow',
+      title: '「許可」を選ぶ',
+      detail: '傾きに合わせて景色を動かすために使います',
+    },
+    {
+      icon: 'phone',
+      title: 'スマホを動かして見回す',
+      detail: 'センサーを使えないときは、画面をなぞって見回せます',
+    },
+  ];
+  if (features.findGame) steps.push(findStep(config));
   // 説明のある物は、押すと説明が出るだけで手に取れない（ar360.js の tap）
   if (picksUp(config) && config.objects.some((o) => !o.info)) {
-    const which = explainsObjects(config) ? '「＋」の無い' : '';
-    parts.push(`${which}物をタップすると、手に取って、なぞって回しながら見られます。`);
+    steps.push(pickUpStep(explainsObjects(config)));
   }
-  if (explainsObjects(config)) parts.push(INFO_HOW_TO);
+  if (explainsObjects(config)) steps.push(INFO_STEP);
+
+  // 歩けるときの ↑・↓ は前後の移動なので、見回しには使わない（R29）
+  const more = [
+    features.walking
+      ? 'パソコンでは、ドラッグ（または←・→キー）で見回せます。W・Sキー（または↑・↓キー）で前後に移動できます。'
+      : 'パソコンでは、ドラッグ（または←・→・↑・↓キー）で見回せます。',
+    '360度画像の背景では、ピンチやマウスのホイールで拡大できます。',
+  ];
+  if (config.ui.viewToggle !== 'none') {
+    more.push('「カメラ」を押すと、カメラに映る実際の景色に切り替わります。');
+  }
   if (playsAmbientSound(config)) {
-    parts.push(
+    more.push(
       config.ui.sound === 'none'
         ? '景色の音が流れます。'
         : '景色の音が流れます（「音あり」を押すと消せます）。',
     );
   }
-  // 歩けるときの ↑・↓ は前後の移動なので、見回しには使わない（R29）
-  parts.push(
-    features.walking
-      ? 'パソコンや、センサーが使えない環境ではドラッグ（または←・→キー）で見回せます。W・Sキー（または↑・↓キー）で前後に移動できます。'
-      : 'パソコンや、センサーが使えない環境ではドラッグ（または←・→・↑・↓キー）で見回せます。',
-    '360度画像の背景では、ピンチやマウスのホイールで拡大できます。',
-  );
-  if (config.ui.viewToggle !== 'none') {
-    parts.push('「カメラ」を押すと、カメラに映る実際の景色に切り替わります。');
+  if (hidesNames(config) && config.objects.some((o) => o.label)) {
+    more.push('物の名前は、見つけると分かります。');
   }
-  return parts.join('');
+  return { heading: features.findGame ? '遊び方' : '使い方', steps, more };
 }
 
 /** 見つけた数の始めの表示。順番があれば最初に探す物も出す（ar360.js の countText・coveredLabel と同じ形） */
@@ -99,28 +114,56 @@ const GUIDE = '<div class="note" id="note" role="status"></div>';
 /** 始めた直後の、見回せることの案内（docs/specs/ar360-look-hint.md） */
 const LOOK_HINT = '<div id="lookHint" role="status"></div>';
 
-// 上・下それぞれの中での並び順（設定では場所だけを選ぶ）
+/** 操作の帯のボタンの中身。絵は runtime/ar360.css の .icon-<名前> */
+const toolBody = (icons: string[], name: string) =>
+  `${icons.map((icon) => `<i class="icon icon-${icon}" aria-hidden="true"></i>`).join('')}<span>${name}</span>`;
+
+/** 音のボタン（360 度・画像トラッキングの両方で使う）。絵は aria-pressed で替わる */
+export const SOUND_TOOL = `<button class="tool" id="snd" type="button" aria-pressed="true">${toolBody(['sound', 'muted'], '音あり')}</button>`;
+
+// no-shutter は、撮影までの秒を数えている間に開いたカードが、「中止」の無い帯をしまうための印
+export function dock(tools: string[]): string[] {
+  if (tools.length === 0) return [];
+  const mark = tools.some((tool) => tool.includes('id="photo"')) ? '' : ' no-shutter';
+  return [`<div class="dock${mark}" role="group" aria-label="操作">${tools.join('')}</div>`];
+}
+
+// 上・下それぞれの中での並び順（設定では場所だけを選ぶ）。見つけた数と目盛りは 1 つの面に、操作は 1 段の帯にまとめる
 function uiParts(config: Ar360Config, slot: Slot): string[] {
   const { ui } = config;
-  const parts: [Ui[keyof Ui] | undefined, string][] = [
-    [ui.compass, '<canvas id="tape" aria-label="向きの目盛り"></canvas>'],
+  const at = (parts: [Ui[keyof Ui] | undefined, string][]) =>
+    parts.filter(([place]) => place === slot).map(([, html]) => html);
+  const status = at([
     [
       ui.counter,
-      `<div class="count"><button id="count" type="button" aria-haspopup="dialog">${firstCount(config)}</button></div>`,
+      `<button id="count" type="button" aria-haspopup="dialog"><span>${firstCount(config)}</span><i class="icon icon-list" aria-hidden="true"></i></button>`,
+    ],
+    [ui.compass, '<canvas id="tape" aria-label="向きの目盛り"></canvas>'],
+  ]);
+  const tools = at([
+    [ui.sound, SOUND_TOOL],
+    [
+      ui.recenter,
+      `<button class="tool" id="reset" type="button" aria-label="正面へ戻る">${toolBody(['front'], '正面へ')}</button>`,
+    ],
+    [
+      ui.photo,
+      `<button class="shutter" id="photo" type="button" aria-label="撮影"><span><i class="icon icon-shoot" aria-hidden="true"></i><b>中止</b></span></button><button class="tool" id="photoTimer" type="button" aria-label="タイマー なし">${toolBody(['timer'], 'タイマー')}</button>`,
     ],
     [
       ui.viewToggle,
-      '<div class="seg" role="group" aria-label="背景の切り替え"><button id="mCam" type="button" aria-pressed="false">カメラ</button><button id="mPano" type="button" aria-pressed="true">360度画像</button></div>',
+      `<button class="tool" id="mCam" type="button">${toolBody(['camera', 'panorama'], 'カメラ')}</button>`,
     ],
-    [ui.sound, '<button id="snd" type="button" aria-pressed="true">音あり</button>'],
-    [ui.recenter, '<button id="reset" type="button">中央に戻って正面をそろえる</button>'],
-    [
-      ui.photo,
-      '<div class="shoot" role="group" aria-label="撮影"><button id="photo" type="button">撮影</button><button id="photoTimer" type="button">タイマー なし</button></div>',
-    ],
+  ]);
+  // 説明を読んでいる間は、目盛りだけを残す（見つけた数だけの面はしまう）
+  const kind = ui.compass === slot ? 'status has-tape' : 'status';
+  return [
+    ...(status.length === 0 ? [] : [`<div class="${kind}">${status.join('')}</div>`]),
+    ...dock(tools),
   ];
-  return parts.filter(([at]) => at === slot).map(([, html]) => html);
 }
+
+const CLOSE_ICON = '<i class="icon icon-close" aria-hidden="true"></i>';
 
 // タイマーの残りの秒数（docs/specs/photo-timer.md）と、撮影ボタン（R26）の写真のプレビューと、撮った瞬間に白く光る幕。ボタンを出さないときは置かない
 function photoView(ui: Ui): string {
@@ -129,7 +172,7 @@ function photoView(ui: Ui): string {
   return `<div id="photoCount" role="status" aria-atomic="true"></div>
 <div id="photoView" role="dialog" aria-modal="true" aria-label="撮影した写真" hidden>
   <img id="photoImg" alt="撮影した写真">
-  <div class="row"><button id="photoSave" type="button">保存・共有</button><button id="photoClose" type="button">閉じる</button></div>
+  <div class="row"><button class="btn btn-main" id="photoSave" type="button"><i class="icon icon-save" aria-hidden="true"></i><span>保存・共有</span></button><button class="btn-close" id="photoClose" type="button" aria-label="閉じる">${CLOSE_ICON}</button></div>
 </div>
 <div id="flash" aria-hidden="true"></div>
 `;
@@ -154,18 +197,19 @@ function doneView(config: Ar360Config): string {
   // 読み上げでは、何をコピーするボタンかが分かるようにする。ブラウザの自動翻訳で、違うコードに変えさせない
   const code = codeText
     ? `
-  <div class="done-code"><strong id="doneCode" translate="no">${escapeHtml(codeText)}</strong><button id="doneCopy" type="button" aria-label="コードをコピー">コピー</button><p id="doneCopied" role="status"></p></div>`
+  <div class="done-code"><strong id="doneCode" translate="no">${escapeHtml(codeText)}</strong><button id="doneCopy" type="button" aria-label="コードをコピー"><i class="icon icon-copy" aria-hidden="true"></i><span>コピー</span></button><p id="doneCopied" role="status"></p></div>`
     : '';
   const photo = showsPhoto(config.ui.photo)
-    ? '\n  <button id="donePhoto" type="button">記念写真を撮る</button>'
+    ? '\n  <button class="btn btn-main" id="donePhoto" type="button"><i class="icon icon-shoot" aria-hidden="true"></i><span>記念写真を撮る</span></button>'
     : '';
-  return `<div id="done" class="card" role="dialog" aria-labelledby="doneHeading" hidden><div class="done-box">
+  return `<div id="done" class="card" role="dialog" aria-labelledby="doneHeading" hidden><div class="panel done-box">
+<button class="btn-close" id="doneClose" type="button" aria-label="閉じる">${CLOSE_ICON}</button>
 <div class="done-body">
   <p class="done-count">${count}</p>
   <h2 id="doneHeading">${escapeHtml(completion.heading)}</h2>${text}${code}
 </div>
 <div class="done-actions">${photo}
-  <div class="row"><button id="doneReplay" type="button">もう一度遊ぶ</button><button id="doneClose" type="button">閉じる</button></div>
+  <button class="btn btn-text" id="doneReplay" type="button">もう一度遊ぶ</button>
 </div>
 </div></div>
 `;
@@ -193,7 +237,12 @@ function lpBackdrop(background: Lp['background'], blurFile?: string): string {
   return '';
 }
 
-function blockHtml(block: LpBlock, howTo: string, headingTag: 'h1' | 'h2'): string {
+function blockHtml(
+  block: LpBlock,
+  before: LpBlock | undefined,
+  guide: HowTo,
+  headingTag: 'h1' | 'h2',
+): string {
   switch (block.type) {
     case 'image': {
       const classes = [
@@ -214,7 +263,7 @@ function blockHtml(block: LpBlock, howTo: string, headingTag: 'h1' | 'h2'): stri
     case 'button':
       return `<button id="go" type="button" disabled>${escapeHtml(block.text)}</button>`;
     case 'howTo':
-      return `<p class="small">${howTo}</p>`;
+      return howToHtml(guide, before?.type !== 'heading');
     case 'spacer':
       return `<div class="lp-spacer lp-spacer-${block.size}" aria-hidden="true"></div>`;
     case 'note':
@@ -280,10 +329,10 @@ function withEntrance(blocks: LpBlock[], html: string[]): string[] {
 }
 
 /**
- * LP（#start）の HTML。howTo は「使い方」の部品に入れる文（HTML として埋め込むので、固定の文だけを渡す）、
+ * LP（#start）の HTML。guide は「使い方」の部品に出すもの、
  * blurFile は「ぼかした背景」に敷く画像
  */
-export function renderLp(lp: Lp, howTo: string, blurFile?: string): string {
+export function renderLp(lp: Lp, guide: HowTo, blurFile?: string): string {
   const motion = goMotion(lp);
   const markColor = headingMarkColor(lp);
   // 色は検証で #RRGGBB に限っているので、style 属性にそのまま入れてよい
@@ -313,7 +362,9 @@ export function renderLp(lp: Lp, howTo: string, blurFile?: string): string {
   ].join(' ');
   // ページの主題は最初の見出しだけ（h1 を 2 つ置かない）
   const first = lp.blocks.findIndex((b) => b.type === 'heading');
-  const still = lp.blocks.map((block, i) => blockHtml(block, howTo, i === first ? 'h1' : 'h2'));
+  const still = lp.blocks.map((block, i) =>
+    blockHtml(block, lp.blocks[i - 1], guide, i === first ? 'h1' : 'h2'),
+  );
   const blocks = moves ? withEntrance(lp.blocks, still) : still;
   return `<div id="start" class="${classes}" style="${style}">
 ${lpBackdrop(lp.background, blurFile)}${patternHtml}  <div class="intro">
@@ -420,6 +471,7 @@ export function renderAr360Page(
   };
   const runtimeConfig = editor === undefined ? page : { ...page, editor: editorState(editor) };
   const { base, code } = pageSources(editor);
+  const theme = lpTheme(config.lp);
 
   return `<!DOCTYPE html>
 <html lang="ja">
@@ -430,7 +482,7 @@ ${base}<title>${escapeHtml(config.title)}</title>
 <meta name="description" content="${escapeHtml(config.description)}">
 ${editor === undefined ? loadGuard(['three.module.js', 'ar360.js', 'ar360.css', ...NESTED_SCRIPTS]) : ''}<link rel="stylesheet" href="${code}ar360.css">
 ${editor === undefined ? modulePreloads(NESTED_SCRIPTS) : ''}</head>
-<body>
+<body class="${theme.classes}" style="${theme.style}">
 <div id="bg"></div>
 <video id="cam" playsinline muted autoplay></video>
 <canvas id="gl"></canvas>
@@ -441,10 +493,10 @@ ${indent(uiParts(config, 'top'))}</div>
 ${indent([LOOK_HINT, GUIDE, ...uiParts(config, 'bottom')])}</div>
 
 <div id="reticle" aria-hidden="true"${config.ui.reticle && !hasDecoys(config) ? '' : ' hidden'}><svg viewBox="0 0 48 48" width="52" height="52">
-  <circle class="track" cx="24" cy="24" r="16"/><circle class="prog" id="prog" cx="24" cy="24" r="16"/><circle class="dot" cx="24" cy="24" r="2.5"/>
+  <circle class="edge" cx="24" cy="24" r="16"/><circle class="track" cx="24" cy="24" r="16"/><circle class="prog" id="prog" cx="24" cy="24" r="16"/><circle class="dot" cx="24" cy="24" r="2.5"/>
 </svg></div>
 ${features.findGame ? doneView(config) : ''}${foundListView(config)}${photoView(config.ui)}
-${renderLp(pageLp(config.lp, editor), howToText(config), panoramaPreview)}
+${renderLp(pageLp(config.lp, editor), howTo(config), panoramaPreview)}
 <script type="application/json" id="ar-config">${embedJson(runtimeConfig)}</script>
 <script type="module" id="ar-program">
 import * as THREE from '${code}three.module.js';
