@@ -1921,9 +1921,12 @@ export function startAr360(THREE, config) {
     doneCard.style.paddingRight = beside && !atLeft ? `${innerWidth - left + 16}px` : '';
     // 文の列だけがスクロールする。Safari は中に押せる物の無い列を Tab で選べないので、入り切らないときだけ選べるようにする
     const scrolls = doneBody.hasAttribute('tabindex');
-    // 選べる間は、列の下に CSS で 20px の余白が付いている
-    const overflows = doneBody.scrollHeight - (scrolls ? 20 : 0) > doneBody.clientHeight + 1;
-    // 変わらないときは触らない（付け外しで余白が一度消えると、下まで読んだ所から戻る）
+    // 選べる間に CSS が付ける余白は、行を増やして高さも変える。余白の無い形で測らないと、全部入る大きさになっても戻らない
+    const at = doneBody.scrollTop;
+    doneBody.classList.add('measuring');
+    const overflows = doneBody.scrollHeight > doneBody.clientHeight + 1;
+    doneBody.classList.remove('measuring');
+    doneBody.scrollTop = at;
     if (overflows === scrolls) return;
     if (overflows) {
       doneBody.tabIndex = 0;

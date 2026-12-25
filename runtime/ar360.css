@@ -1588,9 +1588,9 @@ body.photo-open #done.card {
   flex: none;
   max-width: 100%;
 }
-/* 入り切らないとき（ar360.js の fitDoneCard が tabindex を付ける）。スクロールバーの出ない端末でも続きがあると分かる
+/* 入り切らないとき（ar360.js の fitDoneCard が tabindex を付ける。measuring は、入り切るかを測る間だけ付く）。スクロールバーの出ない端末でも続きがあると分かる
    よう、下の端を薄くする。一番下まで動かしたときに最後の行が薄くならないよう、同じだけ余白を足す */
-.done-body[tabindex] {
+.done-body[tabindex]:not(.measuring) {
   padding-bottom: 20px;
   /* 「コピーしました」を、薄くなる所より上へ動かす */
   scroll-padding-bottom: 20px;
@@ -1599,7 +1599,7 @@ body.photo-open #done.card {
 }
 /* 縦に積む並びでは × が文の列の上にあるので、スクロールするときだけ左右を空けて重ねない */
 @media (min-height: 480px), (orientation: portrait) {
-  .done-body[tabindex] {
+  .done-body[tabindex]:not(.measuring) {
     padding-right: 28px;
     padding-left: 28px;
   }
