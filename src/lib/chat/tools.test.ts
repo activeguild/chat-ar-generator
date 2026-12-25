@@ -276,9 +276,13 @@ describe('TOOLS', () => {
   });
 
   it('LP の雰囲気を選び直すときは、look- を付けた値の選択肢で候補を出させる（look-choice-samples.md の R5）', () => {
-    expect(SYSTEM_PROMPT).toContain(
+    for (const part of [
+      '- look-newYear（お正月）: {"background":{"type":"gradient","from":"#98121C","to":"#6E0C14"},"textColor":"#FFF6E0","buttonColor":"#F2C14E","buttonTextColor":"#3A0A0A","font":"mincho","buttonRadius":"rounded"}',
+      '「お正月」「バレンタイン」「さくら」「あじさい」「夏祭り」「ひまわり」「紅葉」「ハロウィン」「クリスマス」「雪」は季節・行事のセットで、体験の時期や題材に合うときだけ使います。',
       '- look-japanese（和）: {"background":{"type":"solid","color":"#F7F2E7"},"textColor":"#2A2A2A","buttonColor":"#B3312D","buttonTextColor":"#FFFFFF","font":"mincho","buttonRadius":"square"}',
-    );
+    ]) {
+      expect(SYSTEM_PROMPT).toContain(part);
+    }
     const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('LP の小さな見本'));
     expect(line).toContain('360 度・画像トラッキングのどちらでも');
     expect(line).toContain('2〜4 個、いまの LP と 6 つの項目が全部同じセットを除いて');

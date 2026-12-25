@@ -1,4 +1,4 @@
-import { LOOK_EDIT_RULE, lookGuide } from '../ar360/lpThemes';
+import { LOOK_EDIT_RULE, LP_SEASON_THEMES, lookGuide } from '../ar360/lpThemes';
 import { presetGuide } from '../ar360/presets';
 import { sceneGuide } from '../ar360/scenes';
 import { imageTrackingPresetGuide } from '../imageTracking/presets';
@@ -30,7 +30,7 @@ ${sceneGuide()}
 ${imageTrackingPresetGuide()}
 
 ### LP の見た目のセット
-360 度・画像トラッキングのどちらの LP にも使える、背景・文字・ボタン・書体の組み合わせです。どれも文字が読める明るさの差があります。
+360 度・画像トラッキングのどちらの LP にも使える、背景・文字・ボタン・書体の組み合わせです。どれも文字が読める明るさの差があります。${LP_SEASON_THEMES.map((t) => `「${t.name}」`).join('')}は季節・行事のセットで、体験の時期や題材に合うときだけ使います。
 ${lookGuide()}
 
 ## 進め方（共通）
