@@ -336,6 +336,7 @@ describe('SampleChoices', () => {
         { label: '紺と金', value: 'navy', colors: ['#14213D', '#FCA311'] },
         { label: '和', value: 'look-japanese' },
         { label: '波の音', value: 'sound-waves' },
+        { label: '太鼓', value: 'tapsound-drum' },
         { label: '弾む', value: 'motion-bounce' },
         { label: '起き上がる', value: 'appear-stand' },
       ],
@@ -356,6 +357,9 @@ describe('SampleChoices', () => {
     expect(screen.getByRole('button', { name: '紺と金' }).querySelector('.colors')).not.toBeNull();
     expect(screen.getByRole('button', { name: '和' }).firstElementChild).toHaveClass('font-mincho');
     expect(screen.getByRole('button', { name: '「波の音」を聞く' })).toBeEnabled();
+    vi.mocked(playTapSoundSample).mockReset().mockReturnValue(true);
+    await userEvent.click(screen.getByRole('button', { name: '「太鼓」を聞く' }));
+    expect(playTapSoundSample).toHaveBeenCalledExactlyOnceWith('drum', expect.any(Function));
     expect(
       screen.getByRole('button', { name: '弾む' }).querySelector('[data-motion="bounce"]'),
     ).not.toBeNull();

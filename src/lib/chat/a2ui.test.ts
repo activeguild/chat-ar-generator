@@ -455,6 +455,39 @@ describe('buildQuestionMessages', () => {
     });
   });
 
+  describe('押したときの音を選ぶ質問（tap-sound-choice-samples.md）', () => {
+    const drum = { label: '太鼓：お祭りらしく', value: 'tapsound-drum' };
+    const any = { label: 'おまかせ', value: 'any' };
+
+    it('押したときの音の選択肢にだけ聞くための値を付けて、見本つきのカタログで出す', () => {
+      const [create, update] = buildQuestionMessages({ ...question, options: [drum, any] });
+      expect(create).toMatchObject({ createSurface: { catalogId: SAMPLE_CHOICES_CATALOG_ID } });
+      const { components } = (update as { updateComponents: { components: { id: string }[] } })
+        .updateComponents;
+      expect(components.find((c) => c.id === 'choices')).toEqual({
+        id: 'choices',
+        component: 'SampleChoices',
+        multiple: false,
+        value: { '@path': '/choices' },
+        options: [{ ...drum, tapSound: 'drum' }, any],
+      });
+    });
+
+    it('前置きの無い値・無い音の値だけの質問と、まとめた質問は、いままでどおりのチップ', () => {
+      const part = { label: '音', text: 'どれ', options: [drum], multiple: false, allowText: true };
+      for (const q of [
+        { ...question, options: [{ ...drum, value: 'drum' }] },
+        { ...question, options: [any, { label: 'なし', value: 'tapsound-none' }] },
+        { ...question, options: [{ label: 'ピアノ', value: 'tapsound-piano' }] },
+        { ...question, options: [], allowText: false, parts: [part, { ...part, label: '色' }] },
+      ]) {
+        const text = JSON.stringify(buildQuestionMessages(q));
+        expect(text).toContain('"component":"ChoicePicker"');
+        expect(text).not.toContain('"tapSound":');
+      }
+    });
+  });
+
   describe('環境音を選ぶ質問（sound-choice-samples.md）', () => {
     const chime = { label: '風鈴：夏の涼しさに', value: 'sound-windchime' };
     const any = { label: 'おまかせ', value: 'any' };
@@ -865,6 +898,13 @@ describe('sampleAnswerNote', () => {
       '（1 つの AR で 3 種類になってもよい）。stand を付けた部品が前後に近く並ぶときだけは、手前から順に出るように、その部品の delay を直す。見本の形',
     );
     expect(sampleAnswerNote([], ['drop', 'entrance-fade', 'appear-rise', 'any'])).toBe('');
+  });
+
+  it('選んだ押したときの音の値を、Claude にだけ伝える文にする（tap-sound-choice-samples.md の R4）', () => {
+    expect(sampleAnswerNote([], ['tapsound-koto', 'any'])).toBe(
+      '\n（選んだ押したときの音の features.tapSound: koto。ユーザーはこの音をその場で聞いて選べたので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。押したときの演出（features.tap）と音のボタン（ui.sound）は、会話で頼まれた・同意された変更のほかは変えない。features.tapSound の値はユーザーに見せない）',
+    );
+    expect(sampleAnswerNote([], ['koto', 'tapsound-piano', 'tapsound-none', 'any'])).toBe('');
   });
 
   it('選んだ環境音の値を、Claude にだけ伝える文にする（sound-choice-samples.md の R5）', () => {

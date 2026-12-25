@@ -54,7 +54,7 @@ http://localhost:3000 を開き、「質問に答えながら作る」を押す�
 
 ロゴ・写真・かざすポスターなどの画像は、ボタンから選ぶほかに、チャットの画面に落とす・貼り付ける（Ctrl+V / ⌘V）だけでも渡せる。貼り付けた画像は、送る前に見て確かめられる（`docs/specs/chat-drop-paste-image.md`）。送ったロゴ・画像の主な色は Claude に伝わり、ロゴに合う配色の候補が見本つきで出る（`docs/specs/image-colors.md`）。
 
-最初の質問に答えた後の型（プリセット）の提案には、できあがりの見本の画像が付き、絵を見て選べる（`docs/specs/preset-choice-samples.md`）。開始画面や置く物の色だけをチャットで変えたいと頼むと、配色の候補が色の見本つきで出て、色を見て選べる（`docs/specs/color-choice-samples.md`）。開始画面の雰囲気を変えたいと頼むと、和・夜空・ポップなどの見た目のセットの候補が、小さな開始画面の見本つきで出る（`docs/specs/look-choice-samples.md`）。置く物の形を変えたいと頼むと、形の候補が見本の画像つきで出て、絵を見て選べる（`docs/specs/shape-choice-samples.md`）。雪・桜・ランタンなどの周囲の演出を付けたい・変えたいと頼んだときも、候補が見本の画像つきで出る（`docs/specs/ambient-choice-samples.md`）。開始画面の背景の模様（水玉・青海波など）の候補も、見本の画像つきで出る（`docs/specs/pattern-choice-samples.md`）。撮影ボタンの写真に付ける飾り枠の候補も、見本の画像つきで出る（`docs/specs/photo-frame-choice-samples.md`）。物の並べ方（周りを一周・らせんなど）を変えたいと頼むと、体験する人の後ろの上から見た見本の絵つきで候補が出る（`docs/specs/layout-choice-samples.md`）。物の揺れ方（弾む・左右に揺れるなど）の候補には、その場で動く見本が付く（`docs/specs/motion-choice-samples.md`）。物の登場のしかた（空から降ってくる・起き上がるなど）の候補にも、登場をくり返す見本が付く（`docs/specs/entrance-choice-samples.md`）。360 度の環境音の候補には「聞く」ボタンが付き、その場で聞き比べて選べる（`docs/specs/sound-choice-samples.md`）。
+最初の質問に答えた後の型（プリセット）の提案には、できあがりの見本の画像が付き、絵を見て選べる（`docs/specs/preset-choice-samples.md`）。開始画面や置く物の色だけをチャットで変えたいと頼むと、配色の候補が色の見本つきで出て、色を見て選べる（`docs/specs/color-choice-samples.md`）。開始画面の雰囲気を変えたいと頼むと、和・夜空・ポップなどの見た目のセットの候補が、小さな開始画面の見本つきで出る（`docs/specs/look-choice-samples.md`）。置く物の形を変えたいと頼むと、形の候補が見本の画像つきで出て、絵を見て選べる（`docs/specs/shape-choice-samples.md`）。雪・桜・ランタンなどの周囲の演出を付けたい・変えたいと頼んだときも、候補が見本の画像つきで出る（`docs/specs/ambient-choice-samples.md`）。開始画面の背景の模様（水玉・青海波など）の候補も、見本の画像つきで出る（`docs/specs/pattern-choice-samples.md`）。撮影ボタンの写真に付ける飾り枠の候補も、見本の画像つきで出る（`docs/specs/photo-frame-choice-samples.md`）。物の並べ方（周りを一周・らせんなど）を変えたいと頼むと、体験する人の後ろの上から見た見本の絵つきで候補が出る（`docs/specs/layout-choice-samples.md`）。物の揺れ方（弾む・左右に揺れるなど）の候補には、その場で動く見本が付く（`docs/specs/motion-choice-samples.md`）。物の登場のしかた（空から降ってくる・起き上がるなど）の候補にも、登場をくり返す見本が付く（`docs/specs/entrance-choice-samples.md`）。360 度の環境音と、物を押したときの音の候補には「聞く」ボタンが付き、その場で聞き比べて選べる（`docs/specs/sound-choice-samples.md`・`tap-sound-choice-samples.md`）。
 
 1 度書き出した後の質問には「残りはお任せで仕上げる」が付き、押すと残りの質問を飛ばして、Claude が決めて仕上げる（`docs/specs/chat-leave-rest.md`）。
 
@@ -121,7 +121,7 @@ pnpm dev:https
 - 見回せることの案内（設定は無く、いつも働く）: 向きのセンサーが使えるスマホでは、体験を始めた直後に「スマホをぐるっと動かして、まわりを見てみましょう」と動く絵で伝え、見回し始めると消える（`docs/specs/ar360-look-hint.md`）
 - 見回しの操作（設定は無く、いつも働く）: 360 度背景では、ピンチ・マウスのホイール・`+` / `-` キーで 2 倍まで拡大できる。ドラッグで見回すとき（PC・センサーが使えないとき）は矢印キーでも見回せ、払うように離すと少し回り続けてから止まる
 - 押したときの演出: オブジェクトを押すと（見つけるゲームで見つけたときも）、その物から紙吹雪・きらめき・ハート・星が弾ける。種類を 1 つ選ぶか、出さない。色は置いたオブジェクトの色から自動で決まる
-- 押したときの音: 物を押すと、ポン・ベル・キラキラ・水のしずく・太鼓・琴・ゲームのコインから選んだ音が、その物の方向から鳴る。高さは置いた順に変わる。3D の編集画面で聞いて選べる（`docs/specs/ar360-tap-sound.md`）
+- 押したときの音: 物を押すと、ポン・ベル・キラキラ・水のしずく・太鼓・琴・ゲームのコインから選んだ音が、その物の方向から鳴る。高さは置いた順に変わる。チャットで候補を頼んだときも、3D の編集画面でも、聞いて選べる（`docs/specs/ar360-tap-sound.md`・`tap-sound-choice-samples.md`）
 - 環境音: 体験の間、景色に合う音（波・雨・風・小鳥・虫の声・水の中・川のせせらぎ・たき火・セミの声・風鈴から 1 つ）を小さく流し続ける。音声ファイルは使わず、その場で作る。音のボタンで消せる（`docs/specs/ar360-ambient-sound.md`・`ambient-sound-kinds.md`）。3D の編集画面では、その場で聞き比べて選べる（`docs/specs/editor-sound-samples.md`）
 - 押すと出る説明（選べる）: 置いた物に付けると「＋」の印が付き、押すと画面の下に見出しと文が出る。開いたまま見回せる。2 つ以上あれば「前へ」「次へ」で順に読み進められ、次の物のほうへ景色が回る（`docs/specs/info-tour.md`）。展示・観光・ショールーム・会社の歩みのように、見て回りながら読む体験に向く（見つけるゲームが OFF のとき。`docs/specs/ar360-tap-info.md`）
 - 手に取って見る: ON にすると、押した物が目の前に来て、指でなぞって好きな向きから見られる。もう一度押すと元の場所へ戻る。商品紹介や作品の展示に向く（見つけるゲームが OFF のとき。`docs/specs/ar360-pick-up.md`）
