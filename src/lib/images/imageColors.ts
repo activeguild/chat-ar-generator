@@ -6,7 +6,7 @@ import { z } from 'zod';
  */
 export type ImageColors = { main: { color: string; share: number }[]; edge?: string };
 
-const MAX_COLORS = 8;
+const MAX_COLORS = 12;
 /** 1 つの色にまとめる近さ（RGB の距離）。JPEG のばらつきより広く、白地の上の淡い色（白との差 30 ほど）より狭い */
 const SAME = 24;
 const MIN_SHARE = 0.01;
@@ -24,7 +24,7 @@ export const ImageColorsSchema = z
   })
   .strict();
 
-/** 色のフォームの欄に書ける長さ。8 色と四辺の色で 350 文字ほど */
+/** 色のフォームの欄に書ける長さ。12 色と四辺の色で 500 文字ほど */
 const MAX_FIELD_LENGTH = 1000;
 
 /** 画面から送られた色を確かめる。無い・形が違うときは null（手がかりなので、画像は断らない） */
@@ -67,22 +67,22 @@ function groupColors(points: Point[]): Group[] {
 
 /**
  * 広い順の色を MAX_COLORS 色に収める。狭い色を落とすと、グラデーションの段だけで枠が埋まって会社の色や文字の黒が
- * 消えるので、落とさずに、いちばん近い 2 色を広いほうの色にまとめることをくり返す
+ * 消えるので、落とさずに 2 色ずつまとめる。まとめると失うものがいちばん小さい（色が近く、狭い）2 色から選ぶ
  */
-function fit(groups: Group[]): Group[] {
+function mergeDown(groups: Group[]): Group[] {
   if (groups.length <= MAX_COLORS) return groups;
-  let closest = { near: Number.POSITIVE_INFINITY, into: 0, from: 0 };
+  let best = { loss: Number.POSITIVE_INFINITY, into: 0, from: 0 };
   groups.forEach((a, into) => {
     groups.slice(into + 1).forEach((b, offset) => {
-      const near = distance(a.color, b.color);
-      if (near < closest.near) closest = { near, into, from: into + 1 + offset };
+      const loss = ((a.count * b.count) / (a.count + b.count)) * distance(a.color, b.color) ** 2;
+      if (loss < best.loss) best = { loss, into, from: into + 1 + offset };
     });
   });
-  const { count: added } = groups[closest.from] as Group;
+  const { count: added } = groups[best.from] as Group;
   const merged = groups
-    .map((group, i) => (i === closest.into ? { ...group, count: group.count + added } : group))
-    .filter((_, i) => i !== closest.from);
-  return fit(merged.sort((a, b) => b.count - a.count));
+    .map((group, i) => (i === best.into ? { ...group, count: group.count + added } : group))
+    .filter((_, i) => i !== best.from);
+  return mergeDown(merged.sort((a, b) => b.count - a.count));
 }
 
 /** RGBA の画素から主な色を数える。見える画素が無ければ null */
@@ -107,7 +107,7 @@ export function imageColors(
   const [widest, ...rest] = groupColors(seen);
   if (widest === undefined) return null;
   const wide = rest.filter((group) => group.count >= seen.length * MIN_SHARE);
-  const main = fit([widest, ...wide]).map(({ color, count }) => ({
+  const main = mergeDown([widest, ...wide]).map(({ color, count }) => ({
     color: hex(color),
     share: Math.max(1, Math.round((count / seen.length) * 100)),
   }));

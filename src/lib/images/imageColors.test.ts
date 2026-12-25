@@ -62,10 +62,9 @@ describe('imageColors（image-colors.md）', () => {
     expect(at(9)?.main).toEqual([{ color: '#FFFFFF', share: 99 }]);
   });
 
-  it('R1: 10 色の画像は 8 色まで。どの色も 1% に満たなければ、いちばん広い 1 色を返す', () => {
-    const ten = read(10, 10, (_x, y): Rgba => [y * 28, 255 - y * 28, (y % 2) * 255, 255]);
-    expect(ten?.main).toHaveLength(8);
-    expect(ten?.main.map(({ share }) => share)).toEqual([20, 20, 10, 10, 10, 10, 10, 10]);
+  it('R1: 14 色の画像は 12 色まで。どの色も 1% に満たなければ、いちばん広い 1 色を返す', () => {
+    const many14 = read(14, 10, (x): Rgba => [(x % 5) * 60, Math.floor(x / 5) * 120, x * 18, 255]);
+    expect(many14?.main).toHaveLength(12);
     // 6×6×6 = 216 色を 1 画素ずつと、左上の色だけ 2 画素
     const many = read(217, 1, (x): Rgba => {
       const i = x % 216;
@@ -74,52 +73,60 @@ describe('imageColors（image-colors.md）', () => {
     expect(many).toEqual({ main: [{ color: '#000000', share: 1 }] });
   });
 
-  describe('R1: 8 色を超えるときは、近い色からまとめて 8 色にし、離れた色を落とさない', () => {
+  describe('R1: 12 色を超えるときは、近くて狭い色からまとめて 12 色にし、大事な色を落とさない', () => {
     const BLACK: Rgba = [0, 0, 0, 255];
-    /** 10 段のグラデーションの地に、4% の 1 つ目の色と 2% の 2 つ目の色を置く */
+    const BLUE: Rgba = [0, 60, 200, 255];
+    /** 15 段のグラデーションの地に、4% の 1 つ目の色と 2% の 2 つ目の色を置く */
     const on = (step: (i: number) => Rgba, first: Rgba, second: Rgba) =>
       read(100, 100, (x, y) => {
         if (y >= 40 && y < 60 && x >= 40 && x < 60) return first;
         if (y >= 70 && y < 80 && x >= 40 && x < 60) return second;
-        return step(Math.floor(x / 10));
+        return step(Math.floor(x / 7));
       })?.main ?? [];
 
     it.each<[string, (i: number) => Rgba]>([
-      ['灰色', (i) => [255 - i * 16, 255 - i * 16, 255 - i * 16, 255]],
+      ['灰色', (i) => [255 - i * 15, 255 - i * 15, 255 - i * 15, 255]],
       ['青みがかった灰色', (i) => [220 - i * 14, 230 - i * 14, 250 - i * 14, 255]],
-      ['橙から黄', (i) => [250, 90 + i * 16, 20, 255]],
+      ['赤から黄', (i) => [250 - i * 8, 10 + i * 17, 10 + i * 17, 255]],
     ])('%s のグラデーションの地でも、会社の青と文字の黒が残る', (_, step) => {
-      const blue: Rgba = [0, 60, 200, 255];
       for (const [first, second] of [
-        [blue, BLACK],
-        [BLACK, blue],
+        [BLUE, BLACK],
+        [BLACK, BLUE],
       ] as const) {
         const main = on(step, first, second);
-        expect(main.length).toBeLessThanOrEqual(8);
-        expect(main).toContainEqual({ color: '#003CC8', share: first === blue ? 4 : 2 });
+        expect(main).toHaveLength(12);
+        expect(main).toContainEqual({ color: '#003CC8', share: first === BLUE ? 4 : 2 });
         expect(main).toContainEqual({ color: '#000000', share: first === BLACK ? 4 : 2 });
-        // まとめた分の広さは、まとめた先に足す
-        const total = main.reduce((sum, { share }) => sum + share, 0);
-        expect(Math.abs(total - 100)).toBeLessThanOrEqual(4);
       }
     });
 
-    it('広いほうの色に、狭いほうの広さを足し、広い順に並べる', () => {
-      // 離れた 7 色を 10% ずつと、近い 2 色（25% と 5%。距離 30）
-      const far: Rgba[] = [0, 1, 2, 3, 4, 5, 6].map((i) => [
-        (i & 1) * 255,
-        (i & 2) * 127,
-        (i & 4) * 63,
-        255,
-      ]);
-      const main = read(20, 5, (x): Rgba => {
-        if (x < 14) return far[x >> 1] as Rgba;
-        return x < 19 ? [128, 128, 128, 255] : [158, 128, 128, 255];
-      })?.main;
-      expect(main).toHaveLength(8);
-      expect(main?.[0]).toEqual({ color: '#808080', share: 30 });
-      expect(main?.map(({ color }) => color)).not.toContain('#9E8080');
+    it.each<[string, Rgba, Rgba, string]>([
+      ['黒の次に広い紺', BLACK, NAVY, '#14213D'],
+      ['白の次に広い淡い桃', WHITE, [255, 228, 236, 255], '#FFE4EC'],
+    ])('%s は、狭い色が多くても残る', (_, widest, next, color) => {
+      // 広い 2 色（40%・24%）と、鮮やかな 12 色を 3% ずつ
+      const vivid = (i: number): Rgba => [(i % 3) * 120, Math.floor(i / 3) * 80, 255 - i * 20, 255];
+      const at = (x: number) => (x < 40 ? widest : x < 64 ? next : vivid(Math.floor((x - 64) / 3)));
+      const main = read(100, 1, at)?.main;
+      expect(main).toHaveLength(12);
+      expect(main?.[1]?.color).toBe(color);
     });
+  });
+
+  it('決定 2: まとめた分の広さは、広いほうの色に足す', () => {
+    // 離れた 12 色を 6% ずつと、近い 2 色（23% と 5%。距離 30）
+    const far = (i: number): Rgba => [
+      (i % 3) * 127,
+      (Math.floor(i / 3) % 2) * 255,
+      Math.floor(i / 6) * 255,
+      255,
+    ];
+    const main = read(100, 1, (x) => {
+      if (x < 72) return far(Math.floor(x / 6));
+      return x < 95 ? [90, 128, 128, 255] : [120, 128, 128, 255];
+    })?.main;
+    expect(main?.[0]).toEqual({ color: '#5A8080', share: 28 });
+    expect(main?.map((c) => c.color)).not.toContain('#788080');
   });
 
   it('R2: 近い色（距離 24 まで）は、広いほうの色 1 つにまとめる', () => {
@@ -181,14 +188,14 @@ describe('parseImageColors', () => {
   const main = [{ color: '#FFFFFF', share: 100 }];
 
   it('形の合うものを受け取る', () => {
-    const colors = { main: Array(8).fill(main[0]), edge: '#FFFFFF' };
+    const colors = { main: Array(12).fill(main[0]), edge: '#FFFFFF' };
     expect(parseImageColors(JSON.stringify(colors))).toEqual(colors);
     expect(parseImageColors(JSON.stringify({ main }))).toEqual({ main });
   });
 
   it.each([
     ['色の名前', { main: [{ color: 'red', share: 1 }] }],
-    ['9 色', { main: Array(9).fill(main[0]) }],
+    ['13 色', { main: Array(13).fill(main[0]) }],
     ['0 色', { main: [] }],
     ['割合 101', { main: [{ color: '#FFFFFF', share: 101 }] }],
     ['割合 0', { main: [{ color: '#FFFFFF', share: 0 }] }],

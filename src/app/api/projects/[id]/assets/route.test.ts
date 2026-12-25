@@ -68,7 +68,7 @@ describe('POST /api/projects/<ID>/assets', () => {
     const bad = [
       '{"main":[{"color":"red","share":1}]}',
       '{"main":[{"color":"#D7263D","share":101}]}',
-      JSON.stringify({ main: Array(9).fill(colors.main[0]) }),
+      JSON.stringify({ main: Array(13).fill(colors.main[0]) }),
       'red',
     ];
     for (const value of bad) expect(await send(value)).not.toHaveProperty('colors');
