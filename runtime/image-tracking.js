@@ -247,7 +247,11 @@ export function startImageTracking(THREE, config) {
         if ('requestVideoFrameCallback' in video) video.requestVideoFrameCallback(resolve);
         else video.addEventListener('loadeddata', resolve, { once: true });
         video.addEventListener('error', resolve, { once: true });
-        withoutFrame.set(video, resolve);
+        withoutFrame.set(video, () => {
+          // 大きさが分かって板が置かれるまでは待つ
+          if (video.readyState >= HTMLMediaElement.HAVE_METADATA) resolve();
+          else video.addEventListener('loadedmetadata', resolve, { once: true });
+        });
       });
       countLoading(file, firstFrame);
     }
@@ -268,10 +272,10 @@ export function startImageTracking(THREE, config) {
   function play(el) {
     el.play().catch((err) => {
       console.warn(err);
-      withoutFrame.get(el)?.();
       // 動画を流せない（自動再生を断られた・形式に対応していない）と ended が来ない。動画の後に出すリンクなどが
       // 出ないままにならないよう、すぐに出す。AbortError は見失って止めただけなので出さない
       const cannotPlay = err?.name === 'NotAllowedError' || err?.name === 'NotSupportedError';
+      if (cannotPlay) withoutFrame.get(el)?.();
       if (!cannotPlay || el !== videoPart?.media) return;
       // 後に出す声と、押して流し直した動画の音が重ならないようにする
       if (parts.some((part) => part.waiting && part.media)) playback.drop(el);
