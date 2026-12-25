@@ -657,25 +657,41 @@ describe('LpInspector', () => {
     expect(screen.getByRole('combobox', { name: '背景の模様' })).toBeInTheDocument();
   });
 
-  it('ロゴの色に合わせる: ロゴがあり、部品を選んでいないときだけ、いちばん上に出す（editor-logo-colors.md の R1）', async () => {
-    const fetchMock = vi.fn(async () => new Response('', { status: 404 }));
-    vi.stubGlobal('fetch', fetchMock);
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    const group = () => screen.queryByRole('group', { name: 'ロゴの色に合わせる' });
-    const logo = (file: string) => ({ type: 'logo' as const, file, alt: '' });
-    const { unmount } = render(<Harness />);
-    expect(group()).toBeNull();
-    expect(fetchMock).not.toHaveBeenCalled();
-    unmount();
-    const button = { type: 'button' as const, text: '始める' };
-    render(<Harness initial={withBlocks([button, logo('image-2.png'), logo('image-3.png')])} />);
-    expect(group()?.nextElementSibling).toBe(screen.getByRole('group', { name: '見た目のセット' }));
-    expect(await screen.findByText('ロゴの色を読み取れませんでした')).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledExactlyOnceWith('/ar/p1/image-2.png', expect.anything());
-    await userEvent.click(screen.getByRole('button', { name: /^開始ボタン/ }));
-    expect(group()).toBeNull();
-    vi.unstubAllGlobals();
-  });
+  it.each([
+    ['360 度', editConfig],
+    ['画像トラッキング', itConfig],
+  ])(
+    'ロゴの色に合わせる（%s）: ロゴがあり、部品を選んでいないときだけ、いちばん上に出す（editor-logo-colors.md の R1）',
+    async (_, base) => {
+      const fetchMock = vi.fn(async () => new Response('', { status: 404 }));
+      vi.stubGlobal('fetch', fetchMock);
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const group = () => screen.queryByRole('group', { name: 'ロゴの色に合わせる' });
+      const logo = (file: string) => ({ type: 'logo' as const, file, alt: '' });
+      const button = { type: 'button' as const, text: '始める' };
+      const blocks = [button, logo('image-2.png'), logo('image-3.png')];
+      render(<Harness initial={{ ...base, lp: { ...base.lp, blocks } }} />);
+      const press = (name: string | RegExp) =>
+        userEvent.click(screen.getByRole('button', { name }));
+      expect(group()?.nextElementSibling).toBe(
+        screen.getByRole('group', { name: '見た目のセット' }),
+      );
+      expect(await screen.findByText('ロゴの色を読み取れませんでした')).toBeInTheDocument();
+      expect(fetchMock).toHaveBeenCalledExactlyOnceWith('/ar/p1/image-2.png', expect.anything());
+      await press(/^開始ボタン/);
+      expect(group()).toBeNull();
+      await press('ページ全体');
+      expect(group()).not.toBeNull();
+      for (const name of ['image-2.png', 'image-3.png']) {
+        await press(`ロゴ: ${name}`);
+        await press('2 番目を削除');
+      }
+      await press('ページ全体');
+      expect(group()).toBeNull();
+      expect(screen.getByRole('group', { name: '見た目のセット' })).toBeInTheDocument();
+      vi.unstubAllGlobals();
+    },
+  );
 
   it('見た目のセット: 部品を選んでいないときだけ、全体の見た目の上に出し、押すと下の欄も変わる', async () => {
     render(<Harness />);

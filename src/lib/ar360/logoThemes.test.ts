@@ -143,6 +143,17 @@ describe('logoThemes（docs/specs/editor-logo-colors.md）', () => {
     expect(names(themes)).toEqual(['白地', '淡い色']);
   });
 
+  // 白地で見えるかの境目。明るさの比 1.5 の両側と、いちばん離れた成分の差 102 の両側
+  it.each([
+    ['#FFCC99', 1.47, true],
+    ['#FFCD9A', 1.46, false],
+    ['#D0D8FF', 1.41, false],
+    ['#C8D0FF', 1.52, true],
+  ])('%s（白との比 %d）が白地で見えるか: %s', (color, ratio, seen) => {
+    expect(contrast('#FFFFFF', [color])).toBeCloseTo(ratio, 1);
+    expect(names(logoThemes(clear([color, 100]), lp))?.includes('白地')).toBe(seen);
+  });
+
   it('どの背景にも溶けるロゴは、空', () => {
     const colors = clear(['#FFFFFF', 45], ['#000000', 45], ['#D7263D', 10]);
     expect(logoThemes(colors, lp)).toEqual([]);

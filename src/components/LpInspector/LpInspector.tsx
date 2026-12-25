@@ -141,7 +141,7 @@ export function LpInspector({
           <LogoThemePicker
             config={config}
             logo={`/ar/${projectId}/${logo.file}`}
-            // 白地と淡い色は背景の色しか違わず、続けて押すと「元に戻す」の 1 回分にまとまってしまう
+            // 白地と淡い色は背景の色しか違わないことがあり、続けて押すと「元に戻す」の 1 回分にまとまってしまう
             onChange={(next) => applyTheme(next, true)}
           />
         </FieldGroup>

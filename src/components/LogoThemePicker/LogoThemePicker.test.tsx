@@ -89,6 +89,23 @@ describe('LogoThemePicker（docs/specs/editor-logo-colors.md）', () => {
     expect(log).toHaveBeenCalledWith(new Error('ロゴを読めません: /ar/p1/image-2.png（404）'));
   });
 
+  it('15 秒たっても取得できなければ、読み取れなかったと出す', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const slow = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(slow.signal);
+    fetchMock.mockImplementation(
+      (_, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new Error('時間切れ')));
+        }),
+    );
+    show();
+    expect(timeout).toHaveBeenCalledWith(15_000);
+    slow.abort();
+    expect(await screen.findByText('ロゴの色を読み取れませんでした')).toBeInTheDocument();
+    expect(log).toHaveBeenCalledWith(new Error('時間切れ'));
+  });
+
   it('ロゴを替えると、前の取得をやめて読み直し、前のロゴの配色を出さない', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     fetchMock.mockImplementationOnce(

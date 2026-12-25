@@ -765,14 +765,14 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(undo()).toBeDisabled();
   });
 
-  it('ロゴの色の配色は、続けて押しても 1 回ずつ戻る（白地と淡い色は背景の色しか違わない）', async () => {
+  it('ロゴの色の配色は、続けて押しても 1 回ずつ戻る（茶のロゴでは、白地と淡い色は背景の色しか違わない）', async () => {
     stubMatchMedia(true);
     clock();
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => new Response('png')),
     );
-    vi.mocked(readImageColors).mockResolvedValue({ main: [{ color: '#D7263D', share: 100 }] });
+    vi.mocked(readImageColors).mockResolvedValue({ main: [{ color: '#7B4A12', share: 100 }] });
     const logo = { type: 'logo' as const, file: 'image-2.png', alt: '' };
     const { lp } = editConfig;
     setup({ config: { ...editConfig, lp: { ...lp, blocks: [logo, ...lp.blocks] } } });
