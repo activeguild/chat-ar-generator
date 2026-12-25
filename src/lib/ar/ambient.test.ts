@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createAmbient, placeAroundImage } from '../../../runtime/ambient.js';
+import { AMBIENT_TYPES } from '../ar360/config';
 
 // three には型定義を入れていないので、文字列で読み込み、使う所だけの型を付ける
 const THREE_MODULE: string = 'three';
@@ -38,30 +39,40 @@ const create = (type: string, reduceMotion: boolean, amount = 'few') => {
   return ambient;
 };
 
-// rain・snow は点、fireflies は明滅する点、confetti・lanterns・butterflies は板・立体で、動かす処理が別
-describe.each(['rain', 'snow', 'fireflies', 'confetti', 'lanterns', 'butterflies'])(
-  '周囲の演出 %s',
-  (type) => {
-    it('視差効果を減らす設定では、最初のフレームの進みが 0 秒でも、置いた後は動かない', () => {
-      const ambient = create(type, true);
-      const before = positions(ambient.object);
-      ambient.update(0, undefined);
-      const placed = positions(ambient.object);
-      expect(placed).not.toEqual(before); // 粒は散らばって置かれる
-      ambient.update(0.05, undefined);
-      ambient.update(0.05, undefined);
-      expect(positions(ambient.object)).toEqual(placed);
-    });
+// rain・snow は点、fireflies は明滅する点、shootingStars は光の筋、confetti・lanterns・butterflies は板・立体で、動かす処理が別
+describe.each([
+  'rain',
+  'snow',
+  'fireflies',
+  'shootingStars',
+  'confetti',
+  'lanterns',
+  'butterflies',
+])('周囲の演出 %s', (type) => {
+  it('視差効果を減らす設定では、最初のフレームの進みが 0 秒でも、置いた後は動かない', () => {
+    const ambient = create(type, true);
+    const before = positions(ambient.object);
+    ambient.update(0, undefined);
+    const placed = positions(ambient.object);
+    expect(placed).not.toEqual(before); // 粒は散らばって置かれる
+    ambient.update(0.05, undefined);
+    ambient.update(0.05, undefined);
+    expect(positions(ambient.object)).toEqual(placed);
+  });
 
-    it('ふつうの設定では動き続ける', () => {
-      const ambient = create(type, false);
-      ambient.update(0, undefined);
-      const placed = positions(ambient.object);
+  it('ふつうの設定では動き続ける', () => {
+    const ambient = create(type, false);
+    ambient.update(0, undefined);
+    const placed = positions(ambient.object);
+    // 流れ星は、1 本も流れていない間がある。間の最大（7 秒）より長く進めて、動いたコマがあることを見る
+    let moved = false;
+    for (let t = 0; t < 8; t += 0.05) {
       ambient.update(0.05, undefined);
-      expect(positions(ambient.object)).not.toEqual(placed);
-    });
-  },
-);
+      moved ||= positions(ambient.object).some((v, i) => v !== placed[i]);
+    }
+    expect(moved).toBe(true);
+  });
+});
 
 describe('ランタン（docs/specs/ambient-lantern.md）', () => {
   type Lantern = { x: number; y: number; z: number; size: number; up: number };
@@ -755,4 +766,265 @@ describe('ホタル（docs/specs/ambient-firefly.md）', () => {
     ambient.update(0, new THREE.Vector3(1, 2, 3));
     expect(position.toArray()).toEqual([1, 2, 3]);
   });
+});
+
+describe('流れ星（docs/specs/ambient-shooting-star.md）', () => {
+  type Point = [number, number, number];
+  type Star = { head: Point; tail: Point; color: string; light: number };
+  const RADIUS = 45;
+  const build = (amount = 'many', colors = ['#ffffff'], reduceMotion = false) => {
+    stubCanvas();
+    const ambient = createAmbient(
+      THREE,
+      { type: 'shootingStars', colors, amount },
+      { reduceMotion },
+    );
+    if (!ambient) throw new Error('流れ星を作れない');
+    return ambient;
+  };
+  const stars = ({ object }: ReturnType<typeof build>): Star[] => {
+    const { geometry } = object.children[0] as Drawn;
+    const [head, tail, color] = ['spot', 'tail', 'color'].map(
+      (name) => geometry.getAttribute(name).array,
+    ) as [Float32Array, Float32Array, Float32Array];
+    return Array.from({ length: head.length / 3 }, (_, i) => ({
+      head: [...head.slice(i * 3, i * 3 + 3)] as Point,
+      tail: [...tail.slice(i * 3, i * 3 + 3)] as Point,
+      color: [...color.slice(i * 4, i * 4 + 3)].join(),
+      light: color[i * 4 + 3] as number,
+    }));
+  };
+  const apart = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const degrees = (rad: number) => (rad * 180) / Math.PI;
+  const elevation = ([x, y, z]: Point) => degrees(Math.atan2(y, Math.hypot(x, z)));
+
+  it.each([
+    ['few', 20],
+    ['normal', 40],
+    ['many', 80],
+  ])('量 %s では %i 本ぶんがくり返し流れる（決定 3）', (amount, count) => {
+    expect(stars(build(amount))).toHaveLength(count);
+  });
+
+  it('2 色なら半分ずつで、流れている間も色は変わらない（R1）', () => {
+    const ambient = build('few', ['#ff0000', '#0000ff']);
+    ambient.update(0, undefined);
+    const colors = stars(ambient).map((s) => s.color);
+    expect(new Set(colors).size).toBe(2);
+    expect(colors.filter((c) => c === colors[0])).toHaveLength(10);
+    for (let i = 0; i < 100; i++) ambient.update(0.05, undefined);
+    expect(stars(ambient).map((s) => s.color)).toEqual(colors);
+  });
+
+  it('地平線の少し上から見上げる高さまでの空を、物が置かれる所（散らす並べ方で 28 m まで）より遠く、景色の球（50 m）の内側で流れ、真上と地面には出ない（R2・R4）', () => {
+    const ambient = build();
+    const far = { min: Number.POSITIVE_INFINITY, max: 0 };
+    const high = { min: 90, max: -90 };
+    for (let i = 0; i < 1000; i++) {
+      ambient.update(0.05, undefined);
+      for (const { head, tail, light } of stars(ambient)) {
+        if (light === 0) continue;
+        for (const end of [head, tail]) {
+          far.min = Math.min(far.min, apart(end, [0, 0, 0]));
+          far.max = Math.max(far.max, apart(end, [0, 0, 0]));
+          high.min = Math.min(high.min, elevation(end));
+          high.max = Math.max(high.max, elevation(end));
+        }
+      }
+    }
+    expect(far.min).toBeGreaterThan(41);
+    expect(far.max).toBeLessThanOrEqual(RADIUS + 0.001);
+    expect(high.min).toBeGreaterThan(9);
+    expect(high.max).toBeLessThan(56);
+  });
+
+  it('光っている間は、同じ側へ斜めに落ち続け、飛ばない。尾は通ってきた道に伸びる（R2・R3）', () => {
+    const ambient = build();
+    ambient.update(0, undefined);
+    let before = stars(ambient);
+    const sides = new Set<number>();
+    const speeds: number[] = [];
+    let rising = 0; // 上がった回数と、尾が頭より下に出た回数
+    for (let i = 0; i < 600; i++) {
+      ambient.update(1 / 60, undefined);
+      const after = stars(ambient);
+      after.forEach((s, k) => {
+        const b = before[k] as Star;
+        if (s.light === 0 || b.light === 0) return;
+        speeds.push(apart(s.head, b.head) * 60);
+        if (s.head[1] >= b.head[1] || s.tail[1] <= s.head[1]) rising++;
+        // 見る人から見て、左右のどちらへ動いたか（真上から見た回る向き）
+        sides.add(Math.sign(b.head[0] * s.head[2] - b.head[2] * s.head[0]));
+      });
+      before = after;
+    }
+    expect(Math.min(...speeds)).toBeGreaterThan(6);
+    expect(Math.max(...speeds)).toBeLessThan(45);
+    expect(rising).toBe(0);
+    expect(sides.size).toBe(1);
+  });
+
+  it('1 本は 0.7〜1.3 秒で流れて消え、同じ流れ星は 3 秒以上の間をおく。光は急に現れず、急に消えない（R3・決定 5）', () => {
+    const ambient = build();
+    ambient.update(0, undefined);
+    const step = 1 / 60;
+    const shone = stars(ambient).map(() => [] as { from: number; to: number }[]);
+    let before = stars(ambient).map((s) => s.light);
+    let jump = 0;
+    for (let i = 1; i < 3000; i++) {
+      ambient.update(step, undefined);
+      const lights = stars(ambient).map((s) => s.light);
+      lights.forEach((light, k) => {
+        jump = Math.max(jump, Math.abs(light - (before[k] as number)));
+        const list = shone[k] as { from: number; to: number }[];
+        if (light > 0 && before[k] === 0) list.push({ from: i * step, to: Number.NaN });
+        const last = list[list.length - 1];
+        if (light === 0 && (before[k] as number) > 0 && last) last.to = i * step;
+      });
+      before = lights;
+    }
+    expect(jump).toBeLessThan(0.2);
+    for (const list of shone) {
+      const done = list.filter((s) => !Number.isNaN(s.to));
+      expect(done.length).toBeGreaterThan(4); // 50 秒で、最も間のあく 8.2 秒ごとでも 6 本
+      done.forEach(({ from, to }, k) => {
+        expect(to - from).toBeGreaterThan(0.65);
+        expect(to - from).toBeLessThan(1.35);
+        const next = list[k + 1];
+        if (next) expect(next.from - to).toBeGreaterThan(3 - step * 2); // 前後 1 コマぶんの誤差
+      });
+    }
+  });
+
+  it('どの方角にも流れる（量「ふつう」で、30 秒のうちに 45 度ごとの 8 方向すべて。R2）', () => {
+    const ambient = build('normal');
+    const seen = new Set<number>();
+    for (let i = 0; i < 600; i++) {
+      ambient.update(0.05, undefined);
+      for (const { head, light } of stars(ambient)) {
+        if (light > 0.5)
+          seen.add(Math.floor((degrees(Math.atan2(head[2], head[0])) + 180) / 45) % 8);
+      }
+    }
+    expect(seen.size).toBe(8);
+  });
+
+  it('視差効果を減らす設定では、どの流れ星も光の筋のまま、位置も明るさも変わらない（R5）', () => {
+    const ambient = build('many', ['#ffffff'], true);
+    ambient.update(0, undefined);
+    const placed = stars(ambient);
+    for (const { head, tail, light } of placed) {
+      expect(light).toBeGreaterThan(0.5);
+      expect(apart(head, tail)).toBeGreaterThan(4);
+    }
+    for (let i = 0; i < 20; i++) ambient.update(0.05, undefined);
+    expect(stars(ambient)).toEqual(placed);
+  });
+
+  it('頭だけ白い、カメラを向く細い帯で描き、頭から尾の間に張る。光を足さず、いちばん先に描く（決定 1・2）', () => {
+    const [mesh] = build('few').object.children as unknown as {
+      isMesh?: boolean;
+      renderOrder: number;
+      geometry: { instanceCount: number };
+      material: {
+        onBeforeCompile: (shader: { vertexShader: string; fragmentShader: string }) => void;
+      };
+    }[];
+    if (!mesh) throw new Error('流れ星が無い');
+    expect([mesh.isMesh, mesh.geometry.instanceCount, mesh.renderOrder]).toEqual([true, 20, -5]);
+    expect(mesh.material).toMatchObject({
+      blending: THREE.NormalBlending,
+      transparent: true,
+      depthWrite: false,
+    });
+    const shader = {
+      vertexShader: THREE.ShaderLib.basic.vertexShader as string,
+      fragmentShader: THREE.ShaderLib.basic.fragmentShader as string,
+    };
+    mesh.material.onBeforeCompile(shader);
+    // 頭の芯だけを白へ寄せる（R2）
+    expect(shader.fragmentShader).toContain('mix( vColor.rgb, vec3( 1.0 ), whiteHead )');
+    expect(shader.fragmentShader).not.toContain('#include <color_fragment>');
+    expect(shader.vertexShader).toContain('modelViewMatrix * vec4( spot, 1.0 )');
+    expect(shader.vertexShader).toContain('modelViewMatrix * vec4( tail, 1.0 )');
+    expect(shader.vertexShader).not.toContain('#include <project_vertex>');
+    // 編集画面で寄っても、カメラの目の前では見えない（決定 10）
+    expect(shader.vertexShader).toContain('vColor.a *= smoothstep( 8.0, 20.0,');
+  });
+
+  // 描く順は、花火 -4・光の輪 -1・部品 0（決定 2）
+  it.each([
+    ['sky', 45, -5],
+    ['editor', 24, 1],
+    ['image', 45, 1],
+  ] as const)('%s では %i m 先を流れ、描く順は %i（決定 2・10）', (place, radius, order) => {
+    stubCanvas();
+    const ambient = createAmbient(
+      THREE,
+      { type: 'shootingStars', colors: ['#ffffff'], amount: 'few' },
+      { reduceMotion: false, place },
+    );
+    if (!ambient) throw new Error('流れ星を作れない');
+    ambient.update(0, undefined);
+    const lengths = stars(ambient)
+      .filter((s) => s.light === 0) // 流れ終えた流れ星の頭は、道の終わりにある
+      .map((s) => apart(s.head, [0, 0, 0]));
+    expect(lengths.length).toBeGreaterThan(0);
+    expect(Math.min(...lengths)).toBeCloseTo(radius, 3);
+    expect(Math.max(...lengths)).toBeCloseTo(radius, 3);
+    const [mesh] = ambient.object.children as unknown as { renderOrder: number }[];
+    expect(mesh?.renderOrder).toBe(order);
+  });
+
+  it('作り直すときは、形・材質・絵を捨てる', () => {
+    const ambient = build('few');
+    const [mesh] = ambient.object.children as unknown as {
+      geometry: { addEventListener: (type: string, run: () => void) => void };
+      material: {
+        addEventListener: (type: string, run: () => void) => void;
+        map: { addEventListener: (type: string, run: () => void) => void };
+      };
+    }[];
+    if (!mesh) throw new Error('流れ星が無い');
+    const disposed: string[] = [];
+    mesh.geometry.addEventListener('dispose', () => disposed.push('形'));
+    mesh.material.addEventListener('dispose', () => disposed.push('材質'));
+    mesh.material.map.addEventListener('dispose', () => disposed.push('絵'));
+    ambient.dispose();
+    expect(disposed.sort()).toEqual(['形', '材質', '絵'].sort());
+  });
+
+  it('体験する人に付いて動く', () => {
+    const ambient = build('few');
+    const { position } = ambient.object as unknown as { position: { toArray: () => number[] } };
+    ambient.update(0, new THREE.Vector3(1, 2, 3));
+    expect(position.toArray()).toEqual([1, 2, 3]);
+  });
+});
+
+describe('画像トラッキングでの置き方（image-tracking-ar.md の R9）', () => {
+  it.each(AMBIENT_TYPES)(
+    '%s は、かざす画像の中心の上にも下にも届き、画像から離れすぎない',
+    (type) => {
+      stubCanvas();
+      const ambient = createAmbient(THREE, { type, colors: ['#ffffff'], amount: 'many' });
+      if (!ambient) throw new Error(`${type} を作れない`);
+      ambient.update(0, undefined);
+      const { lift, stretch, spread = 1 } = placeAroundImage(type);
+      const [mesh] = ambient.object.children as unknown as Drawn[];
+      if (!mesh) throw new Error('粒が無い');
+      const all = positions(ambient.object);
+      const size = mesh.instanceMatrix ? 16 : 3;
+      const from = mesh.instanceMatrix ? 12 : 0;
+      const spots = Array.from({ length: all.length / size }, (_, i) =>
+        all.slice(i * size + from, i * size + from + 3),
+      ) as [number, number, number][];
+      const heights = spots.map(([, y]) => y * 0.08 * stretch + lift);
+      expect(Math.max(...heights)).toBeGreaterThan(0.2);
+      expect(Math.max(...heights)).toBeLessThan(0.6);
+      expect(Math.min(...heights)).toBeLessThan(-0.15);
+      const far = spots.map(([x, , z]) => Math.hypot(x, z) * 0.08 * spread);
+      expect(Math.max(...far)).toBeLessThan(1.1);
+    },
+  );
 });
