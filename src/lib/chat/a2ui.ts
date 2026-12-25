@@ -412,7 +412,7 @@ function soundNote(choices: string[]): string {
 function tapSoundNote(choices: string[]): string {
   const sounds = choices.map(sampleTapSound).filter((sound) => sound !== undefined);
   if (sounds.length === 0) return '';
-  return `\n（選んだ押したときの音の features.tapSound: ${sounds.join('、')}。ユーザーはこの音をその場で聞いて選べたので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。押したときの演出（features.tap）と音のボタン（ui.sound）は変えない。features.tapSound の値はユーザーに見せない）`;
+  return `\n（選んだ押したときの音の features.tapSound: ${sounds.join('、')}。ユーザーはこの音をその場で聞いて選べたので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。押したときの演出（features.tap）と音のボタン（ui.sound）は、会話で頼まれた・同意された変更のほかは変えない。features.tapSound の値はユーザーに見せない）`;
 }
 
 function lookNote(choices: string[]): string {

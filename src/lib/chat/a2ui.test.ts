@@ -902,7 +902,7 @@ describe('sampleAnswerNote', () => {
 
   it('選んだ押したときの音の値を、Claude にだけ伝える文にする（tap-sound-choice-samples.md の R4）', () => {
     expect(sampleAnswerNote([], ['tapsound-koto', 'any'])).toBe(
-      '\n（選んだ押したときの音の features.tapSound: koto。ユーザーはこの音をその場で聞いて選べたので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。押したときの演出（features.tap）と音のボタン（ui.sound）は変えない。features.tapSound の値はユーザーに見せない）',
+      '\n（選んだ押したときの音の features.tapSound: koto。ユーザーはこの音をその場で聞いて選べたので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。押したときの演出（features.tap）と音のボタン（ui.sound）は、会話で頼まれた・同意された変更のほかは変えない。features.tapSound の値はユーザーに見せない）',
     );
     expect(sampleAnswerNote([], ['koto', 'tapsound-piano', 'tapsound-none', 'any'])).toBe('');
   });
