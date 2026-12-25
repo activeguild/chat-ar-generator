@@ -2463,18 +2463,20 @@ export function startAr360(THREE, config) {
     tone(p, o.freq, t, 0.7, 0.45);
     tone(p, o.freq * 2, t, 0.35, 0.12);
   }
+  /** 音を鳴らす。鳴らせなくても、見つけた数やクリア・手に取る動き・花火を止めない */
+  function trySound(play) {
+    try {
+      play();
+    } catch (err) {
+      console.warn(err);
+    }
+  }
+  const soundSoon = (play) => soundWhenAwake(actx, () => trySound(play));
   /** 押したときの音（docs/specs/ar360-tap-sound.md） */
   function touchSound(o, pressed) {
     if (tapSound === 'none') return;
     if (!pressed && !canSound(actx)) return;
-    soundWhenAwake(actx, () => {
-      // 鳴らせなくても、見つけた数やクリア・手に取る動きを止めない
-      try {
-        playTapSound(objPanner(o), items.indexOf(o));
-      } catch (err) {
-        console.warn(err);
-      }
-    });
+    soundSoon(() => playTapSound(objPanner(o), items.indexOf(o)));
   }
   function foundSound(o, pressed) {
     // 立体音響の「見つけた」音と重ねると、どちらも聞き取れない
@@ -2484,7 +2486,7 @@ export function startAr360(THREE, config) {
     }
     // 見つめた・近づいただけのときは、止められた音を戻さない（イヤホンを抜いた人の周りに、急に音が出る）
     if (!pressed && !canSound(actx)) return;
-    soundWhenAwake(actx, () => {
+    soundSoon(() => {
       const p = objPanner(o);
       const t = actx.currentTime;
       [1, 1.25, 1.5, 2].forEach((m, k) => {
@@ -2495,19 +2497,14 @@ export function startAr360(THREE, config) {
   /** 全部見つけたときの音（docs/specs/find-game-clear-sound.md）。最後の物の音と重ねると、どちらも聞き取れない */
   function ringClear(pressed) {
     if (clearSound === 'none' || (!pressed && !canSound(actx))) return;
-    soundWhenAwake(actx, () => {
+    soundSoon(() => {
       // 音が戻るのを待つ間に、もう一度遊び始めていることがある
-      if (foundCount !== total) return;
-      try {
-        clearRing.play(master, 0.4);
-      } catch (err) {
-        console.warn(err);
-      }
+      if (foundCount === total) clearRing.play(master, 0.4);
     });
   }
   function missSound(o) {
     if (!features.spatialAudio) return;
-    soundWhenAwake(actx, () => {
+    soundSoon(() => {
       const p = objPanner(o);
       const t = actx.currentTime;
       tone(p, 196, t, 0.18, 0.35);
@@ -2687,8 +2684,8 @@ export function startAr360(THREE, config) {
     const rocket = { dir, axes, k: 0 };
     rising.push(rocket);
     // 押して上げたときは、電話などで止められた音を戻してから鳴らす（連発は押した結果ではないので戻さない）
-    if (view) soundWhenAwake(actx, () => whistle(rocket));
-    else if (canSound(actx)) whistle(rocket);
+    if (view) soundSoon(() => whistle(rocket));
+    else if (canSound(actx)) trySound(() => whistle(rocket));
   }
   function openFirework(dir, axes) {
     const center = dir.clone().multiplyScalar(FW_DISTANCE);
@@ -2696,7 +2693,7 @@ export function startAr360(THREE, config) {
     fireworks.burst(center, axes, parts, 9, color, 2.0);
     // 丸い玉だけに白い芯を入れる（ほかの形は、中が空いているほうが形が分かる）
     if (shape === 'round') fireworks.spawn(center, 60, 4, 0xffffff, 1.2);
-    setTimeout(() => boom(dir), 250);
+    setTimeout(() => trySound(() => boom(dir)), 250);
   }
   function updateRising(dt) {
     for (const rocket of rising) {

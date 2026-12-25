@@ -513,6 +513,47 @@ describe('buildQuestionMessages', () => {
     });
   });
 
+  describe('物を押したときの演出を選ぶ質問（tap-choice-samples.md）', () => {
+    const any = { label: 'おまかせ', value: 'any' };
+
+    it('演出の選択肢にだけ見本の値を付けて、見本つきのカタログで出す', () => {
+      const burst = { label: '紙吹雪：お祝いに', value: 'tapburst-confetti' };
+      const none = { label: '演出なし', value: 'tapfall-none' };
+      const [create, update] = buildQuestionMessages({ ...question, options: [burst, none, any] });
+      expect(create).toMatchObject({ createSurface: { catalogId: SAMPLE_CHOICES_CATALOG_ID } });
+      const { components } = (update as { updateComponents: { components: { id: string }[] } })
+        .updateComponents;
+      expect(components.find((c) => c.id === 'choices')).toMatchObject({
+        component: 'SampleChoices',
+        options: [
+          { ...burst, tap: 'confetti', tapFalls: false },
+          { ...none, tap: 'none', tapFalls: true },
+          any,
+        ],
+      });
+    });
+
+    it('前置きの無い値・無い演出の値だけの質問と、まとめた質問は、いままでどおりのチップ', () => {
+      const burst = { label: '紙吹雪', value: 'tapburst-confetti' };
+      const part = {
+        label: '演出',
+        text: 'どれ',
+        options: [burst],
+        multiple: false,
+        allowText: true,
+      };
+      for (const q of [
+        { ...question, options: [{ ...burst, value: 'confetti' }] },
+        { ...question, options: [any, { ...burst, value: 'tapburst-snow' }] },
+        { ...question, options: [], allowText: false, parts: [part, { ...part, label: '色' }] },
+      ]) {
+        const text = JSON.stringify(buildQuestionMessages(q));
+        expect(text).toContain('"component":"ChoicePicker"');
+        expect(text).not.toContain('"tap"');
+      }
+    });
+  });
+
   describe('LP の見出しの飾り・開始ボタンの動きを選ぶ質問（lp-accent-choice-samples.md）', () => {
     const any = { label: 'おまかせ', value: 'any' };
 
@@ -1014,6 +1055,20 @@ describe('sampleAnswerNote', () => {
     expect(sampleAnswerNote([], ['lpgo-none'])).toContain('lp.buttonMotion: none。');
     expect(sampleAnswerNote([], ['any'])).toBe('');
     expect(sampleAnswerNote([], ['marker', 'lphead-ribbon', 'any'])).toBe('');
+  });
+
+  it('選んだ押したときの演出の項目と値を、Claude にだけ伝える文にする（tap-choice-samples.md の R6）', () => {
+    expect(sampleAnswerNote([], ['tapburst-hearts', 'any'])).toBe(
+      '\n（選んだ見本の features.tap: hearts。ユーザーはこの見本が動くのを見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の色・粒の量・速さは例なので、物の形・色・場所は変えない。押したときの音（features.tapSound）は、会話で頼まれた・同意された変更のほかは変えない。features.tap の値はユーザーに見せない）',
+    );
+    // 画像トラッキングでは、粒の色を必ず書く
+    expect(sampleAnswerNote([], ['tapfall-stars'])).toContain('features.tap.type: stars。');
+    expect(sampleAnswerNote([], ['tapfall-stars'])).toContain(
+      '粒の色（features.tap.colors）は、色を話していればその色にする。話していなければ、いまの演出の色を変えずに使い、かざす画像の上で見えにくければそのことを伝える。ただし、いまの演出が無いときと、いまの色が種類を選んだだけで入る既定の色（#FF4A53・#4A8FFF・#FFD23F、#FFF4C2・#9FE7FF、#FF5C8A・#FF9EBB、#FFC21A・#FF8A3D）のままのときは、かざす画像の上で見え、選んだ種類に合う色に決め直す。',
+    );
+    expect(sampleAnswerNote([], ['tapfall-none'])).toContain('features.tap.type: none。');
+    expect(sampleAnswerNote([], ['tapfall-none'])).not.toContain('features.tap.colors');
+    expect(sampleAnswerNote([], ['confetti', 'tapburst-snow', 'any'])).toBe('');
   });
 
   it('選んだ押したときの音の値を、Claude にだけ伝える文にする（tap-sound-choice-samples.md の R4）', () => {

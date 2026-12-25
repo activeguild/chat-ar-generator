@@ -2,7 +2,7 @@ import { createComponentImplementation } from '@a2ui/react';
 import { Catalog } from '@a2ui/web_core';
 import { basicCatalog } from '@a2ui/web_core/catalogs/basic/v1';
 import { CommonSchemas } from '@a2ui/web_core/v1_0';
-import { Gift, Square, Volume2, VolumeX } from 'lucide-react';
+import { Gift, Heart, Square, Star, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { LpSchema } from '../../lib/ar360/config';
@@ -29,6 +29,10 @@ type Props = {
     entrance?: string;
     /** LP の見出しの飾りか開始ボタンの動き（前置きの付いた値） */
     accent?: string;
+    /** 物を押したときの演出の値 */
+    tap?: string;
+    /** 弾ける代わりに、上から降るか（画像トラッキング） */
+    tapFalls?: boolean;
     /** 環境音の値 */
     sound?: string;
     /** 押したときの音の値 */
@@ -110,6 +114,27 @@ export function LpAccent({ accent }: { accent: string }) {
   );
 }
 
+const TAP_PIECES = Array.from({ length: 10 }, (_, i) => i);
+
+/** 物を押したときの演出の見本。粒が弾ける（降る）のをくり返す。粒の場所は CSS で決める */
+function Tap({ tap, falls }: { tap: string; falls: boolean }) {
+  return (
+    <span
+      className={`${styles.motion} ${falls ? styles.tapFall : styles.tapBurst}`}
+      aria-hidden="true"
+    >
+      <Gift />
+      {tap !== 'none' &&
+        TAP_PIECES.map((i) => (
+          <span key={i} data-piece={tap}>
+            {tap === 'hearts' && <Heart />}
+            {tap === 'stars' && <Star />}
+          </span>
+        ))}
+    </span>
+  );
+}
+
 type ListenProps = {
   /** 鳴らし始める。止まったら onStop を呼び、鳴らせなければ false を返す */
   play: (onStop: () => void) => boolean;
@@ -167,7 +192,7 @@ function Sound({
 }
 
 /**
- * 型・景色・形・周囲の演出・LP の部品の画像（docs/specs/preset-choice-samples.md など）や色の帯（docs/specs/color-choice-samples.md）・LP の見た目（docs/specs/look-choice-samples.md）の見本・物の揺れ方の動く見本（docs/specs/motion-choice-samples.md）・登場のしかたの動く見本（docs/specs/entrance-choice-samples.md）・LP の見出しの飾りと開始ボタンの動きの見本（docs/specs/lp-accent-choice-samples.md）を見て、環境音・押したときの音は聞いて（docs/specs/sound-choice-samples.md・tap-sound-choice-samples.md）選ぶ選択肢。
+ * 型・景色・形・周囲の演出・LP の部品の画像（docs/specs/preset-choice-samples.md など）や色の帯（docs/specs/color-choice-samples.md）・LP の見た目（docs/specs/look-choice-samples.md）の見本・物の揺れ方の動く見本（docs/specs/motion-choice-samples.md）・登場のしかたの動く見本（docs/specs/entrance-choice-samples.md）・LP の見出しの飾りと開始ボタンの動きの見本（docs/specs/lp-accent-choice-samples.md）・物を押したときの演出の動く見本（docs/specs/tap-choice-samples.md）を見て、環境音・押したときの音は聞いて（docs/specs/sound-choice-samples.md・tap-sound-choice-samples.md）選ぶ選択肢。
  * 選び方は A2UI のチップと同じ。編集画面の形・並べ方・揺れ方・登場のしかた・LP の背景の模様・見出しの飾り・ボタンの動きの見本（SamplePicker）と環境音（docs/specs/editor-sound-samples.md）・押したときの音（docs/specs/ar360-tap-sound.md）・クリアの音（docs/specs/find-game-clear-sound.md）でも使う
  */
 export function SampleChoices({
@@ -199,6 +224,7 @@ export function SampleChoices({
             {option.motion !== undefined && <Motion motion={option.motion} />}
             {option.entrance !== undefined && <Entrance entrance={option.entrance} />}
             {option.accent !== undefined && <LpAccent accent={option.accent} />}
+            {option.tap !== undefined && <Tap tap={option.tap} falls={option.tapFalls === true} />}
             {(option.sound ?? option.tapSound ?? option.clearSound) !== undefined && (
               <span className={styles.sound} aria-hidden="true" />
             )}
@@ -233,6 +259,8 @@ const SampleChoicesApi = {
         motion: z.string().optional(),
         entrance: z.string().optional(),
         accent: z.string().optional(),
+        tap: z.string().optional(),
+        tapFalls: z.boolean().optional(),
         sound: z.string().optional(),
         tapSound: z.string().optional(),
       }),
