@@ -19,6 +19,7 @@ import { useDragOrder } from '../../lib/ui/useDragOrder';
 import { Button } from '../Button/Button';
 import { EditorRow } from '../EditorRow/EditorRow';
 import { ImagePicker } from '../ImagePicker/ImagePicker';
+import { KeepHeight } from '../KeepHeight/KeepHeight';
 import { SamplePicker } from '../SamplePicker/SamplePicker';
 import styles from './LpLayers.module.scss';
 
@@ -200,40 +201,44 @@ export function LpLayers({
       <div className={styles.add}>
         <SamplePicker
           label="足す部品"
-          closesOnPick
           value={newType}
           options={PARTS}
           note="見本の文・写真・色は例です。足した後に直せます"
           onChange={(type) => setNewType(type)}
         />
-        {addable === null && blocks.length < MAX_BLOCKS ? (
-          <ImagePicker
-            label="足す画像"
-            purpose="lp"
-            uploads={uploads}
-            value={null}
-            onUpload={onUpload}
-            onChange={(file) =>
-              add(
-                newType === 'photos'
-                  ? photosBlock([file])
-                  : newType === 'image'
-                    ? { type: 'image', file, width: 'medium', rounded: false, alt: '' }
-                    : { type: 'logo', file, alt: '' },
-              )
-            }
-          />
-        ) : (
-          <Button
-            variant="soft"
-            // 12 個のときは、画像の部品でも足せない（アップロードの欄も出さない）
-            disabled={addable === null || blocks.length >= MAX_BLOCKS}
-            onClick={() => add(addable as LpBlock)}
-          >
-            <Plus size={16} aria-hidden="true" />
-            部品を足す
-          </Button>
-        )}
+        {/* 背の高いアップロードの欄が消えると列が縮み、下までスクロールしていると、上の見本がずれる */}
+        <KeepHeight resetKey="">
+          <div className={styles.action}>
+            {addable === null && blocks.length < MAX_BLOCKS ? (
+              <ImagePicker
+                label="足す画像"
+                purpose="lp"
+                uploads={uploads}
+                value={null}
+                onUpload={onUpload}
+                onChange={(file) =>
+                  add(
+                    newType === 'photos'
+                      ? photosBlock([file])
+                      : newType === 'image'
+                        ? { type: 'image', file, width: 'medium', rounded: false, alt: '' }
+                        : { type: 'logo', file, alt: '' },
+                  )
+                }
+              />
+            ) : (
+              <Button
+                variant="soft"
+                // 12 個のときは、画像の部品でも足せない（アップロードの欄も出さない）
+                disabled={addable === null || blocks.length >= MAX_BLOCKS}
+                onClick={() => add(addable as LpBlock)}
+              >
+                <Plus size={16} aria-hidden="true" />
+                部品を足す
+              </Button>
+            )}
+          </div>
+        </KeepHeight>
       </div>
     </nav>
   );

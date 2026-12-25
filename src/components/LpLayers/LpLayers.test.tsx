@@ -1,14 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-  act,
-  createEvent,
-  fireEvent,
-  render,
-  screen,
-  waitForElementToBeRemoved,
-  within,
-} from '@testing-library/react';
+import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -598,27 +590,19 @@ describe('足す部品を見本から選ぶ（editor-part-picker.md）', () => {
     expect(screen.queryByRole('list', { name: '足す部品の見本' })).toBeNull();
   });
 
-  it('見本を押すと、部品が選ばれて格子が閉じる。設定は「部品を足す」まで変わらない（R3・R4）', async () => {
+  it('見本を押しただけでは設定は変わらず、「部品を足す」で入る。開いたまま続けて足せる（R3・R4）', async () => {
     render(<Harness />);
     await open();
-    await userEvent.click(samples().getByRole('button', { name: '開催概要' }));
+    const sample = samples().getByRole('button', { name: '開催概要' });
+    await userEvent.dblClick(sample);
     expect(kind()).toHaveValue('overview');
-    await waitForElementToBeRemoved(() => screen.queryByRole('list', { name: '足す部品の見本' }));
-    const toggle = screen.getByRole('button', { name: '見本から選ぶ', expanded: false });
-    expect(image(toggle)).toBe('/lp-parts/overview.jpg');
-    expect(toggle).toHaveFocus();
+    expect(sample).toHaveFocus();
     expect(latest).toBe(editConfig);
-    await userEvent.tab();
-    await userEvent.keyboard('{Enter}');
+    await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
     expect(names()).toEqual(['見出し: 夜の森', '文: 本文', '開催概要: 項目', '開始ボタン: 始める']);
-  });
-
-  it('いま選んでいる部品の見本を押しても閉じる（R4）', async () => {
-    render(<Harness />);
-    await open();
-    await userEvent.click(samples().getByRole('button', { name: '文' }));
-    expect(kind()).toHaveValue('text');
-    await waitForElementToBeRemoved(() => screen.queryByRole('list', { name: '足す部品の見本' }));
+    await userEvent.click(samples().getByRole('button', { name: '区切り線' }));
+    await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
+    expect(names()[3]).toBe('区切り線');
   });
 
   it('使える画像が無いときに「ロゴ」の見本を押すと、アップロードの欄が出る（R5）', async () => {
@@ -629,53 +613,30 @@ describe('足す部品を見本から選ぶ（editor-part-picker.md）', () => {
     expect(screen.getByLabelText('足す画像をアップロード')).toBeInTheDocument();
   });
 
-  it('見本をダブルクリックしても、2 回目は同じ見本に当たり、その後で閉じる（R3・R4）', () => {
-    vi.useFakeTimers();
-    try {
-      render(<Harness />);
-      fireEvent.click(screen.getByRole('button', { name: '見本から選ぶ' }));
-      const sample = samples().getByRole('button', { name: '流れ' });
-      fireEvent.click(sample, { detail: 1 });
-      act(() => vi.advanceTimersByTime(399));
-      expect(sample).toBeInTheDocument();
-      fireEvent.click(sample, { detail: 2 });
-      act(() => vi.advanceTimersByTime(399));
-      expect(sample).toBeInTheDocument();
-      act(() => vi.advanceTimersByTime(1));
-      expect(sample).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: '見本から選ぶ' })).toHaveFocus();
-      expect(latest).toBe(editConfig);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('閉じるまでの間に自分で閉じて開き直したら、開いたままにする（R4）', () => {
-    vi.useFakeTimers();
-    try {
-      render(<Harness />);
-      fireEvent.click(screen.getByRole('button', { name: '見本から選ぶ' }));
-      fireEvent.click(samples().getByRole('button', { name: '流れ' }), { detail: 1 });
-      fireEvent.click(screen.getByRole('button', { name: '見本を閉じる' }));
-      fireEvent.click(screen.getByRole('button', { name: '見本から選ぶ' }));
-      act(() => vi.advanceTimersByTime(1000));
-      expect(screen.getByRole('list', { name: '足す部品の見本' })).toBeInTheDocument();
-    } finally {
-      vi.useRealTimers();
-    }
+  it('アップロードの欄が消えても高さを残し、見本の位置をずらさない（R5）', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() =>
+      screen.queryByLabelText('足す画像をアップロード') ? 300 : 100,
+    );
+    render(<Harness uploads={[editUploads[0] as UploadedImage]} />);
+    await open();
+    const kept = (inside: HTMLElement) => inside.closest<HTMLElement>('[style]')?.style.minHeight;
+    expect(kept(screen.getByRole('button', { name: '部品を足す' }))).toBe('100px');
+    await userEvent.click(samples().getByRole('button', { name: 'ロゴ' }));
+    expect(kept(screen.getByLabelText('足す画像をアップロード'))).toBe('300px');
+    await userEvent.click(samples().getByRole('button', { name: '文' }));
+    expect(kept(screen.getByRole('button', { name: '部品を足す' }))).toBe('300px');
   });
 
   it.each(['{Enter}', ' '])(
-    '見本はキー（%j）でも選べ、続けて Tab で「部品を足す」に移れる（R7）',
+    '見本はキー（%j）でも選べ、フォーカスはその見本に残る（R7）',
     async (key) => {
       render(<Harness />);
       await open();
-      act(() => samples().getByRole('button', { name: '流れ' }).focus());
+      const sample = samples().getByRole('button', { name: '流れ' });
+      act(() => sample.focus());
       await userEvent.keyboard(key);
       expect(kind()).toHaveValue('steps');
-      expect(screen.queryByRole('list', { name: '足す部品の見本' })).toBeNull();
-      await userEvent.tab();
-      expect(screen.getByRole('button', { name: '部品を足す' })).toHaveFocus();
+      expect(sample).toHaveFocus();
     },
   );
 
