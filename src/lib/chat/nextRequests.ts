@@ -42,7 +42,7 @@ const AMBIENT_SOUND = {
 const FIREWORKS = { label: '花火を上げる', text: '花火が上がるようにしてください。' };
 const TAP = {
   label: '押すと弾ける演出を付ける',
-  text: '置いた物を押すと、紙吹雪などが出る演出を付けたいです。演出の候補を見せてください。',
+  text: '押すと紙吹雪などが出る演出を付けたいです。演出の候補を見せてください。',
 };
 const MOOD = {
   label: '色や雰囲気を変える',

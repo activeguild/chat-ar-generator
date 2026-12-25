@@ -1064,7 +1064,7 @@ describe('sampleAnswerNote', () => {
     // 画像トラッキングでは、粒の色を必ず書く
     expect(sampleAnswerNote([], ['tapfall-stars'])).toContain('features.tap.type: stars。');
     expect(sampleAnswerNote([], ['tapfall-stars'])).toContain(
-      '粒の色（features.tap.colors）は、色を話していればその色、いまの演出があればいまの色、どちらも無ければ、かざす画像の上で見える色にする。',
+      '粒の色（features.tap.colors）は、色を話していればその色にする。話していなければ、かざす画像の上で見え、選んだ種類にも合う色にする（いまの演出の色がどちらにも当てはまるときだけ、そのまま使う）。',
     );
     expect(sampleAnswerNote([], ['tapfall-none'])).toContain('features.tap.type: none。');
     expect(sampleAnswerNote([], ['tapfall-none'])).not.toContain('features.tap.colors');

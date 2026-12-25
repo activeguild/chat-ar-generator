@@ -244,7 +244,9 @@ describe('SampleChoices', () => {
         options={[
           { label: '紙吹雪', value: 'tapburst-confetti', tap: 'confetti', tapFalls: false },
           { label: 'ハート', value: 'tapburst-hearts', tap: 'hearts', tapFalls: false },
+          { label: 'きらめき', value: 'tapburst-sparkle', tap: 'sparkle', tapFalls: false },
           { label: '星', value: 'tapfall-stars', tap: 'stars', tapFalls: true },
+          { label: 'なし', value: 'tapburst-none', tap: 'none', tapFalls: false },
           { label: '演出なし', value: 'tapfall-none', tap: 'none', tapFalls: true },
           { label: 'おまかせ', value: 'any' },
         ]}
@@ -256,7 +258,9 @@ describe('SampleChoices', () => {
     for (const [name, way, piece, icon, count] of [
       ['紙吹雪', 'tapBurst', 'confetti', null, 10],
       ['ハート', 'tapBurst', 'hearts', '.lucide-heart', 10],
+      ['きらめき', 'tapBurst', 'sparkle', null, 10],
       ['星', 'tapFall', 'stars', '.lucide-star', 10],
+      ['なし', 'tapBurst', 'none', null, 0],
       ['演出なし', 'tapFall', 'none', null, 0],
     ] as const) {
       const sample = screen.getByRole('button', { name }).firstElementChild as HTMLElement;
@@ -416,6 +420,7 @@ describe('SampleChoices', () => {
         { label: '弾む', value: 'motion-bounce' },
         { label: '起き上がる', value: 'appear-stand' },
         { label: '光が横切る', value: 'lpgo-shine' },
+        { label: '紙吹雪', value: 'tapburst-confetti' },
         { label: '星が降る', value: 'tapfall-stars' },
       ],
       multiple: false,

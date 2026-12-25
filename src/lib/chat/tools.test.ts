@@ -511,6 +511,7 @@ describe('TOOLS', () => {
       '画像トラッキングでは tapfall- に features.tap.type の値をつなげたもの',
       'tapburst- や tapfall- の値は書かない',
       'colors は付けない',
+      '見本の色は例だと質問の文で伝え',
       '360 度では、粒の色が置いた物の色から決まることも伝える',
       'かざす画像が白っぽいと分かっていれば、sparkle を候補に入れない',
       '選ぶ質問以外では、value を tapburst- や tapfall- で始めない',
@@ -1782,7 +1783,7 @@ describe('BAD_QUESTION', () => {
 
   it('選択肢の文字数の上限も伝える（上限を超えた質問を Claude が直せるように）', () => {
     expect(BAD_QUESTION).toBe(
-      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・tapsound-・layout-・lpblock-・lphead-・lpgo-・tapburst-・tapfall-・motion-・entrance-・appear-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・tapsound-・layout-・lphead-・lpgo-・tapburst-・tapfall-・motion-・entrance-・appear- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・tapsound-・layout-・lpblock-・lphead-・lpgo-・tapburst-・tapfall-・motion-・entrance-・appear- の選択肢には colors を付けず、lphead- と lpgo- は 1 つの質問に混ぜない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・tapsound-・layout-・lpblock-・lphead-・lpgo-・tapburst-・tapfall-・motion-・entrance-・appear-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・tapsound-・layout-・lphead-・lpgo-・tapburst-・tapfall-・motion-・entrance-・appear- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・tapsound-・layout-・lpblock-・lphead-・lpgo-・tapburst-・tapfall-・motion-・entrance-・appear- の選択肢には colors を付けず、lphead- と lpgo-、tapburst- と tapfall- は 1 つの質問に混ぜない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
     );
     const label = (n: number) => ({
       text: '？',
@@ -2663,6 +2664,22 @@ describe('parseQuestion', () => {
     expect(ask('tapfall- から選んでください', fall)).toBeNull();
     expect(ask('どれにしますか', { label: '紙吹雪' }, true)).toBeNull();
     expect(ask('どれにしますか', { ...fall, colors: ['#1D4F8C'] })).toBeNull();
+    expect(ask('どれにしますか', fall, true)).toBeNull();
+    expect(ask('どれにしますか', { label: '紙吹雪', colors: ['#1D4F8C'] })).toBeNull();
+    expect(ask('tapfall- から選んでください', { label: '紙吹雪' })).toBeNull();
+    const pair = (value: string, label = 'ハート') =>
+      parseQuestion('q', {
+        text: 'どれにしますか',
+        options: [
+          { label: '紙吹雪', value: 'tapburst-confetti' },
+          { label, value },
+        ],
+        multiple: false,
+        allowText: true,
+      });
+    expect(pair('tapburst-hearts')).not.toBeNull();
+    expect(pair('tapfall-hearts')).toBeNull();
+    expect(pair('any', 'おまかせ（tapburst-hearts）')).toBeNull();
     // 見本の付かない質問は、いままでどおり受け付ける
     expect(ask('どれですか', { label: 'tapburst-confetti', value: 'any' })).not.toBeNull();
     expect(ask('どれですか', { label: '雪', value: 'tapburst-snow' }, true)).not.toBeNull();
