@@ -2059,7 +2059,10 @@ export function startAr360(THREE, config) {
   }
   // 全部見つけたお祝い。最後の物の説明が閉じるまで待つ（描画のたびに見る）
   let clearWaits = false;
+  // 説明が閉じるのを待ってからクリアのカードを開いた時刻
+  let doneAfterInfoAt = null;
   function celebrate() {
+    if (clearWaits) doneAfterInfoAt = performance.now();
     clearWaits = false;
     sceneChange.clear();
     if (doneCard) openDoneCard();
@@ -2282,7 +2285,7 @@ export function startAr360(THREE, config) {
       if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || doneCard.hidden) return;
       if (document.body.classList.contains('photo-open')) return;
       // 最後の物の説明を閉じた Esc の続けて押した 2 回目で、開いたばかりのカードまで閉じない
-      if (isStrayTap(doneOpenedAt, e.timeStamp)) return;
+      if (isStrayTap(doneAfterInfoAt, e.timeStamp)) return;
       // 撮影を止めた・プレビューを閉じた Esc の続けて押した 2 回目で、カードまで閉じない
       if (isStrayTap(photoEndedAt, e.timeStamp)) return;
       closeDoneCard();
