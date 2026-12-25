@@ -6,7 +6,7 @@ import { patternSampleImage, samplePattern } from '../ar/patternSamples';
 import { photoFrameSampleImage, samplePhotoFrame } from '../ar/photoFrameSamples';
 import { presetSampleImage, samplePreset } from '../ar/presetSamples';
 import { sampleShape, shapeSampleImage } from '../ar/shapeSamples';
-import { sampleSound } from '../ar/soundSamples';
+import { sampleSound, sampleTapSound } from '../ar/soundSamples';
 import type { Lp } from '../ar360/config';
 import { LOOK_EDIT_RULE, sampleTheme, themeBackground } from '../ar360/lpThemes';
 import { SCENE_IDS } from '../ar360/scenes';
@@ -50,7 +50,7 @@ function sampleLook(value: string): LookSample | undefined {
   return theme && { ...theme.look, background: themeBackground(theme) };
 }
 
-/** 見本を付ける選択肢（値が型・景色・形・周囲の演出・模様・写真の枠・並べ方・見た目のセット・揺れ方・環境音を指す・色が付いている）があるか（docs/specs/preset-choice-samples.md・look-choice-samples.md・scene-choice-samples.md・shape-choice-samples.md・ambient-choice-samples.md・pattern-choice-samples.md・photo-frame-choice-samples.md・layout-choice-samples.md・motion-choice-samples.md・sound-choice-samples.md・color-choice-samples.md の R1） */
+/** 見本を付ける選択肢（値が型・景色・形・周囲の演出・模様・写真の枠・並べ方・見た目のセット・揺れ方・環境音・押したときの音を指す・色が付いている）があるか（docs/specs/preset-choice-samples.md・look-choice-samples.md・scene-choice-samples.md・shape-choice-samples.md・ambient-choice-samples.md・pattern-choice-samples.md・photo-frame-choice-samples.md・layout-choice-samples.md・motion-choice-samples.md・sound-choice-samples.md・tap-sound-choice-samples.md・color-choice-samples.md の R1） */
 const offersSamples = (options: QuestionOption[]) =>
   options.some(
     (o) =>
@@ -59,6 +59,7 @@ const offersSamples = (options: QuestionOption[]) =>
       sampleMotion(o.value) !== undefined ||
       sampleEntrance(o.value) !== undefined ||
       sampleSound(o.value) !== undefined ||
+      sampleTapSound(o.value) !== undefined ||
       o.colors !== undefined,
   );
 
@@ -109,7 +110,7 @@ function answerFields(
   return parts;
 }
 
-/** 見本を見て選ぶ質問の選択肢。型・景色・形・周囲の演出・模様・写真の枠・並べ方の選択肢に見本の画像を、見た目のセットの選択肢にその見た目を、揺れ方の選択肢に動かすための値を、環境音の選択肢に聞くための値を付ける（色はそのまま渡る） */
+/** 見本を見て選ぶ質問の選択肢。型・景色・形・周囲の演出・模様・写真の枠・並べ方の選択肢に見本の画像を、見た目のセットの選択肢にその見た目を、揺れ方の選択肢に動かすための値を、環境音・押したときの音の選択肢に聞くための値を付ける（色はそのまま渡る） */
 function sampleChoices({ options, multiple }: Question): Component {
   return {
     id: 'choices',
@@ -119,6 +120,7 @@ function sampleChoices({ options, multiple }: Question): Component {
       const look = sampleLook(o.value);
       const motion = sampleMotion(o.value);
       const sound = sampleSound(o.value);
+      const tapSound = sampleTapSound(o.value);
       return {
         ...o,
         ...(image && { image }),
@@ -127,6 +129,7 @@ function sampleChoices({ options, multiple }: Question): Component {
         // 同じ spin でも見え方が違うので、前置きの付いた値で動きを決める
         ...(sampleEntrance(o.value) && { entrance: o.value }),
         ...(sound && { sound }),
+        ...(tapSound && { tapSound }),
       };
     }),
     multiple,
@@ -307,7 +310,7 @@ function formatPart(
 }
 
 /**
- * 見本を見て選んだ型・景色・形・周囲の演出・模様・写真の枠・並べ方・揺れ方・環境音・見た目・色を Claude に伝える文（見本の無い選択肢だけなら空）。
+ * 見本を見て選んだ型・景色・形・周囲の演出・模様・写真の枠・並べ方・揺れ方・環境音・押したときの音・見た目・色を Claude に伝える文（見本の無い選択肢だけなら空）。
  * Claude の書いた選択肢の文とずれていても、選んだ見本のとおりに書き出させる
  */
 export function sampleAnswerNote(options: QuestionOption[], choices: string[]): string {
@@ -322,6 +325,7 @@ export function sampleAnswerNote(options: QuestionOption[], choices: string[]): 
     motionNote(choices) +
     entranceNote(choices) +
     soundNote(choices) +
+    tapSoundNote(choices) +
     lookNote(choices) +
     colorNote(options, choices)
   );
@@ -403,6 +407,12 @@ function soundNote(choices: string[]): string {
   const sounds = choices.map(sampleSound).filter((sound) => sound !== undefined);
   if (sounds.length === 0) return '';
   return `\n（選んだ環境音の features.ambientSound: ${sounds.join('、')}。ユーザーはこの音を付けることに同意していて、その場で聞いて選べたので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。音のボタンが無ければ、ui.sound も一緒に付けて書き出す。景色は変えない。features.ambientSound の値はユーザーに見せない）`;
+}
+
+function tapSoundNote(choices: string[]): string {
+  const sounds = choices.map(sampleTapSound).filter((sound) => sound !== undefined);
+  if (sounds.length === 0) return '';
+  return `\n（選んだ押したときの音の features.tapSound: ${sounds.join('、')}。ユーザーはこの音をその場で聞いて選べたので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。押したときの演出（features.tap）と音のボタン（ui.sound）は変えない。features.tapSound の値はユーザーに見せない）`;
 }
 
 function lookNote(choices: string[]): string {
