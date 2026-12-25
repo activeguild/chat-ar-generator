@@ -14,4 +14,4 @@
 
 ## 昇格先
 
-検討中: 1 件目。iframe をまたぐ操作がまた出たら `.claude/rules/frontend.md` に移す
+済: `.claude/rules/frontend.md`

@@ -8,6 +8,13 @@
   margin: 0;
   padding: 0;
   list-style: none;
+
+  &.narrow {
+    grid-template-columns: repeat(
+        auto-fill,
+        minmax(min(#{rem(88px)}, calc(50% - #{rem($spacing-xs)})), 1fr)
+      );
+  }
 }
 
 .item {
