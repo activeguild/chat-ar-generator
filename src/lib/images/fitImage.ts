@@ -1,4 +1,4 @@
-import type { ImageLimits } from '../ar360/images';
+import { type ImageLimits, LP_IMAGE_LIMITS } from '../ar360/images';
 import { jpegOrientation, orientedSize } from './jpegOrientation';
 
 /** バイト数の上限に収まるまで、この順に画質を下げる。足りなければ大きさを STEP 倍にして初めから試す */
@@ -10,6 +10,8 @@ const JPEG_TRIES = [
 const PNG_TRIES = [['image/png', undefined]] as const;
 /** 軽くするとき（docs/specs/light-photos.md）。スマホの画面いっぱい（1290 画素ほど）に出しても粗く見えない大きさ */
 const LIGHT_SIDE = 2048;
+/** 縦に長い画像は、横いっぱいに出してもぼやけないよう、幅をこれより小さくしない */
+const LIGHT_WIDTH = 1300;
 const LIGHT_JPEG_TRIES = [['image/jpeg', 0.85], ...JPEG_TRIES.slice(1)] as const;
 /** これより重い画像だけを軽くする */
 const LIGHT_FROM_BYTES = 500 * 1024;
@@ -41,19 +43,13 @@ export async function fitImage(file: File, limits: ImageLimits, light = false): 
     const bitmap = await createImageBitmap(file);
     try {
       const fitting = file.size <= limits.bytes && fits(bitmap, jpegOrientation(head), limits);
-      const lighten = light && bitmap.width < bitmap.height * WIDE;
-      if (fitting && (!lighten || file.size <= LIGHT_FROM_BYTES || (!jpeg && moves(head)))) {
-        return file;
-      }
+      const lighten = light && file.size > LIGHT_FROM_BYTES && bitmap.width < bitmap.height * WIDE;
+      if (fitting && (!lighten || (!jpeg && moves(head)))) return file;
       const blob = lighten
-        ? await shrink(
-            bitmap,
-            { bytes: limits.bytes, width: LIGHT_SIDE, height: LIGHT_SIDE },
-            jpeg,
-            LIGHT_JPEG_TRIES,
-          )
+        ? await shrink(bitmap, lightLimits(bitmap, limits), jpeg, LIGHT_JPEG_TRIES)
         : await shrink(bitmap, limits, jpeg, JPEG_TRIES);
-      if (fitting && blob.size > file.size * LIGHT_WORTH) return file;
+      const usable = fitting && file.size <= LP_IMAGE_LIMITS.bytes;
+      if (usable && blob.size > file.size * LIGHT_WORTH) return file;
       return new File([blob], file.name, { type: blob.type });
     } finally {
       // 1 億画素の写真では 400MB ほど使うので、回収を待たずに手放す
@@ -63,6 +59,16 @@ export async function fitImage(file: File, limits: ImageLimits, light = false): 
     console.error(error);
     return file;
   }
+}
+
+/** チャット欄の上限（10 MB）で送る写真も LP に使えるよう、バイト数は LP の上限に収める */
+function lightLimits({ width, height }: ImageBitmap, limits: ImageLimits): ImageLimits {
+  const tall = Math.round((LIGHT_WIDTH * height) / width);
+  return {
+    bytes: LP_IMAGE_LIMITS.bytes,
+    width: LIGHT_SIDE,
+    height: Math.min(limits.height, Math.max(LIGHT_SIDE, tall)),
+  };
 }
 
 /** 動く PNG か（動きを表す acTL は、絵の本体より前にある）。作り直すと 1 枚目の絵だけになる */

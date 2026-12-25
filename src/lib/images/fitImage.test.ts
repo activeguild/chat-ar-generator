@@ -226,7 +226,11 @@ describe('fitImage の軽くする指定（light-photos.md）', () => {
     [3024, 4032, 1536, 2048],
     // 横が縦の 1.8 倍の手前まで
     [3599, 2000, 2048, 1138],
-  ])('R1: %i×%i の写真を、長いほうが 2048 画素の JPEG（%i×%i）にする', async (w, h, ow, oh) => {
+    // 縦に長い画像は、横いっぱいに出してもぼやけないよう、幅を 1300 画素より小さくしない
+    [2160, 3840, 1300, 2311],
+    [1080, 4000, 1080, 4000],
+    [2000, 9000, 910, 4096],
+  ])('R1: %i×%i の写真を、軽い JPEG（%i×%i）にする', async (w, h, ow, oh) => {
     const bitmap = stubBitmap(w, h);
     bytes = [600 * KB];
     const photo = await light(image(4 * MB));
@@ -301,11 +305,31 @@ describe('fitImage の軽くする指定（light-photos.md）', () => {
     expect(made).toHaveLength(2);
   });
 
-  it('R6: 上限を超える画像は、2 割軽くならなくても作り直したものを返す', async () => {
+  it('R6: 画素数が上限を超える画像は、2 割軽くならなくても作り直したものを返す', async () => {
     stubBitmap(4097, 4000);
     const file = image(600 * KB);
     bytes = [590 * KB];
     await expect(light(file)).resolves.not.toBe(file);
+  });
+
+  it('R2: 500 KB 以下で画素数だけが上限を超える画像は、いままでどおり上限に合わせる', async () => {
+    stubBitmap(4961, 7016);
+    await light(image(400 * KB));
+    expect(made).toEqual([[2896, 4096, 'image/jpeg', 0.92]]);
+  });
+
+  it('R6: チャット欄（上限 10 MB）から送る画像も、軽くするときは LP の上限の 5 MB に収める', async () => {
+    const chat = { bytes: 10 * MB, width: 8192, height: 4096 };
+    stubBitmap(4000, 4000);
+    clearRow = 0;
+    bytes = [6 * MB, 5 * MB];
+    await fitImage(image(9 * MB, 'image/png'), chat, true);
+    expect(made.map(([w]) => w)).toEqual([2048, 1638]);
+    // 5 MB を超えていれば、2 割軽くならなくても作り直したものを使う
+    made = [];
+    bytes = [5 * MB];
+    const file = image(5 * MB + 1, 'image/png');
+    await expect(fitImage(file, chat, true)).resolves.not.toBe(file);
   });
 
   it('R6: 作り直せなければ、ログに残して元の画像を返す', async () => {
