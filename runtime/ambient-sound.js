@@ -467,14 +467,6 @@ export function createSoundGate(actx, destination) {
   const update = () => {
     gate.gain.value = quiet || document.hidden ? 0 : 1;
   };
-  // iOS は、電話や別のアプリで止めた音を、画面を押すまで戻させないことがある
-  const wake = () => {
-    if (actx.state !== 'running') actx.resume().catch((err) => console.warn(err));
-  };
-  const onVisibility = () => {
-    update();
-    if (!document.hidden) wake();
-  };
   const onMessage = (event) => {
     if (event.origin !== window.location.origin || event.data?.type !== QUIET_MESSAGE) return;
     quiet = true;
@@ -483,14 +475,13 @@ export function createSoundGate(actx, destination) {
   const reopen = () => {
     quiet = false;
     update();
-    wake();
   };
   update();
-  document.addEventListener('visibilitychange', onVisibility);
+  document.addEventListener('visibilitychange', update);
   window.addEventListener('message', onMessage);
   window.addEventListener('pointerup', reopen);
   const stop = () => {
-    document.removeEventListener('visibilitychange', onVisibility);
+    document.removeEventListener('visibilitychange', update);
     window.removeEventListener('message', onMessage);
     window.removeEventListener('pointerup', reopen);
   };

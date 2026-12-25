@@ -43,6 +43,7 @@ beforeEach(async () => {
   await writeFile(join(sources.runtimeDir, 'ar360.js'), 'runtime');
   await writeFile(join(sources.runtimeDir, 'ar360.css'), 'css');
   await writeFile(join(sources.runtimeDir, 'ambient.js'), 'ambient');
+  await writeFile(join(sources.runtimeDir, 'come-back.js'), 'come-back');
   await writeFile(join(sources.runtimeDir, 'context-lost.js'), 'context-lost');
   await writeFile(join(sources.runtimeDir, 'shapes.js'), 'shapes');
   await writeFile(join(sources.runtimeDir, 'spark-points.js'), 'spark-points');
@@ -137,6 +138,7 @@ describe('publishAr360', () => {
       'ambient.js',
       'ar360.css',
       'ar360.js',
+      'come-back.js',
       'context-lost.js',
       'frame-pace.js',
       'index.html',
