@@ -237,6 +237,43 @@ describe('SampleChoices', () => {
     expect(setValue).toHaveBeenCalledWith(['entrance-drop']);
   });
 
+  it('物を押したときの演出の付いた選択肢には、箱の印と、弾ける（降る）粒の見本を文の上に出す（tap-choice-samples.md の R1）', async () => {
+    const setValue = vi.fn();
+    render(
+      <SampleChoices
+        options={[
+          { label: '紙吹雪', value: 'tapburst-confetti', tap: 'confetti', tapFalls: false },
+          { label: 'ハート', value: 'tapburst-hearts', tap: 'hearts', tapFalls: false },
+          { label: '星', value: 'tapfall-stars', tap: 'stars', tapFalls: true },
+          { label: '演出なし', value: 'tapfall-none', tap: 'none', tapFalls: true },
+          { label: 'おまかせ', value: 'any' },
+        ]}
+        multiple={false}
+        value={[]}
+        setValue={setValue}
+      />,
+    );
+    for (const [name, way, piece, icon, count] of [
+      ['紙吹雪', 'tapBurst', 'confetti', null, 10],
+      ['ハート', 'tapBurst', 'hearts', '.lucide-heart', 10],
+      ['星', 'tapFall', 'stars', '.lucide-star', 10],
+      ['演出なし', 'tapFall', 'none', null, 0],
+    ] as const) {
+      const sample = screen.getByRole('button', { name }).firstElementChild as HTMLElement;
+      expect(sample).toHaveClass('motion', way);
+      expect(sample).toHaveAttribute('aria-hidden', 'true');
+      expect(sample.querySelectorAll('.lucide-gift')).toHaveLength(1);
+      const pieces = [...sample.querySelectorAll('[data-piece]')];
+      expect(pieces).toHaveLength(count);
+      expect(pieces.every((p) => p.getAttribute('data-piece') === piece)).toBe(true);
+      expect(pieces.every((p) => (icon ? p.querySelector(icon) : !p.firstChild))).toBe(true);
+    }
+    expect(screen.getByRole('button', { name: 'おまかせ' }).querySelector('svg')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/tapburst-|tapfall-/);
+    await userEvent.click(screen.getByRole('button', { name: '紙吹雪' }));
+    expect(setValue).toHaveBeenCalledWith(['tapburst-confetti']);
+  });
+
   it('LP の見出しの飾り・開始ボタンの動きの付いた選択肢には、その見本を文の上に出す（lp-accent-choice-samples.md の R1）', async () => {
     const setValue = vi.fn();
     render(
@@ -379,6 +416,7 @@ describe('SampleChoices', () => {
         { label: '弾む', value: 'motion-bounce' },
         { label: '起き上がる', value: 'appear-stand' },
         { label: '光が横切る', value: 'lpgo-shine' },
+        { label: '星が降る', value: 'tapfall-stars' },
       ],
       multiple: false,
       allowText: false,
@@ -409,6 +447,9 @@ describe('SampleChoices', () => {
     expect(
       screen.getByRole('button', { name: '光が横切る' }).querySelector('[data-accent]'),
     ).toHaveAttribute('data-accent', 'lpgo-shine');
+    expect(screen.getByRole('button', { name: '星が降る' }).firstElementChild).toHaveClass(
+      'tapFall',
+    );
     expect(pressed()).toEqual(['海の中']);
   });
 });
