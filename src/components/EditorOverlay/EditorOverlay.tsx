@@ -202,7 +202,8 @@ export function EditorOverlay({
     if (!editable) return;
     pageBefore.current = middlePage(columns.current);
     const focused = list.current?.querySelector<HTMLElement>(
-      '[data-action]:focus, [aria-pressed="true"]:focus',
+      // 同じ列の「足す部品」の見本も aria-pressed を持つので、行に限る
+      '[data-action]:focus, [data-row][aria-pressed="true"]:focus',
     );
     flushSync(() =>
       dispatch(

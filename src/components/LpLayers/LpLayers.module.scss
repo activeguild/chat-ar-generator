@@ -26,11 +26,19 @@
   display: flex;
   flex-direction: column;
   gap: rem($spacing-sm);
-  margin-top: rem($spacing-sm);
+  // KeepHeight が残した高さいっぱいに広げる。余白を外側に付けると、測るたびに高さが増える
+  box-sizing: border-box;
+  min-height: inherit;
+  padding-top: rem($spacing-sm);
 
   // キーで移ったときに、下に残る欄（.floating）の後ろへ隠れさせない
-  button {
-    scroll-margin-block: rem($size-row-action + $spacing-lg);
+  > :first-child :is(button, select) {
+    scroll-margin-bottom: rem(80px);
+  }
+
+  // アップロードの欄は、いちばん細い列で理由の文まで出たときに、いちばん高くなる
+  &.uploads > :first-child :is(button, select) {
+    scroll-margin-bottom: rem(280px);
   }
 }
 
@@ -44,6 +52,8 @@
 // 出入りするアップロードの欄も、ここなら見本の位置を動かさない
 .floating {
   position: sticky;
+  // 高さを残している間も、列の下の端に置く
+  margin-top: auto;
   bottom: rem(-$spacing-md);
   margin-bottom: rem(-$spacing-md);
   padding-block: rem($spacing-sm) rem($spacing-md);

@@ -1801,6 +1801,20 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       expect(shown().lp.blocks).toHaveLength(blocks.length - 1);
     });
 
+    it('LP: 足す部品の見本にフォーカスがあるとき、元に戻しても見本から動かない（editor-part-picker.md の R3）', async () => {
+      stubMatchMedia(true);
+      setup();
+      await userEvent.click(screen.getByRole('button', { name: '見本から選ぶ' }));
+      const sample = (name: string) =>
+        within(screen.getByRole('list', { name: '足す部品の見本' })).getByRole('button', { name });
+      await userEvent.click(sample('開催概要'));
+      await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
+      await userEvent.click(sample('カウントダウン'));
+      press(sample('カウントダウン'), CTRL_Z);
+      expect(shown().lp.blocks).toEqual(editConfig.lp.blocks);
+      expect(sample('カウントダウン')).toHaveFocus();
+    });
+
     it('LP: キャンバスで選んだ文字の部品は、カーソルの有無にかかわらず消さず、複製はできる（R2・R3）', () => {
       stubMatchMedia(true);
       setup();

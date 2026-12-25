@@ -613,6 +613,22 @@ describe('足す部品を見本から選ぶ（editor-part-picker.md）', () => {
     ).toBeInTheDocument();
   });
 
+  it('見本を開いている間は、アップロードの欄が消えても高さを残す。閉じていれば残さない（R5）', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() =>
+      screen.queryByLabelText('足す画像をアップロード') ? 300 : 100,
+    );
+    const kept = () => screen.getByLabelText('足す部品').closest<HTMLElement>('[style]')?.style;
+    render(<Harness uploads={[editUploads[0] as UploadedImage]} />);
+    await userEvent.selectOptions(kind(), 'image');
+    expect(kept()?.minHeight).toBe('300px');
+    await userEvent.selectOptions(kind(), 'text');
+    expect(kept()?.minHeight).toBe('100px');
+    await open();
+    await userEvent.click(samples().getByRole('button', { name: 'ロゴ' }));
+    await userEvent.click(samples().getByRole('button', { name: '文' }));
+    expect(kept()?.minHeight).toBe('300px');
+  });
+
   it('足せる部品と見本の画像が過不足なくそろい、どれも 320×160（足し方は仕様書の「見本の画像の作り方」）', () => {
     render(<Harness />);
     const types = (within(kind()).getAllByRole('option') as HTMLOptionElement[]).map(
