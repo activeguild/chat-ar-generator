@@ -2283,7 +2283,11 @@ describe('runClaudeCodeTurn', () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       const { sdk } = fakeSdk(async function* ({ callTool }) {
         await callTool('ask_user', question);
-        yield { ...refusal, error: 'authentication_failed' };
+        yield {
+          ...refusal,
+          error: 'authentication_failed',
+          message: { ...refusal.message, stop_reason: null },
+        };
         yield success;
       });
       const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
