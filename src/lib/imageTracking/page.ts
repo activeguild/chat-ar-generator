@@ -56,6 +56,7 @@ const NESTED_SCRIPTS = [
   'ambient.js',
   'come-back.js',
   'context-lost.js',
+  'firework-shapes.js',
   'lp-countdown.js',
   'lp-share.js',
   'lp-start-button.js',

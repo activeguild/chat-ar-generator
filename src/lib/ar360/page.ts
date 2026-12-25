@@ -373,6 +373,7 @@ const NESTED_SCRIPTS = [
   'ambient-sound.js',
   'come-back.js',
   'context-lost.js',
+  'firework-shapes.js',
   'found-list.js',
   'frame-pace.js',
   'look-hint.js',
