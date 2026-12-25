@@ -143,6 +143,13 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
+  it('hide は、出た直後でも閉じる（クリアのカードに重ねない。find-game-info.md の R7）', () => {
+    const { infos, add } = scene();
+    infos.open(add({ info: APPLE }).part);
+    infos.hide();
+    expect([shownCard(), infos.isOpen()]).toEqual([null, false]);
+  });
+
   it('takeFocus が false なら、開いてもフォーカスを移さない（find-game-info.md の R11）', () => {
     const { infos, add } = scene();
     const { part } = add({ info: APPLE });

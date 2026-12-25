@@ -1306,6 +1306,8 @@ export function startAr360(THREE, config) {
     if (doneActions) fitDoneCard();
     if (!backToDone) return;
     backToDone = false;
+    // 数えている間に、見つけた物の説明を開いていることがある
+    infos.hide();
     openDoneCard();
   }
   let countAndShoot = null;
@@ -2852,6 +2854,8 @@ export function startAr360(THREE, config) {
       if (features.walking) {
         const next = nextItem();
         for (const o of items) {
+          // 同じコマで 2 つに近づいたとき、説明を読む前に次の物で入れ替えない
+          if (infos.isOpen()) break;
           if (o.found || !o.holder.visible) continue;
           const at = o.mesh.getWorldPosition(tmpV);
           const wasNear = o.near;
@@ -2859,7 +2863,7 @@ export function startAr360(THREE, config) {
           if (walkFinds({ near: o.near, wasNear, ordered, isNext: o === next })) markFound(o);
         }
       }
-      updateGaze(dt);
+      if (!infos.isOpen()) updateGaze(dt);
     }
     updateHint(dt);
     sceneChange.update(dt);

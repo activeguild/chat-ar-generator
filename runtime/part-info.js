@@ -336,6 +336,8 @@ export function createPartInfo(
     add,
     open,
     close,
+    /** 開いていれば、出た直後でも閉じる（ほかのカードを出す前に使う） */
+    hide,
     isOpen: () => openedAt !== null,
     /** カードの上の端の位置（px） */
     cardTop: () => card.getBoundingClientRect().top,
