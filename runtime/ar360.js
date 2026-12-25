@@ -14,6 +14,7 @@ import {
   wakeSound,
 } from './come-back.js';
 import { createContextGuard } from './context-lost.js';
+import { burstAxes, createFireworks, RISE_SECONDS, riseDirection } from './firework-shapes.js';
 import { startFoundList } from './found-list.js';
 import { createFramePace } from './frame-pace.js';
 import { createLookHint } from './look-hint.js';
@@ -1800,7 +1801,8 @@ export function startAr360(THREE, config) {
     if (aimed === null) {
       rayAt(x, y);
       const d = ray.ray.direction;
-      if (features.fireworks && d.y > 0.12) launchFirework(d.clone().normalize());
+      if (features.fireworks && d.y > 0.12)
+        launchFirework(d.clone().normalize(), camera.quaternion);
       return;
     }
     const o = items[aimed];
@@ -2185,6 +2187,27 @@ export function startAr360(THREE, config) {
       tone(p, 147, t + 0.16, 0.35, 0.35);
     });
   }
+  /** 花火が昇る「ヒュー」。だんだん高く、開く前に消える。k は昇った割合で、音が戻るのを待った分は途中から鳴らす */
+  function whistle({ dir, k }) {
+    if (k === 1) return;
+    const p = makePanner();
+    setPos(p, tmpV.copy(dir).multiplyScalar(6));
+    const osc = actx.createOscillator();
+    const g = actx.createGain();
+    const t = actx.currentTime;
+    const rest = RISE_SECONDS * (1 - k);
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(700 + 800 * k, t);
+    osc.frequency.linearRampToValueAtTime(1500, t + rest);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.12, t + rest / 8);
+    g.gain.linearRampToValueAtTime(0, t + rest);
+    osc.connect(g);
+    g.connect(p);
+    osc.start(t);
+    osc.stop(t + rest);
+    osc.onended = () => p.disconnect();
+  }
   function boom(dir) {
     if (!canSound(actx)) return;
     const p = makePanner();
@@ -2246,26 +2269,43 @@ export function startAr360(THREE, config) {
     const vel = new Float32Array(max * 3);
     const life = new Float32Array(max);
     const maxLife = new Float32Array(max);
+    const fall = new Float32Array(max);
     scene.add(points.object);
     let next = 0;
     const c3 = new THREE.Color();
+    /** c3 の色の粒を 1 つ灯す */
+    function put(center, x, y, z, lifeSec, gravityScale) {
+      const i = next;
+      next = (next + 1) % max;
+      vel.set([x, y, z], i * 3);
+      // ところどころ白くきらめかせる
+      points.light(i, center, c3, Math.random() < 0.15 ? 1 : 0);
+      life[i] = lifeSec;
+      maxLife[i] = lifeSec;
+      fall[i] = gravity * gravityScale;
+    }
     return {
       spawn(center, n, speed, hex, lifeSec, jitter = 1) {
         c3.setHex(hex);
         for (let k = 0; k < n; k++) {
-          const i = next;
-          next = (next + 1) % max;
           const u = Math.random() * 2 - 1;
           const a = Math.random() * Math.PI * 2;
           const r = Math.sqrt(1 - u * u);
           const sp = speed * (0.75 + Math.random() * 0.25 * jitter);
-          vel[i * 3] = r * Math.cos(a) * sp;
-          vel[i * 3 + 1] = u * sp;
-          vel[i * 3 + 2] = r * Math.sin(a) * sp;
-          // ところどころ白くきらめかせる
-          points.light(i, center, c3, Math.random() < 0.15 ? 1 : 0);
-          life[i] = lifeSec * (0.7 + Math.random() * 0.6);
-          maxLife[i] = life[i];
+          const seconds = lifeSec * (0.7 + Math.random() * 0.6);
+          put(center, r * Math.cos(a) * sp, u * sp, r * Math.sin(a) * sp, seconds, 1);
+        }
+      },
+      /** 形の決まった粒（firework-shapes.js）を、axes の向きに開く */
+      burst(center, axes, parts, speed, hex, lifeSec) {
+        c3.setHex(hex);
+        const v = new THREE.Vector3();
+        for (const part of parts) {
+          v.set(0, 0, 0)
+            .addScaledVector(axes.right, part.x * speed)
+            .addScaledVector(axes.up, part.y * speed)
+            .addScaledVector(axes.toward, part.z * speed);
+          put(center, v.x, v.y, v.z, lifeSec * part.life, part.fall);
         }
       },
       update(dt) {
@@ -2275,7 +2315,7 @@ export function startAr360(THREE, config) {
           const j = i * 3;
           const drag = 0.35 ** dt;
           vel[j] *= drag;
-          vel[j + 1] = vel[j + 1] * drag - gravity * dt;
+          vel[j + 1] = vel[j + 1] * drag - fall[i] * dt;
           vel[j + 2] *= drag;
           pos[j] += vel[j] * dt;
           pos[j + 1] += vel[j + 1] * dt;
@@ -2302,13 +2342,48 @@ export function startAr360(THREE, config) {
   const fireworks = particleSystem(5000, 1.1, 2.2, { order: -4, hot: true });
   // 火花は見つけた物の所で弾けるので、ラベルや光の輪・ホタル（1）・押したときの演出（2）より後に描く
   const sparks = particleSystem(1200, 0.16, 1.2, { order: 3, hot: false });
-  const FW_COLORS = [0xf2a541, 0x2ec4b6, 0xe85d75, 0xf4d35e, 0xc77dff, 0x7ae0ff, 0xff8c42];
-  function launchFirework(dir) {
-    const center = dir.clone().multiplyScalar(30);
-    const hex = FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)];
-    fireworks.spawn(center, 220, 9, hex, 2.0);
-    fireworks.spawn(center, 60, 4, 0xffffff, 1.2);
+  const FW_DISTANCE = 30;
+  const TRAIL_COLOR = 0xffc36b;
+  // 昇る筋を作る粒の数。コマ数が少ない端末でも途切れないよう、時間ではなく道のりで置く
+  const TRAIL_SPARKS = 110;
+  // 花火と同じ粒では太い数珠に見えるので、小さい粒を細かく並べる
+  const trail = particleSystem(1200, 0.6, 2.2, { order: -4, hot: true });
+  const shapes = createFireworks();
+  /** 昇っている途中の花火。k は昇った割合（0〜1） */
+  const rising = [];
+  function launchFirework(dir, view) {
+    const axes = burstAxes(THREE, dir, view);
+    if (reduceMotion) {
+      openFirework(dir, axes);
+      return;
+    }
+    const rocket = { dir, axes, k: 0 };
+    rising.push(rocket);
+    // 押して上げたときは、電話などで止められた音を戻してから鳴らす（連発は押した結果ではないので戻さない）
+    if (view) soundWhenAwake(actx, () => whistle(rocket));
+    else if (canSound(actx)) whistle(rocket);
+  }
+  function openFirework(dir, axes) {
+    const center = dir.clone().multiplyScalar(FW_DISTANCE);
+    const { shape, color, sparks: parts } = shapes.next();
+    fireworks.burst(center, axes, parts, 9, color, 2.0);
+    // 丸い玉だけに白い芯を入れる（ほかの形は、中が空いているほうが形が分かる）
+    if (shape === 'round') fireworks.spawn(center, 60, 4, 0xffffff, 1.2);
     setTimeout(() => boom(dir), 250);
+  }
+  function updateRising(dt) {
+    for (const rocket of rising) {
+      const from = Math.ceil(rocket.k * TRAIL_SPARKS);
+      rocket.k = Math.min(1, rocket.k + dt / RISE_SECONDS);
+      for (let i = from; i < rocket.k * TRAIL_SPARKS; i++) {
+        const at = riseDirection(rocket.dir, rocket.axes.up, i / TRAIL_SPARKS);
+        trail.spawn(at.multiplyScalar(FW_DISTANCE), 1, 0.5, TRAIL_COLOR, 0.45);
+      }
+    }
+    while (rising[0]?.k === 1) {
+      const { dir, axes } = rising.shift();
+      openFirework(dir, axes);
+    }
   }
   function randomSkyDir() {
     const az = Math.random() * Math.PI * 2;
@@ -2319,15 +2394,24 @@ export function startAr360(THREE, config) {
       -Math.cos(az) * Math.cos(el),
     );
   }
-  let finaleTimers = [];
+  // 締めの連発。タイマーで上げると、ページが隠れて描画が止まっている間もたまり、戻ったときに全部が一度に開く
+  let finaleLeft = 0;
+  let finaleWait = 0;
   function finale() {
-    finaleTimers = Array.from({ length: 16 }, (_, k) =>
-      setTimeout(() => launchFirework(randomSkyDir()), 600 + k * 420),
-    );
+    finaleLeft = 16;
+    finaleWait = 0.6;
+  }
+  function updateFinale(dt) {
+    if (finaleLeft === 0) return;
+    finaleWait -= dt;
+    if (finaleWait > 0) return;
+    finaleLeft--;
+    finaleWait += 0.42;
+    launchFirework(randomSkyDir());
   }
   function stopFinale() {
-    for (const timer of finaleTimers) clearTimeout(timer);
-    finaleTimers = [];
+    finaleLeft = 0;
+    rising.length = 0;
   }
 
   // ---------- 注視（見つめ続けると反応） ----------
@@ -2587,6 +2671,9 @@ export function startAr360(THREE, config) {
     }
     sceneChange.update(dt);
     ambient?.update(dt, camera.position);
+    updateFinale(dt);
+    updateRising(dt);
+    trail.update(dt);
     fireworks.update(dt);
     sparks.update(dt);
     tapBurst?.update(dt, camera.quaternion, camera.position);

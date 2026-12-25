@@ -1402,7 +1402,8 @@ describe('TOOLS', () => {
                 spatialAudio: { type: 'boolean', description: '見つけていないものが鳴る立体音響' },
                 fireworks: {
                   type: 'boolean',
-                  description: '空をタップすると花火、全部見つけると連発',
+                  description:
+                    '空をタップすると花火、全部見つけると連発。光の筋が昇り、丸・輪・しだれ・ハート・星の形で順に開く（形・色は選べない）',
                 },
                 walking: { type: 'boolean', description: '歩数（PC は W・S キー）で前後に移動' },
                 ambient: {
