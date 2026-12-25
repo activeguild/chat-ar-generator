@@ -171,7 +171,8 @@ function promptFor(record: ProjectRecord, input: TurnInput): string {
       if (!record.needsRetry || record.retryPrompt === null) {
         throw new TurnInputError('やり直す返答はありません');
       }
-      return record.retryPrompt;
+      // 前の版は、質問を出した後に失敗すると質問を残した。やり直すとまた聞かれるので、答えの無いまま閉じる
+      return `${skipNote(record)}${record.retryPrompt}`;
   }
 }
 
@@ -300,6 +301,7 @@ export async function runClaudeCodeTurn(
     configTool(SET_IMAGE_TRACKING_CONFIG),
   );
 
+  let crashed = false;
   let authFailed = false;
   let failed = false;
   let refused = false;
@@ -350,7 +352,12 @@ export async function runClaudeCodeTurn(
       if ('session_id' in message && typeof message.session_id === 'string') {
         record.sessionId = message.session_id;
       }
+      // 断られた知らせは、別のメッセージ・エラーの返答・ふつうの返答のどの形でも届く
+      if (message.type === 'system' && message.subtype === 'model_refusal_no_fallback') {
+        refused = true;
+      }
       if (message.type === 'assistant') {
+        if (message.message.stop_reason === 'refusal') refused = true;
         if (message.error !== undefined) {
           if (AUTH_ERRORS.has(message.error)) authFailed = true;
           else failed = true;
@@ -371,30 +378,29 @@ export async function runClaudeCodeTurn(
         // 英語だけで隠した文は、画面には出ていない
         if (shown.length > 0) declined = false;
         if (hid) hidden = true;
-        if (message.message.stop_reason === 'refusal') refused = true;
       }
       if (message.type === 'result' && message.subtype !== 'success') failed = true;
     }
   } catch (cause) {
     console.error(cause);
-    if (configErrors > MAX_CONFIG_ERRORS) return failTurn(record, MESSAGES.config);
-    if (timedOut) return failTurn(record, MESSAGES.failed);
-    // 時間切れ以外で投げられるのは、Claude Code を起動できない・ログインしていないとき
-    return failTurn(record, CLAUDE_CODE_MESSAGES.credentials);
+    crashed = true;
   } finally {
     clearTimeout(timer);
     // 失敗・打ち切りで返る場合も、受け取った返答の分は料金がかかっているので足す
     for (const usage of calls.values()) record.usage = addUsage(record.usage, usage);
   }
-  // 打ち切った後に SDK が例外を投げずに終わっても、途中までの文で成功にしない
-  if (configErrors > MAX_CONFIG_ERRORS) return failTurn(record, MESSAGES.config);
-  if (timedOut) return failTurn(record, MESSAGES.failed);
-  if (authFailed) return failTurn(record, CLAUDE_CODE_MESSAGES.credentials);
+  // 断られた後、SDK は例外で終わることがある。同じ依頼はまた断られるので、ログインの案内や再送は出さない
   if (refused) {
     record.timeline.push({ kind: 'error', text: MESSAGES.refusal });
     return record;
   }
+  // 質問は届いているので、その後に何で終わっても答えてもらう（chat-question-after-failure.md）
   if (asked) return succeed();
+  // 打ち切った後に SDK が例外を投げずに終わっても、途中までの文で成功にしない
+  if (configErrors > MAX_CONFIG_ERRORS) return failTurn(record, MESSAGES.config);
+  if (timedOut) return failTurn(record, MESSAGES.failed);
+  // 時間切れ以外で例外になるのは、Claude Code を起動できない・ログインしていないとき
+  if (crashed || authFailed) return failTurn(record, CLAUDE_CODE_MESSAGES.credentials);
   if (failed) return failTurn(record, MESSAGES.failed);
   // 質問を断った回は、断る前の文を仕上がりの説明とは数えない。形の合わない書き出しは SDK が断り、ここには
   // 誤りが届かないので、何も書き出せていなければ失敗にする（再送は、答えと指示を丸ごと送り直す）
