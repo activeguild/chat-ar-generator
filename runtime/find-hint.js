@@ -24,7 +24,7 @@ export function nearestInView(forward, items) {
 /**
  * pick() は知らせる物を返す（残りが無ければ null）。point(item) はその物を指す矢印を出し（null なら消す）、
  * 見える所にあるかを返す。ordered は、決めた順番で見つけるゲームか。
- * 返したもの: step(dt, busy)（毎コマ呼ぶ。出す文を返し、出さない間は ''。busy の間は数えず、出ている文も変えない）、
+ * 返したもの: step(dt, busy)（毎コマ呼ぶ。出す文を返し、出さない間は ''。busy の間は、出るまでの時間を数えない）、
  * reset()（見つけた・遊び直した。消して、数え直す）
  */
 export function createFindHint({ pick, point, ordered }) {
@@ -46,10 +46,9 @@ export function createFindHint({ pick, point, ordered }) {
       target = null;
     },
     step(dt, busy) {
-      if (busy) return text;
-      idle += dt;
-      if (idle < WAIT) return '';
       if (!target) {
+        if (!busy) idle += dt;
+        if (busy || idle < WAIT) return '';
         target = pick();
         if (!target) return '';
         inside = point(target);

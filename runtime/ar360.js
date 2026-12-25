@@ -403,16 +403,16 @@ export function arrowTo(place, camera, { width, above, below, raise }, side) {
 const ARROW_INSET = 36;
 
 /**
- * 矢印の中心を置く所（px）。見える所（幅 width、上の端 top・下の端 bottom）の中央から、矢印の向きへ進んだ端。
+ * 矢印の中心を置く所（px）。見える所（左右の端 left・right、上の端 top・下の端 bottom）の中央から、矢印の向きへ進んだ端。
  * 見える所が矢印より低ければ、上下はほとんど動かさない
  */
-export function arrowSpot(angle, { width, top, bottom }) {
-  const wide = Math.max(1, width / 2 - ARROW_INSET);
+export function arrowSpot(angle, { left, right, top, bottom }) {
+  const wide = Math.max(1, (right - left) / 2 - ARROW_INSET);
   const tall = Math.max(1, (bottom - top) / 2 - ARROW_INSET);
   const dx = Math.cos(angle);
   const dy = Math.sin(angle);
   const reach = Math.max(Math.abs(dx) / wide, Math.abs(dy) / tall);
-  return { left: width / 2 + dx / reach, top: (top + bottom) / 2 - dy / reach };
+  return { left: (left + right) / 2 + dx / reach, top: (top + bottom) / 2 - dy / reach };
 }
 
 const NEAR_FOUND = 1.6;
@@ -995,6 +995,20 @@ export function startAr360(THREE, config) {
     const top = headBottom() / window.innerHeight;
     return openArea(camera.fov * DEG, camera.aspect, top, cardTop / window.innerHeight);
   }
+  // スマホの横向きでは、操作の帯が左右の端に立つ。矢印を重ねず、帯の裏にある物を見えていることにもしない
+  const docks = [...document.querySelectorAll('.dock')];
+  function sideEdges() {
+    let left = 0;
+    let right = window.innerWidth;
+    for (const dock of docks) {
+      const { position, visibility } = getComputedStyle(dock);
+      if (position !== 'fixed' || visibility === 'hidden') continue;
+      const at = dock.getBoundingClientRect();
+      if (at.left < window.innerWidth / 2) left = Math.max(left, at.right);
+      else right = Math.min(right, at.left);
+    }
+    return { left, right };
+  }
   // 揺れている分は見ない（追っている間、景色まで揺れるため）
   function placeOf(o) {
     o.holder.getWorldPosition(tourAt);
@@ -1018,10 +1032,13 @@ export function startAr360(THREE, config) {
     const pose = { right: axis(1, 0, 0), up: axis(0, 1, 0), forward: axis(0, 0, -1) };
     if (o !== pointed.o) pointed = { o, side: 0 };
     let angle = null;
+    const { left, right } = o ? sideEdges() : { left: 0, right: 0 };
     if (o) {
       const place = placeOf(o).sub(camera.position);
       pointed.side = sideBehind(place, pose, pointed.side);
-      angle = arrowTo(place, pose, areaAbove(cardTop), pointed.side);
+      const open = areaAbove(cardTop);
+      const covered = Math.max(left, window.innerWidth - right) / (window.innerWidth / 2);
+      angle = arrowTo(place, pose, { ...open, width: open.width * (1 - covered) }, pointed.side);
     }
     if (o && angle === null && greeting === o) {
       greeting = null;
@@ -1030,8 +1047,7 @@ export function startAr360(THREE, config) {
     // 景色のほうが物へ回っている間は、向きを案内しない
     arrow.hidden = angle === null || tour !== null;
     if (arrow.hidden) return o !== null && angle === null;
-    const area = { width: window.innerWidth, top: headBottom(), bottom: cardTop };
-    const spot = arrowSpot(angle, area);
+    const spot = arrowSpot(angle, { left, right, top: headBottom(), bottom: cardTop });
     arrow.style.left = `${spot.left}px`;
     arrow.style.top = `${spot.top}px`;
     arrow.style.transform = `rotate(${-angle}rad)`;

@@ -168,16 +168,14 @@ describe('ヒントの出し方（R2〜R5）', () => {
     expect(point).not.toHaveBeenCalled();
   });
 
-  it('一覧や写真を見ている間は数えず、出ている文も変えない', () => {
-    const { state, point, wait } = setup();
+  it('一覧や写真を見ている間は数えない。出ているヒントは、見回せるので向きを直し続ける', () => {
+    const { state, wait } = setup();
     wait(10);
     expect(wait(60, true)).toBe('');
     expect(wait(9.9)).toBe('');
     expect(wait(0.2)).toBe(OUT);
-    const calls = point.mock.calls.length;
     state.visible = true;
-    expect(wait(5, true)).toBe(OUT);
-    expect(point).toHaveBeenCalledTimes(calls);
+    expect(wait(1, true)).toBe(IN);
   });
 
   it('残りの物が無ければ出さない', () => {
