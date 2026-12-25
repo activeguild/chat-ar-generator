@@ -11,7 +11,7 @@ import { copyUrl as copyText, startLpShare } from './lp-share.js';
 import { coverHud, keepStartInView, leaveLp, lpHasFocus } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
 import { createPartInfo } from './part-info.js';
-import { drawPhotoPaper } from './photo-frame.js';
+import { drawPhotoPaper } from './photo-paper.js';
 import { bindPhotoButtons, bindPhotoTimer } from './photo-timer.js';
 import { createHand, handGuide } from './pick-up.js';
 import {

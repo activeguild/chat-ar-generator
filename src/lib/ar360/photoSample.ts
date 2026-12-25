@@ -1,4 +1,4 @@
-import { drawPhotoPaper } from '../../../runtime/photo-frame.js';
+import { drawPhotoPaper } from '../../../runtime/photo-paper.js';
 import { type Ar360Config, showsPhoto } from './config';
 
 /** 見本の写真の部分の大きさ（画素）。画面には 3 分の 1 ほどで出す */
