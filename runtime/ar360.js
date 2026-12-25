@@ -1864,7 +1864,8 @@ export function startAr360(THREE, config) {
   // 説明の印を先に見る（いつも手前に見えるので）。印のまわりのゆとりは、物そのものを押したときには使わない
   function aimWithMarks(x, y) {
     const marked = infos.markAt(x, y, 0);
-    if (explains && features.findGame) {
+    // 全部見つけた後と、説明を開いている間（ほかの物を押しても閉じるだけ）は、見つける物が無い
+    if (explains && features.findGame && foundCount < total && !infos.isOpen()) {
       return aimInGame({
         exact: pick(x, y),
         mark: marked?.index ?? null,
