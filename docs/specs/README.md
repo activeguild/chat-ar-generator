@@ -173,3 +173,4 @@
 | [layout-choice-samples.md](./layout-choice-samples.md) | チャットで物の並べ方を選ぶとき、見本の画像を見て選ぶ（360 度） | 確定 |
 | [image-colors.md](./image-colors.md) | チャットで送ったロゴ・画像の色を読み取り、合う配色を提案する | 確定 |
 | [ambient-firefly.md](./ambient-firefly.md) | 周囲の演出に、光っては消えるホタルを足す（360 度・画像トラッキング） | 確定 |
+| [editor-layout-picker.md](./editor-layout-picker.md) | 3D の編集画面で、並べ方を見本の絵から選ぶ（360 度） | 確定 |
