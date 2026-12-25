@@ -64,11 +64,11 @@
   border-radius: rem($radius-button);
 }
 
-// 環境音の見本。上に「聞く」のボタンを重ねる
+// 環境音の見本。上に「聞く」のボタンを重ねる。絵が無いので、1 列に並ぶ狭い画面でも高くしない
 .sound {
   display: block;
   width: 100%;
-  aspect-ratio: 2 / 1;
+  height: rem($size-icon-button + 2 * $spacing-sm);
   border-radius: rem($radius-button);
   background: $color-tint;
 }
@@ -81,7 +81,7 @@
   left: calc(rem($spacing-xs) + 1px);
   display: grid;
   place-items: center;
-  aspect-ratio: 2 / 1;
+  height: rem($size-icon-button + 2 * $spacing-sm);
   pointer-events: none;
 
   > button {
