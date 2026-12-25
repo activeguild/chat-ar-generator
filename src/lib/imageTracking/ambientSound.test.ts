@@ -86,6 +86,8 @@ describe('環境音の設定（image-tracking-ambient-sound.md の R1・R4・R9�
     expect(wanted(make('birds'))).toBe(false);
     const video = { type: 'video', file: 'video-1.mp4', fitImage: true, loop: true } as const;
     expect(wanted({ ...make(), parts: [{ ...video, ...at }] })).toBe(false);
+    const narration = { type: 'narration', file: 'audio-1.mp3', ...at } as const;
+    expect(wanted({ ...make(), parts: [...make().parts, narration] })).toBe(false);
   });
 });
 
@@ -217,6 +219,8 @@ describe('環境音を鳴らす（R2〜R6・R12）', () => {
     scene.update(true);
     expect(levels.map(({ to }) => to)).toEqual([0.7, 0, 0.7]);
     expect(contexts).toBe(1);
+    // 変わり終えるのは、およそ 3 倍の時間
+    expect(levels.map(({ seconds }) => seconds * 3)).toEqual([1.5, expect.closeTo(0.9, 5), 1.5]);
     scene.stop();
   });
 
@@ -235,7 +239,11 @@ describe('環境音を鳴らす（R2〜R6・R12）', () => {
       media.splice(0, 1, quiet);
       scene.update(true);
       expect(levels.at(-1)?.to).toBe(0.7);
-      media.splice(0, 1, { ...playing, audioTracks: { length: 1 } });
+      media.splice(0, 1, {
+        ...playing,
+        audioTracks: { length: 1 },
+        webkitAudioDecodedByteCount: 0,
+      });
       scene.update(true);
       expect(levels.at(-1)?.to).toBeCloseTo(0.7 / 3, 5);
     }
@@ -303,6 +311,24 @@ describe('環境音を鳴らす（R2〜R6・R12）', () => {
     scene.switched();
     scene.stop();
     expect(contexts).toBe(0);
+  });
+
+  it('音の準備の途中で失敗しても、体験を止めない', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const failure = new Error('failed');
+    vi.stubGlobal(
+      'AudioContext',
+      class {
+        createGain() {
+          throw failure;
+        }
+      },
+    );
+    const scene = open();
+    scene.update(true);
+    scene.switched();
+    scene.stop();
+    expect(console.warn).toHaveBeenCalledExactlyOnceWith(failure);
   });
 
   it('音を使えないブラウザでは、誤りを出さず、試し直さない', () => {

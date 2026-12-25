@@ -13,9 +13,14 @@ const FADE_IN = 0.5;
 const FADE_OUT = 0.3;
 const SWITCH = 0.02;
 
-/** 音の入っていない動画だと分かるか。調べる方法はブラウザごとに違い、分からないこともある */
+/**
+ * 音の入っていない動画だと分かるか。調べる方法はブラウザごとに違い、分からないこともある。
+ * トラックの数が分かるなら、それだけで決める（音があっても、復号した量を 0 のまま返すブラウザがあると、声が埋もれる）
+ */
 const isSilent = (el) =>
-  el.audioTracks?.length === 0 || el.mozHasAudio === false || el.webkitAudioDecodedByteCount === 0;
+  el.audioTracks
+    ? el.audioTracks.length === 0
+    : el.mozHasAudio === false || el.webkitAudioDecodedByteCount === 0;
 
 const isSpeaking = (el) => !el.paused && !el.muted && !isSilent(el);
 

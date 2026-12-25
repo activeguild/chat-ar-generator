@@ -681,6 +681,17 @@ describe('setConfig（画像トラッキングの押したときの音。image-t
     expect(kept.text).toContain('features.pickUp（true）は書かれていなかったので');
   });
 
+  it('環境音も、省いた書き出しでは前の音を残して知らせる（image-tracking-ambient-sound.md の R9）', async () => {
+    const rain = {
+      ...itConfig,
+      features: { ...itConfig.features, ambientSound: 'rain' as const },
+    };
+    const { text, config } = await run(rain, quiet);
+    expect(config.features.ambientSound).toBe('rain');
+    expect(config.ui.sound).toBe('bottom');
+    expect(text).toContain('features.ambientSound（rain）は書かれていなかったので');
+  });
+
   it('前にも無ければ、音のボタンを断って理由を返す', async () => {
     const { text } = await run(itConfig, quiet);
     expect(text).toContain(
