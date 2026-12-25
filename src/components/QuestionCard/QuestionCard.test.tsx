@@ -3,7 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { useContext } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Question } from '../../lib/projects/types';
+import { stopSoundSample } from '../../lib/ui/soundSample';
 import { QuestionCard } from './QuestionCard';
+
+vi.mock('../../lib/ui/soundSample', () => ({ playSoundSample: vi.fn(), stopSoundSample: vi.fn() }));
 
 // A2UI の部品は Lit で非同期に描かれ jsdom では操作できない。サーフェスを受け取る部分だけ差し替え、
 // 送信ボタンのアクションはサーフェス自身の dispatchAction で起こす（画面での操作は QA で確かめる）
@@ -77,6 +80,16 @@ describe('QuestionCard', () => {
     expect(container.querySelector('[data-surface="q-toolu_1"]')).not.toBeNull();
     expect(screen.getByText('<b>時間帯は？</b>')).toHaveClass('text');
     expect(container.querySelector('b')).toBeNull();
+  });
+
+  it('答えを送って押せなくなったら、環境音の試し聞きを止める（sound-choice-samples.md の R3）', () => {
+    const card = (disabled: boolean) => (
+      <QuestionCard question={question} disabled={disabled} finishable={false} onAnswer={vi.fn()} />
+    );
+    const { rerender } = render(card(false));
+    expect(stopSoundSample).not.toHaveBeenCalled();
+    rerender(card(true));
+    expect(stopSoundSample).toHaveBeenCalledTimes(1);
   });
 
   it('送信ボタンの回答を渡す', async () => {

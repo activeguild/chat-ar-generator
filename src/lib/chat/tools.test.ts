@@ -347,6 +347,26 @@ describe('TOOLS', () => {
     );
   });
 
+  it('環境音を選ぶときは、sound- を付けた値の選択肢で、聞いて選べるように候補を出させる（sound-choice-samples.md の R6）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('「聞く」ボタンが付き'));
+    for (const text of [
+      '360 度の AR で',
+      '背景の景色と体験に合うものを 2〜4 個、いまの音を除いて',
+      'questions は使わず、multiple は false・allowText は true',
+      'value を sound- に features.ambientSound の値をつなげたもの',
+      'sound- の値は書かない',
+      'colors は付けない',
+      '音のボタンも付けることを同じ質問の文で伝え、選ばれたら ui.sound も一緒に書き出す',
+      '「はい」をもらったのと同じに扱い、もう一度聞かない',
+      '合う音が 1 つしか無い景色では、その 1 つと「付けない」を出す',
+      '環境音を選ぶ質問以外では、value を sound- で始めない',
+      '音を言われたら、聞かずに書き出す',
+      '画像トラッキングには環境音が無いので、環境音の質問は出さず、付けられないことを伝える',
+    ]) {
+      expect(line).toContain(text);
+    }
+  });
+
   it('色で描く背景を、指示にもツールの定義にも残さない（scene-background.md の R4）', () => {
     const all = SYSTEM_PROMPT + JSON.stringify(TOOLS);
     for (const word of [
@@ -1461,7 +1481,7 @@ describe('TOOLS', () => {
 describe('BAD_QUESTION', () => {
   it('選択肢の文字数の上限も伝える（上限を超えた質問を Claude が直せるように）', () => {
     expect(BAD_QUESTION).toBe(
-      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
     );
     const label = (n: number) => ({
       text: '？',
@@ -2028,6 +2048,30 @@ describe('parseQuestion', () => {
     // 枠の見本が付かない質問は、いままでどおり受け付ける
     expect(ask('どれですか', 'frame-sakura', 'any')).toMatchObject({ text: 'どれですか' });
     expect(ask('どれですか', 'なし', 'frame-none', true)).toMatchObject({ multiple: true });
+  });
+
+  it('聞いて選ぶ質問は、文や選択肢に音の値がある・複数選べる・色が付いているなら受け付けない（sound-choice-samples.md の R4）', () => {
+    const ask = (
+      text: string,
+      option: { label: string; value?: string; colors?: string[] },
+      multiple = false,
+    ) =>
+      parseQuestion('q', {
+        text,
+        options: [{ value: 'sound-waves', ...option }],
+        multiple,
+        allowText: true,
+      });
+    expect(ask('どの音にしますか', { label: '波' })).toMatchObject({ options: [{ label: '波' }] });
+    expect(ask('どの音にしますか', { label: '波（sound-waves）' })).toBeNull();
+    expect(ask('sound-waves でよいですか', { label: '波' })).toBeNull();
+    expect(ask('どの音にしますか', { label: '波' }, true)).toBeNull();
+    expect(ask('どの音にしますか', { label: '波', colors: ['#1D4F8C'] })).toBeNull();
+    // 聞いて選ぶ選択肢の無い質問は、いままでどおり受け付ける
+    expect(ask('どれですか', { label: 'sound-waves', value: 'any' })).not.toBeNull();
+    expect(ask('どれですか', { label: 'なし', value: 'sound-none' }, true)).toMatchObject({
+      multiple: true,
+    });
   });
 
   it('見た目の見本が付く質問は、文や選択肢にセットの値か色コードがあれば受け付けない（look-choice-samples.md の R2）', () => {
