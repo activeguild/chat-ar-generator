@@ -21,6 +21,16 @@ describe('loadPhotoQr（いま開いているページの QR コード。photo-q
     expect(Array.from(qr?.data ?? [])).toEqual(Array.from(create(PAGE).data));
   });
 
+  it('SNS・広告のアプリが足した見分ける項目を除き、ほかの項目は残す', async () => {
+    const load = async () => ({ default: QRCode });
+    const added = `fbclid=${'a'.repeat(300)}&utm_source=ig&utm_medium=social&GCLID=1`;
+    const url = new URL(`https://example.com/ar/p1/?shop=2&${added}&igshidden=3#a`);
+    const qr = await loadPhotoQr({ url, load });
+    const kept = create('https://example.com/ar/p1/?shop=2&igshidden=3#a');
+    expect(Array.from(qr?.data ?? [])).toEqual(Array.from(kept.data));
+    expect(url.search).toContain('fbclid');
+  });
+
   it.each([
     'http://example.com/ar/',
     'https://localhost:3001/ar/p1/',

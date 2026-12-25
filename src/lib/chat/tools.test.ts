@@ -714,6 +714,7 @@ describe('TOOLS', () => {
     expect(line).toContain('キャンペーン・観光・店の宣伝');
     expect(line).toContain('「QR コードから体験できます」');
     expect(line).toContain('大きさ・色・場所・読み取り先の URL は選べない');
+    expect(line).toContain('会員番号など個人を見分ける値を URL に付けて配るなら使わない');
     expect(line).toContain('https:// で公開したページで撮ると入ることを伝える');
   });
 
