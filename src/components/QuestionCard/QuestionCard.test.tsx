@@ -7,6 +7,7 @@ import { stopSoundSample } from '../../lib/ui/soundSample';
 import { QuestionCard } from './QuestionCard';
 
 vi.mock('../../lib/ui/soundSample', () => ({
+  playClearSoundSample: vi.fn(),
   playSoundSample: vi.fn(),
   playTapSoundSample: vi.fn(),
   stopSoundSample: vi.fn(),

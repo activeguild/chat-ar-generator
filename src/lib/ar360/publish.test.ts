@@ -26,6 +26,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 // 写すファイルは、入口の ar360.js の import からたどって決まる
 const RUNTIME = [
   'ambient.js',
+  'clear-sound.js',
   'come-back.js',
   'context-lost.js',
   'find-hint.js',
@@ -98,6 +99,7 @@ beforeEach(async () => {
   await writeFile(join(sources.runtimeDir, 'open-on-phone.js'), 'open-on-phone');
   await writeFile(join(sources.runtimeDir, 'tap-burst.js'), 'tap-burst');
   await writeFile(join(sources.runtimeDir, 'tap-sound.js'), 'tap-sound');
+  await writeFile(join(sources.runtimeDir, 'clear-sound.js'), 'clear-sound');
   await writeFile(join(sources.runtimeDir, 'photo-timer.js'), 'photo-timer');
   await writeFile(join(sources.runtimeDir, 'photo-frame.js'), 'photo-frame');
   await writeFile(join(sources.runtimeDir, 'photo-paper.js'), 'photo-paper');
@@ -205,6 +207,7 @@ describe('publishAr360', () => {
       'ar360.css',
       'ar360.js',
       'auto-look.js',
+      'clear-sound.js',
       'come-back.js',
       'context-lost.js',
       'find-hint.js',
