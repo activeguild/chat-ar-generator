@@ -422,17 +422,17 @@ export function SceneInspector({
               }}
             />
           </FoldGroup>
-          {/* 選ぶと出る文は見本より下に置く。上に出すと見本がずれて、続けて押したときに隣に当たる */}
-          {playsAmbientSound(config) && (
+          {/* 見本より上に出す・「なし」で場所ごと消すと、見本の位置が動いて、続けて押したときに隣に当たる */}
+          <div className={`${styles.notes} ${playsAmbientSound(config) ? '' : styles.reserved}`}>
             <p className={styles.note}>
               3D ビューでは鳴りません。書き出したページで体験を始めると流れます
             </p>
-          )}
-          {playsAmbientSound(config) && config.ui.sound === 'none' && (
-            <p className={styles.note}>
-              音を消せるように、体験中の UI で「音のボタン」を出すのがおすすめです
-            </p>
-          )}
+            {config.ui.sound === 'none' && (
+              <p className={styles.note}>
+                音を消せるように、体験中の UI で「音のボタン」を出すのがおすすめです
+              </p>
+            )}
+          </div>
         </FieldGroup>
       )}
       {selection.section === 'ui' && (

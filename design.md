@@ -274,7 +274,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | `LpThemePicker` | LP の編集画面の「見た目のセット」。セットの背景・文字の色・書体で名前（`$font-size-sm`）を書き、ボタンの色と角の見本を添えたボタン（高さ 44px 以上）を格子に並べる。いまのセットは、2px の白の外に 2px の `$color-primary` の枠を付ける。キーのフォーカスは、その外に 2px の `$color-black` の枠（`docs/specs/editor-lp-theme.md`） |
 | `SceneHierarchy` | 3D の編集画面（360 度）の左の一覧。見出しの右に「足す」の印、オブジェクトとシーンの項目を EditorRow で並べる |
 | `SceneView` | 3D の編集画面（360 度）の中央。上に視点と操作の切り替え（SwitchGroup）、下にビュー（`$radius-composer`） |
-| `SceneInspector` | 3D の編集画面（360 度）の右の設定。選んだ物の項目を EditFields と FoldGroup で出す。「機能」の環境音は、選択欄の下の閉じた「環境音を聞いて選ぶ」の中に、`SampleChoices` の「聞く」付きの格子（細い列でも 2 列）を置く。選ぶと出る添え書きは、見本の位置が動かないよう格子の下に出す（`docs/specs/editor-sound-samples.md`） |
+| `SceneInspector` | 3D の編集画面（360 度）の右の設定。選んだ物の項目を EditFields と FoldGroup で出す。「機能」の環境音は、選択欄の下の閉じた「環境音を聞いて選ぶ」の中に、`SampleChoices` の「聞く」付きの格子（細い列でも 2 列）を置く。選ぶと出る添え書きは、見本の位置が動かないよう格子の下に出し、「なし」の間も場所を空けておく（`docs/specs/editor-sound-samples.md`） |
 | `ScenePicker` | 3D の編集画面の「背景」の「用意した景色」。見本の画像（横:縦 2:1）の下に名前（`$font-size-sm`）を書いたボタンを格子に並べ、いまの景色は枠線（2px 相当）と文字を `$color-primary` にする（`docs/specs/scene-background.md`） |
 | `ShapePicker` | 3D の編集画面（360 度・画像トラッキング）の「形」。選択欄の下に、いまの形の絵（幅 64px まで・横:縦 2:1・角丸 `$radius-card`）と「見本から選ぶ」と下向きの印（開くと上向き）を並べた `soft` のボタン。開くと、見本の色の断り（`$font-size-sm`・`$color-gray-700`）の下に、見本の絵と名前を `SampleChoices` で格子（細い列でも 2 列）に並べる（`docs/specs/editor-shape-picker.md`） |
 | `PhotoSample` | 3D の編集画面（360 度）の「体験中の UI」の「写真の枠」のすぐ下の、撮った写真の見本。`$color-gray-200` の地・角丸 `$radius-card`・余白 `$spacing-md` の中央に、見本の絵（幅 `$size-photo-sample` まで）と「撮った写真の見本（置いた物は写りません）」（`$font-size-sm`・`$color-gray-700`）を縦に並べる（`docs/specs/editor-photo-sample.md`） |

@@ -608,6 +608,8 @@ describe('SceneInspector', () => {
     const field = screen.getByLabelText('環境音');
     const silent = '3D ビューでは鳴りません。書き出したページで体験を始めると流れます';
     const advice = '音を消せるように、体験中の UI で「音のボタン」を出すのがおすすめです';
+    /** 「なし」の間は、見本の位置が動かないよう、見えない文の場所だけを空けておく */
+    const notes = () => screen.getByText(silent).parentElement;
     expect(field).toHaveValue('none');
     expect([...field.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
       'なし',
@@ -622,16 +624,16 @@ describe('SceneInspector', () => {
       'セミの声',
       '風鈴',
     ]);
-    expect(screen.queryByText(silent)).toBeNull();
-    expect(screen.queryByText(advice)).toBeNull();
+    expect(notes()).toHaveClass('notes', 'reserved');
+    expect(notes()).toContainElement(screen.getByText(advice));
     await userEvent.selectOptions(field, '波');
     expect(latest.features).toEqual({ ...editConfig.features, ambientSound: 'waves' });
-    expect(screen.getByText(silent)).toBeInTheDocument();
-    expect(screen.getByText(advice)).toBeInTheDocument();
+    expect(notes()).not.toHaveClass('reserved');
+    expect(notes()).toContainElement(screen.getByText(advice));
     await userEvent.selectOptions(field, 'なし');
     expect(latest.features).toEqual({ ...editConfig.features, ambientSound: 'none' });
-    expect(screen.queryByText(silent)).toBeNull();
-    expect(screen.queryByText(advice)).toBeNull();
+    expect(notes()).toHaveClass('notes', 'reserved');
+    expect(notes()).toContainElement(screen.getByText(advice));
     unmount();
     const withButton: Ar360Config = {
       ...editConfig,
@@ -639,7 +641,7 @@ describe('SceneInspector', () => {
       ui: { ...editConfig.ui, sound: 'bottom' },
     };
     render(<Harness initial={withButton} start={section('features')} />);
-    expect(screen.getByText(silent)).toBeInTheDocument();
+    expect(notes()).not.toHaveClass('reserved');
     expect(screen.queryByText(advice)).toBeNull();
   });
 
