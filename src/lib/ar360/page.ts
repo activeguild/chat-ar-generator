@@ -462,6 +462,7 @@ const NESTED_SCRIPTS = [
   'frame-pace.js',
   'look-hint.js',
   'lp-countdown.js',
+  'lp-scroll-in.js',
   'lp-share.js',
   'lp-start-button.js',
   'open-on-phone.js',
