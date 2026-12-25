@@ -291,6 +291,48 @@ describe('LpInspector', () => {
     expect(add()).toBeDisabled();
   });
 
+  it('数字: 数字と何の数字かを直し、組を足す・消す（lp-stats.md の R3）', async () => {
+    render(
+      <Harness
+        initial={withBlocks([
+          { type: 'button', text: '始める' },
+          { type: 'stats', figures: [{ value: '50 年', label: '創業' }] },
+        ])}
+      />,
+    );
+    await userEvent.click(blockList()[1]?.querySelector('button') as HTMLElement);
+    const group = within(screen.getByRole('group', { name: '2 番目: 数字' }));
+    const figures = () => (latest.lp.blocks[1] as { figures: object[] }).figures;
+    const add = () => group.getByRole('button', { name: '数字を足す' });
+    expect(group.getByRole('button', { name: '1 つ目の数字を消す' })).toBeDisabled();
+
+    await userEvent.click(add());
+    expect(figures()).toEqual([
+      { value: '50 年', label: '創業' },
+      { value: '0', label: '項目' },
+    ]);
+    const value = group.getByLabelText('数字 2（単位も。10 文字まで）');
+    fireEvent.change(value, { target: { value: '120 万人' } });
+    fireEvent.change(group.getByLabelText('何の数字か 2（16 文字まで）'), {
+      target: { value: '利用者' },
+    });
+    expect(figures()[1]).toEqual({ value: '120 万人', label: '利用者' });
+
+    fireEvent.change(value, { target: { value: '1'.repeat(11) } });
+    expect(value).toHaveAccessibleDescription('10 文字以下にしてください');
+    const label = group.getByLabelText('何の数字か 1（16 文字まで）');
+    expect(label).toHaveAccessibleDescription('');
+    fireEvent.change(label, { target: { value: '' } });
+    expect(label).toHaveAccessibleDescription('1 文字以上にしてください');
+    fireEvent.change(value, { target: { value: '120 万人' } });
+
+    await userEvent.click(group.getByRole('button', { name: '1 つ目の数字を消す' }));
+    expect(figures()).toEqual([{ value: '120 万人', label: '利用者' }]);
+    for (let i = 0; i < 3; i++) await userEvent.click(add());
+    expect(figures()).toHaveLength(4);
+    expect(add()).toBeDisabled();
+  });
+
   it('流れ: 見出しと説明を直し、手順を足す・消す（lp-steps.md の R4）', async () => {
     render(
       <Harness

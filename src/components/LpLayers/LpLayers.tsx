@@ -54,6 +54,7 @@ export const BLOCK_NAMES: Record<LpBlock['type'], string> = {
   countdown: 'カウントダウン',
   callout: 'お知らせの枠',
   lineup: '紹介の一覧',
+  stats: '数字',
 };
 
 const PARTS = LP_PART_TYPES.map((value) => ({
@@ -72,10 +73,11 @@ export function blockSummary(block: LpBlock): string {
     // 設定の検証と「消す」の制限で、質問は必ず 1 組以上ある
     return `${name}: ${(block.questions[0] as { question: string }).question}`;
   }
-  // 行・手順・紹介も、質問と同じく必ず 1 つ以上ある
+  // 行・手順・紹介・数字も、質問と同じく必ず 1 つ以上ある
   if (block.type === 'overview') return `${name}: ${(block.rows[0] as { label: string }).label}`;
   if (block.type === 'steps') return `${name}: ${(block.steps[0] as { title: string }).title}`;
   if (block.type === 'lineup') return `${name}: ${(block.entries[0] as { name: string }).name}`;
+  if (block.type === 'stats') return `${name}: ${(block.figures[0] as { value: string }).value}`;
   if (block.type === 'countdown') return `${name}: ${block.label}`;
   if (block.type === 'photos') return `${name}: ${block.photos.length} 枚`;
   if ('file' in block) return `${name}: ${block.file}`;

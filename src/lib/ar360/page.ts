@@ -288,6 +288,11 @@ function lpStill(config: Ar360Config, editor: PageEditor | undefined): string {
 })();</script>`;
 }
 
+/** 半角を 1、全角（★・℃ などの記号も）を 2 と数えた幅。これを超える数字は、2 列に並べると 320px の画面で折り返す */
+const STAT_WIDTH = 8;
+const statWidth = (value: string) =>
+  [...value].reduce((sum, char) => sum + (char < '\u2000' ? 1 : 2), 0);
+
 function blockHtml(
   block: LpBlock,
   before: LpBlock | undefined,
@@ -369,6 +374,18 @@ function blockHtml(
           return `<li>${image}<div><strong>${escapeHtml(name)}</strong>${price}${text}</div></li>`;
         })
         .join('')}</ul>`;
+    // 大きさがまちまちに見えないように、1 つでも長ければ全部を小さくする
+    case 'stats': {
+      const long =
+        block.figures.length > 1 &&
+        block.figures.some(({ value }) => statWidth(value) > STAT_WIDTH);
+      return `<ul class="lp-stats${long ? ' lp-stats-long' : ''}" role="list">${block.figures
+        .map(
+          ({ value, label }) =>
+            `<li><strong>${escapeHtml(value)}</strong><span>${escapeHtml(label)}</span></li>`,
+        )
+        .join('')}</ul>`;
+    }
     // 残りの数は lp-countdown.js が入れる
     case 'countdown':
       return `<div class="lp-countdown" data-at="${escapeHtml(block.at)}+09:00" data-done="${escapeHtml(block.done)}"><p>${escapeHtml(block.label)}</p><div role="timer">${['日', '時間', '分', '秒'].map((unit) => `<span><b>-</b>${unit}</span>`).join('')}</div></div>`;

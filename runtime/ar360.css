@@ -1527,6 +1527,56 @@ body:not(.by-pointer) .lp-share button:focus-visible {
   opacity: 1;
   white-space: pre-line;
 }
+/* 数字（docs/specs/lp-stats.md） */
+.lp-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-self: stretch;
+  margin: 0 0 0.9em;
+  padding: 0;
+  color: var(--lp-text);
+  text-align: center;
+  list-style: none;
+}
+.intro #go + .lp-stats {
+  margin-top: 0.9em;
+}
+.lp-stats > li {
+  position: relative;
+  padding: 12px 6px;
+  overflow-wrap: anywhere;
+}
+.lp-stats > li:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+/* 線の濃さだけを薄くする（開催概要と同じ理由） */
+.lp-stats > li::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--lp-text);
+  border-radius: 12px;
+  opacity: 0.35;
+  pointer-events: none;
+}
+.lp-stats strong,
+.lp-stats span {
+  display: block;
+}
+/* 大きさは、幅 320px の 2 列で、数字がいちばん広い丸ゴシック（M PLUS Rounded 1c）でも 8 桁・10 桁が 1 行に入る上限 */
+.lp-stats strong {
+  font-size: 1.45rem;
+  line-height: 1.3;
+}
+.lp-stats-long strong {
+  font-size: 1.15rem;
+}
+.lp-stats span {
+  margin-top: 2px;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
 /* 流れ（docs/specs/lp-steps.md）。揃えが中央でも、番号と文を縦にそろえて読めるよう左に揃える */
 .lp-steps {
   align-self: stretch;
