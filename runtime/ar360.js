@@ -1101,6 +1101,8 @@ export function startAr360(THREE, config) {
   const STEP_LEN = 0.6;
   const MAX_DIST = Math.max(...config.placements.map((p) => p.distance)) + 4;
   function stepForward(len) {
+    // 開く前から押していたキーと、手に持った端末の歩数の分も止める
+    if (foundList.isOpen()) return;
     fwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
     fwd.y = 0;
     if (fwd.lengthSq() < 1e-4) return; // 真上・真下を向いているときは進まない
@@ -1375,17 +1377,16 @@ export function startAr360(THREE, config) {
     // はずれのあるゲームは選び直せないので、開始ボタンを続けて押した 2 回目を答えにしない
     // 手に取って見る・説明を出すときも、押すたびに出し入れが切り替わるので同じ
     const onlyOnce = tapOnly || picksUp || explains;
-    const justStarted = onlyOnce && elapsed * 1000 < STRAY_TAP_MS;
     // 写真の「閉じる」を続けて押した 2 回目も同じ
-    const photoJustClosed = onlyOnce && isStrayTap(photoClosedAt, e.timeStamp);
+    const justShown = elapsed * 1000 < STRAY_TAP_MS || isStrayTap(photoClosedAt, e.timeStamp);
     const stray =
-      justStarted ||
-      photoJustClosed ||
+      (onlyOnce && justShown) ||
       infos.settling() ||
       foundList.justClosed(e) ||
       [doneClosedAt, handChangedAt].some((at) => isStrayTap(at, e.timeStamp));
     down = { id: e.pointerId, x, y, ax: x, ay: y, yaw, pitch, item: picked, aimed, stray };
     down.explaining = infos.isOpen();
+    down.justShown = justShown;
     track = [{ t: performance.now(), x, y }];
     if (picked !== null) selectItem(picked, true);
   });
@@ -1468,7 +1469,7 @@ export function startAr360(THREE, config) {
     release(e);
     if (!down) return;
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
-    const { item, aimed, stray, turned, explaining } = down;
+    const { item, aimed, stray, turned, explaining, justShown } = down;
     down = null;
     if (editor) {
       if (item !== null && moved >= 4) {
@@ -1490,7 +1491,7 @@ export function startAr360(THREE, config) {
       if (stray || closedByKey) return;
       // 見つけた数は、上から始めたドラッグでも見回せるよう指を通すので、押したかをここで見る。
       // 指で押しやすいよう少し広げるが、そこに物が見えていれば物を先にする
-      if (foundList.openAt(e.clientX, e.clientY, aimed === null ? 8 : 0)) return;
+      if (!justShown && foundList.openAt(e.clientX, e.clientY, aimed === null ? 8 : 0)) return;
       tap(e.clientX, e.clientY, aimed);
     } else if (mode === 'drag' && !reduceMotion) startFling();
   });
@@ -1570,7 +1571,7 @@ export function startAr360(THREE, config) {
     });
   }
   function lookByKeys(dt) {
-    if (heldLook.size === 0 || photoOpen()) return;
+    if (heldLook.size === 0 || photoOpen() || foundList.isOpen()) return;
     const step = LOOK_SPEED * (camera.fov / BASE_FOV) * dt;
     for (const key of heldLook) {
       const [dYaw, dPitch] = LOOK_KEYS[key];

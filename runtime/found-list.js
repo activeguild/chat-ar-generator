@@ -76,10 +76,12 @@ export function startFoundList({ isFound, canOpen, heading, isStray }) {
   window.addEventListener(
     'keydown',
     (e) => {
-      if (!dialog.open) return;
+      const escape = e.key === 'Escape';
+      // 続けて押した 2 回目の Esc で、裏のクリアのカードを閉じたり、撮影のタイマーを止めたりしない
+      if (!dialog.open && !(escape && isStray(closedAt, e))) return;
       e.stopImmediatePropagation();
       ignoreHeldEnter(e);
-      if (e.key !== 'Escape') return;
+      if (!escape) return;
       e.preventDefault();
       if (!e.repeat) close();
     },

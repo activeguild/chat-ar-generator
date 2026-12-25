@@ -145,8 +145,15 @@ describe('見つけた物の一覧を開く（find-game-list.md）', () => {
     expect(key({ key: 'Escape' }).defaultPrevented).toBe(true);
     expect(list.isOpen()).toBe(false);
     expect(behind).not.toHaveBeenCalled();
-    key({ key: 'Escape' });
+    // 続けて押した 2 回目の Esc も届けない。ほかのキーは届く
+    stray = 'closed';
+    expect(key({ key: 'Escape' }).defaultPrevented).toBe(true);
+    expect(behind).not.toHaveBeenCalled();
+    key({ key: 'w' });
     expect(behind).toHaveBeenCalledTimes(1);
+    stray = null;
+    expect(key({ key: 'Escape' }).defaultPrevented).toBe(false);
+    expect(behind).toHaveBeenCalledTimes(2);
     window.removeEventListener('keydown', behind);
   });
 

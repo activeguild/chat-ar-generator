@@ -1527,6 +1527,8 @@ body.photo-open #done.card {
   background: var(--paper);
   color: var(--ink);
   box-shadow: 0 8px 28px rgba(20, 33, 61, 0.35);
+  /* ページごと拡大されると、閉じた後は 3D の画面（touch-action: none）の上で元の大きさに戻せない */
+  touch-action: none;
 }
 /* display が dialog の閉じている間の非表示より強いので、開いている間だけ書く */
 #foundList[open] {
@@ -1535,6 +1537,7 @@ body.photo-open #done.card {
 #foundList::backdrop {
   /* 古いブラウザの ::backdrop には :root の変数が届かない */
   background: rgba(20, 33, 61, 0.72);
+  touch-action: none;
 }
 .found-box {
   flex: 1;
@@ -1559,6 +1562,7 @@ body.photo-open #done.card {
   list-style: none;
   overflow-y: auto;
   overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 #foundList ul:focus-visible {
   outline: 3px solid var(--teal);
@@ -1610,8 +1614,6 @@ body.photo-open #done.card {
   padding: 12px 32px;
   background: var(--ink);
   color: var(--paper);
-  /* 続けて押しても、ダブルタップの拡大にしない */
-  touch-action: manipulation;
 }
 /* スマホの横向き。1 行でも多く見せる */
 @media (orientation: landscape) and (max-height: 479.98px) {
