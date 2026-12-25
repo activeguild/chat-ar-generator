@@ -1,0 +1,45 @@
+import { drawPhotoPaper } from '../../../runtime/photo-frame.js';
+import { type Ar360Config, showsPhoto } from './config';
+
+/** 見本の写真の部分の大きさ（画素）。画面には 3 分の 1 ほどで出す */
+export const SAMPLE_SIZE = { width: 540, height: 720 };
+/** 360 度画像の上下 180 度のうち、写真に写す割合。スマホのカメラで正面を見たときに近い範囲にする */
+const FRONT = 0.4;
+const EMPTY = '#dddddd';
+
+/** 撮影ボタンの写真に、枠・文字・日付のどれかが付くか */
+export function decoratesPhoto({ ui }: Ar360Config): boolean {
+  const { photo, photoCaption = '', photoDate = false, photoFrame = 'none' } = ui;
+  return showsPhoto(photo) && (photoCaption.trim() !== '' || photoDate || photoFrame !== 'none');
+}
+
+/** 360 度画像の正面（中央）を、見本の写真の比で切り抜く */
+export function cropFront(image: HTMLImageElement): HTMLCanvasElement {
+  const { width, height } = SAMPLE_SIZE;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const h = image.naturalHeight * FRONT;
+  const w = (h * width) / height;
+  const x = (image.naturalWidth - w) / 2;
+  const y = (image.naturalHeight - h) / 2;
+  canvas.getContext('2d')?.drawImage(image, x, y, w, h, 0, 0, width, height);
+  return canvas;
+}
+
+/** 撮った写真の見本を描く。picture が無い（読み込み中・読めない）ときは、写真の部分を 1 色にする */
+export function drawPhotoSample(
+  canvas: HTMLCanvasElement,
+  { ui, lp }: Pick<Ar360Config, 'ui' | 'lp'>,
+  picture: HTMLCanvasElement | null,
+  takenAt: Date,
+) {
+  const g = canvas.getContext('2d');
+  if (g === null) return;
+  const { width, height } = SAMPLE_SIZE;
+  const family = getComputedStyle(canvas).fontFamily;
+  const { x, y } = drawPhotoPaper(canvas, width, height, { ui, lp, takenAt, family });
+  g.fillStyle = EMPTY;
+  g.fillRect(x, y, width, height);
+  if (picture !== null) g.drawImage(picture, x, y);
+}

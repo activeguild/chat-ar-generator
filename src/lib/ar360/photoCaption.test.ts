@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { captionBand, photoDay, photoText } from '../../../runtime/ar360.js';
+import { captionBand, photoDay, photoText } from '../../../runtime/photo-frame.js';
 
 /** 1 文字の幅が文字の大きさと同じ書体（全角）で測ったふりをする */
 const fullWidth = (count: number) => (fontSize: number) => fontSize * count;
