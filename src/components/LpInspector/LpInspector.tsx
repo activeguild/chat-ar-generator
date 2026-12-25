@@ -34,11 +34,13 @@ import {
 } from '../EditFields/EditFields';
 import { IconButton } from '../IconButton/IconButton';
 import { type CutOut, ImagePicker } from '../ImagePicker/ImagePicker';
+import { LogoThemePicker } from '../LogoThemePicker/LogoThemePicker';
 import { BLOCK_NAMES } from '../LpLayers/LpLayers';
 import { LpThemePicker } from '../LpThemePicker/LpThemePicker';
 import styles from './LpInspector.module.scss';
 
 type Props = {
+  projectId: string;
   config: ArConfig;
   uploads: UploadedImage[];
   /** 編集中の設定の誤り（draftErrors） */
@@ -81,6 +83,7 @@ const backgrounds = (imageTracking: boolean) =>
 
 /** LP の編集画面の右の設定。選んだ部品の設定、何も選んでいなければ全体の見た目 */
 export function LpInspector({
+  projectId,
   config,
   uploads,
   errors,
@@ -124,17 +127,27 @@ export function LpInspector({
     if (next !== null) onChange(next);
   };
 
+  // 同じセットを押し直すと設定は変わらず、画像を待ったままになる
+  const applyTheme = (next: ArConfig, separate?: boolean) => {
+    setWantImageFor(null);
+    onChange(next, separate);
+  };
+  const logo = lp.blocks.find((block) => block.type === 'logo');
+
   return (
     <>
+      {logo !== undefined && (
+        <FieldGroup title="ロゴの色に合わせる">
+          <LogoThemePicker
+            config={config}
+            logo={`/ar/${projectId}/${logo.file}`}
+            // 白地と淡い色は背景の色しか違わないことがあり、続けて押すと「元に戻す」の 1 回分にまとまってしまう
+            onChange={(next) => applyTheme(next, true)}
+          />
+        </FieldGroup>
+      )}
       <FieldGroup title="見た目のセット">
-        <LpThemePicker
-          config={config}
-          onChange={(next) => {
-            // 同じセットを押し直すと設定は変わらず、画像を待ったままになる
-            setWantImageFor(null);
-            onChange(next);
-          }}
-        />
+        <LpThemePicker config={config} onChange={applyTheme} />
       </FieldGroup>
       <FieldGroup title="全体の見た目">
         <SelectField

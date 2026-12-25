@@ -42,6 +42,7 @@ function Harness({
         onUpload={onUpload}
       />
       <LpInspector
+        projectId="p1"
         config={config}
         uploads={uploads}
         errors={errors}

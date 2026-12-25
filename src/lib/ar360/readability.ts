@@ -68,9 +68,9 @@ export function hardToRead(
   return { fix: fix ?? null };
 }
 
-/** 下地の色に、もう 1 つの色を不透明度 opacity で重ねた色 */
-const layered = (ground: string, color: string, opacity: number) =>
-  `#${mix(channels(ground), channels(color), opacity)
+/** 色 from に to を at（0〜1）だけ混ぜた色。下地 from に to を不透明度 at で重ねた色と同じ */
+export const mixColors = (from: string, to: string, at: number) =>
+  `#${mix(channels(from), channels(to), at)
     .map((v) =>
       Math.round(v * 255)
         .toString(16)
@@ -96,7 +96,7 @@ export function lpGrounds(lp: Lp): string[] {
   // 上 → 下 → 下の模様 → 上の模様の順（となり合う色の間は、どれも画面に出る色）
   return [
     ...grounds,
-    ...[...grounds].reverse().map((c) => layered(c, buttonColor, LP_PATTERN_OPACITY)),
+    ...[...grounds].reverse().map((c) => mixColors(c, buttonColor, LP_PATTERN_OPACITY)),
   ];
 }
 
@@ -141,7 +141,7 @@ export function headingMarkColor(lp: Lp): string | null {
   const readable = (opacity: number) =>
     contrast(
       textColor,
-      grounds.length === 0 ? [color] : grounds.map((ground) => layered(ground, color, opacity)),
+      grounds.length === 0 ? [color] : grounds.map((ground) => mixColors(ground, color, opacity)),
     ) >= MIN_CONTRAST;
   const opacity = MARKER_OPACITIES.find(readable) ?? (MARKER_OPACITIES.at(-1) as number);
   return `${color}${Math.round(opacity * 255)
