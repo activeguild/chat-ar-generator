@@ -182,6 +182,25 @@ describe('changePlace（続けて直した分をまとめる目印）', () => {
     expect(changePlace(base, lineup(two, one))).toBeNull();
   });
 
+  it('数字は、組ごと・欄ごとに別の欄。組を足す・消すはまとめない（lp-stats.md の R3）', () => {
+    const stats = (...figures: object[]) =>
+      lp({ blocks: [{ type: 'stats', figures } as LpBlock, ...editConfig.lp.blocks] });
+    const one = { value: '50 年', label: '創業' };
+    const two = { value: '120 店', label: '店舗' };
+    const base = stats(one, two);
+    expect(changePlace(base, stats({ ...one, value: '51 年' }, two))).toBe(
+      'lp.blocks.0.figures.0.value',
+    );
+    expect(changePlace(base, stats({ ...one, label: '歴史' }, two))).toBe(
+      'lp.blocks.0.figures.0.label',
+    );
+    expect(changePlace(base, stats(one, { ...two, value: '121 店' }))).toBe(
+      'lp.blocks.0.figures.1.value',
+    );
+    expect(changePlace(base, stats(one, two, one))).toBeNull();
+    expect(changePlace(base, stats(two))).toBeNull();
+  });
+
   it('360 度: 1 つのオブジェクトの位置・向き・大きさは、まとめて 1 つの欄（無かった項目を足しても）', () => {
     const place = 'objects.1 の置き方';
     const moved = moveObject(editConfig, 1, 200, 2);

@@ -283,10 +283,10 @@ function lpStill(config: Ar360Config, editor: PageEditor | undefined): string {
 })();</script>`;
 }
 
-/** 半角を 1、全角を 2 と数えた幅。これを超える数字は、2 列に並べると 320px の画面で折り返す */
+/** 半角を 1、全角（★・℃ などの記号も）を 2 と数えた幅。これを超える数字は、2 列に並べると 320px の画面で折り返す */
 const STAT_WIDTH = 8;
 const statWidth = (value: string) =>
-  [...value].reduce((sum, char) => sum + (char < '\u3000' ? 1 : 2), 0);
+  [...value].reduce((sum, char) => sum + (char < '\u2000' ? 1 : 2), 0);
 
 function blockHtml(
   block: LpBlock,
