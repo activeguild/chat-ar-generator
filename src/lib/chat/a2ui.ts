@@ -1,4 +1,5 @@
 import { ambientSampleImage, sampleAmbient } from '../ar/ambientSamples';
+import { sampleEntrance } from '../ar/entranceSamples';
 import { layoutSampleImage, sampleLayout } from '../ar/layoutSamples';
 import { sampleMotion } from '../ar/motionSamples';
 import { patternSampleImage, samplePattern } from '../ar/patternSamples';
@@ -56,6 +57,7 @@ const offersSamples = (options: QuestionOption[]) =>
       sampleImage(o.value) !== undefined ||
       sampleTheme(o.value) !== undefined ||
       sampleMotion(o.value) !== undefined ||
+      sampleEntrance(o.value) !== undefined ||
       sampleSound(o.value) !== undefined ||
       o.colors !== undefined,
   );
@@ -122,6 +124,8 @@ function sampleChoices({ options, multiple }: Question): Component {
         ...(image && { image }),
         ...(look && { look }),
         ...(motion && { motion }),
+        // 同じ spin でも見え方が違うので、前置きの付いた値で動きを決める
+        ...(sampleEntrance(o.value) && { entrance: o.value }),
         ...(sound && { sound }),
       };
     }),
@@ -316,6 +320,7 @@ export function sampleAnswerNote(options: QuestionOption[], choices: string[]): 
     photoFrameNote(choices) +
     layoutNote(choices) +
     motionNote(choices) +
+    entranceNote(choices) +
     soundNote(choices) +
     lookNote(choices) +
     colorNote(options, choices)
@@ -377,6 +382,21 @@ function motionNote(choices: string[]): string {
   const motions = choices.map(sampleMotion).filter((motion) => motion !== undefined);
   if (motions.length === 0) return '';
   return `\n（選んだ見本の揺れ方の motion: ${motions.join('、')}。ユーザーはこの揺れ方の見本が動くのを見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。質問で揺れ方を選ぶ相手にした物だけに付け、ほかの物の揺れ方は変えない（付けてある motion は、同じ値を書く）。見本の形・色・動く幅・速さは例なので、物の形・色・大きさ・場所・自転・周りを回る動きは変えない。motion の値はユーザーに見せない）`;
+}
+
+function entranceNote(choices: string[]): string {
+  const [picked] = choices.flatMap((value) => sampleEntrance(value) ?? []);
+  if (picked === undefined) return '';
+  const { field, entrance } = picked;
+  const others =
+    field === 'parts[].appear'
+      ? `質問で登場の仕方を選ぶ相手にした部品だけに付け、ほかの部品の appear と、部品の delay・afterVideo は変えない（1 つの AR で 3 種類になってもよい）。${
+          entrance === 'stand'
+            ? 'stand を付けた部品が前後に近く並ぶときだけは、手前から順に出るように、その部品の delay を直す。'
+            : ''
+        }`
+      : '';
+  return `\n（選んだ見本の登場のしかたの ${field}: ${entrance}。ユーザーはこの登場の見本が動くのを見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。${others}見本の形・色・動く高さ・速さは例なので、物の形・色・大きさ・場所・出た後の動きは変えない。${field} の値はユーザーに見せない）`;
 }
 
 function soundNote(choices: string[]): string {

@@ -94,6 +94,18 @@ describe('resolveAnswer', () => {
     expect(result).toHaveProperty('sent', expect.stringContaining(FINISH_NOTE));
   });
 
+  it('お任せで仕上げるときも、選んだ登場の見本の値を Claude にだけ添える（entrance-choice-samples.md の R6）', () => {
+    const entrances = { ...question, options: [{ label: '落ちてくる', value: 'appear-drop' }] };
+    const result = resolveAnswer(
+      entrances,
+      { choices: ['appear-drop'], text: '', finish: true },
+      config,
+    );
+    expect(result).toMatchObject({ ok: true, shown: `落ちてくる\n${FINISH_TEXT}` });
+    expect(result).toHaveProperty('sent', expect.stringContaining('parts[].appear: drop。'));
+    expect(result).toHaveProperty('sent', expect.stringContaining(FINISH_NOTE));
+  });
+
   it('並べ方の見本を選んで任せたときは、型の値と、手で置いた位置の扱いを Claude にだけ添える（layout-choice-samples.md の R4）', () => {
     const layouts = { ...question, options: [{ label: 'らせん', value: 'layout-spiral' }] };
     const manual = { ...config, layout: { type: 'manual' } as const };

@@ -212,6 +212,31 @@ describe('SampleChoices', () => {
     expect(setValue).toHaveBeenCalledWith(['motion-bounce']);
   });
 
+  it('登場のしかたの付いた選択肢には、その動きで登場する印を文の上に出す（entrance-choice-samples.md の R1）', async () => {
+    const setValue = vi.fn();
+    render(
+      <SampleChoices
+        options={[
+          { label: '空から降ってくる', value: 'entrance-drop', entrance: 'entrance-drop' },
+          { label: 'おまかせ', value: 'any' },
+        ]}
+        multiple={false}
+        value={[]}
+        setValue={setValue}
+      />,
+    );
+    const drop = screen.getByRole('button', { name: '空から降ってくる' });
+    const sample = drop.firstElementChild as HTMLElement;
+    expect(sample).toHaveClass('motion', 'entrance');
+    expect(sample).toHaveAttribute('aria-hidden', 'true');
+    expect(sample.querySelector('svg')).toHaveAttribute('data-entrance', 'entrance-drop');
+    expect(screen.getByRole('button', { name: 'おまかせ' }).querySelector('svg')).toBeNull();
+    // 値は、画面にも読み上げにも出さない
+    expect(document.body.textContent).toBe('空から降ってくるおまかせ');
+    await userEvent.click(drop);
+    expect(setValue).toHaveBeenCalledWith(['entrance-drop']);
+  });
+
   describe('環境音を聞く（sound-choice-samples.md）', () => {
     const sounds = [
       { label: '波', value: 'sound-waves', sound: 'waves' },
@@ -312,6 +337,7 @@ describe('SampleChoices', () => {
         { label: '和', value: 'look-japanese' },
         { label: '波の音', value: 'sound-waves' },
         { label: '弾む', value: 'motion-bounce' },
+        { label: '起き上がる', value: 'appear-stand' },
       ],
       multiple: false,
       allowText: false,
@@ -333,6 +359,9 @@ describe('SampleChoices', () => {
     expect(
       screen.getByRole('button', { name: '弾む' }).querySelector('[data-motion="bounce"]'),
     ).not.toBeNull();
+    expect(
+      screen.getByRole('button', { name: '起き上がる' }).querySelector('[data-entrance]'),
+    ).toHaveAttribute('data-entrance', 'appear-stand');
     expect(pressed()).toEqual(['海の中']);
   });
 });

@@ -1,6 +1,7 @@
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta';
 import { z } from 'zod';
 import { sampleAmbient } from '../ar/ambientSamples';
+import { ENTRANCE_PREFIXES, sampleEntrance } from '../ar/entranceSamples';
 import { sampleLayout } from '../ar/layoutSamples';
 import { sampleMotion } from '../ar/motionSamples';
 import { samplePattern } from '../ar/patternSamples';
@@ -327,7 +328,7 @@ const AMBIENT_SCHEMA = {
 export const ASK_USER = 'ask_user';
 /** ask_user の入力が parseQuestion を通らなかったときに Claude へ返す文（2 つの経路で同じ） */
 export const BAD_QUESTION =
-  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・layout-・motion-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・layout-・motion- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・layout-・motion- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。';
+  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・layout-・motion-・entrance-・appear-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・layout-・motion-・entrance-・appear- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・layout-・motion-・entrance-・appear- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。';
 export const SET_AR_CONFIG = 'set_ar_config';
 export const SET_IMAGE_TRACKING_CONFIG = 'set_image_tracking_config';
 
@@ -895,6 +896,17 @@ const showsMotionValue = (text: string, options: QuestionOption[]) =>
 const mixesMotions = (options: QuestionOption[], multiple: boolean) =>
   options.some((o) => sampleMotion(o.value) !== undefined && (multiple || o.colors !== undefined));
 
+/** 登場の見本が付く質問の文に、登場の値の前置きがあるか。同じ理由で断る（docs/specs/entrance-choice-samples.md の R3） */
+const showsEntranceValue = (text: string, options: QuestionOption[]) =>
+  options.some((o) => sampleEntrance(o.value) !== undefined) &&
+  [text, ...options.map((o) => o.label)].some((t) => ENTRANCE_PREFIXES.some((p) => t.includes(p)));
+
+/** 登場の見本を、複数選べる質問か、色の見本と一緒に出そうとしているか。1 つの物の登場のしかたは 1 つで、色は無い（同 R3） */
+const mixesEntrances = (options: QuestionOption[], multiple: boolean) =>
+  options.some(
+    (o) => sampleEntrance(o.value) !== undefined && (multiple || o.colors !== undefined),
+  );
+
 /** 聞いて選ぶ環境音の質問の文に、音の値の前置きがあるか。同じ理由で断る（docs/specs/sound-choice-samples.md の R4） */
 const showsSoundValue = (text: string, options: QuestionOption[]) =>
   options.some((o) => sampleSound(o.value) !== undefined) &&
@@ -957,6 +969,7 @@ export function parseQuestion(id: string, input: unknown): Question | null {
       showsPhotoFrameValue,
       showsLayoutValue,
       showsMotionValue,
+      showsEntranceValue,
       showsSoundValue,
       showsLookValue,
       showsPresetValue,
@@ -967,6 +980,7 @@ export function parseQuestion(id: string, input: unknown): Question | null {
     mixesPhotoFrames(options, multiple) ||
     mixesLayouts(options, multiple) ||
     mixesMotions(options, multiple) ||
+    mixesEntrances(options, multiple) ||
     mixesSounds(options, multiple)
   ) {
     return null;
