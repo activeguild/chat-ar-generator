@@ -20,6 +20,7 @@ const FILES: Record<string, string[]> = {
   'firework-shapes.js': ['runtime', 'firework-shapes.js'],
   'found-list.js': ['runtime', 'found-list.js'],
   'start-trouble.js': ['runtime', 'start-trouble.js'],
+  'start-wait.js': ['runtime', 'start-wait.js'],
   'aim-guide.js': ['runtime', 'aim-guide.js'],
   'wake-lock.js': ['runtime', 'wake-lock.js'],
   'tap-burst.js': ['runtime', 'tap-burst.js'],

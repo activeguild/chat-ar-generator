@@ -18,6 +18,7 @@ body.desk canvas#xr {
   display: none;
 }
 /* かざす案内。中央はカメラの映像を見せ、枠だけを重ねる（image-tracking-aim-fit.md・image-tracking-aim-tips.md） */
+#startWait,
 #guide {
   position: fixed;
   inset: 0;
@@ -33,9 +34,11 @@ body.desk canvas#xr {
   display: none;
 }
 /* 音のボタンの帯（高さ 72px）と、その間の分を空ける */
+#startWait.sound-bottom,
 #guide.sound-bottom {
   padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 104px);
 }
+#startWait.sound-top,
 #guide.sound-top {
   padding-top: calc(env(safe-area-inset-top, 0px) + 104px);
 }
@@ -124,8 +127,56 @@ body.desk canvas#xr {
   margin: 0;
   padding-left: 1.3em;
 }
+/* 開始してからカメラの映像が届くまでの案内（image-tracking-start-wait.md）。カメラの許可の窓は画面の中央や上に出るので、
+   それに隠れない、かざす案内と同じ下の面に出す */
+#startWait {
+  justify-content: flex-end;
+}
+.start-wait {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.start-wait i {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  box-sizing: border-box;
+  border: 4px solid var(--veil-line);
+  border-top-color: var(--on-veil);
+  border-radius: 50%;
+}
+.aim-panel .start-wait-detail {
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+.start-wait-detail span {
+  display: inline-block;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* 準備がすぐ終わるときに、文がちらつかないようにする */
+  .start-wait {
+    animation: start-wait-in 0.3s ease-out 0.3s backwards;
+  }
+  .start-wait i {
+    animation: start-wait-turn 1s linear infinite;
+  }
+  @keyframes start-wait-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes start-wait-turn {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+}
 /* スマホの横向き。縦に積むと枠を出す所が残らないので、左に枠・右に面を並べる */
 @media (orientation: landscape) and (max-height: 479.98px) {
+  #startWait,
+  #startWait.sound-top,
+  #startWait.sound-bottom,
   #guide,
   #guide.sound-top,
   #guide.sound-bottom {
@@ -134,9 +185,11 @@ body.desk canvas#xr {
       calc(env(safe-area-inset-left, 0px) + 16px);
   }
   /* 音のボタンの帯（幅 76px）は、上に置く設定なら左端、下なら右端に出る（ar360.css の .dock） */
+  #startWait.sound-top,
   #guide.sound-top {
     padding-left: calc(env(safe-area-inset-left, 0px) + 108px);
   }
+  #startWait.sound-bottom,
   #guide.sound-bottom {
     padding-right: calc(env(safe-area-inset-right, 0px) + 108px);
   }
