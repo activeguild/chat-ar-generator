@@ -2256,8 +2256,8 @@ export function startAr360(THREE, config) {
   if (tapBurst) scene.add(tapBurst.object);
   // 花火は約 30 m 先なので、周囲の演出（ランタンのにじみが -3）や光の輪より先に描く。後から描くと、手前の雪などを塗りつぶす
   const fireworks = particleSystem(5000, 1.1, 2.2, { order: -4, hot: true });
-  // 火花は見つけた物の所で弾けるので、ラベルや光の輪より後に描く
-  const sparks = particleSystem(1200, 0.16, 1.2, { order: 2, hot: false });
+  // 火花は見つけた物の所で弾けるので、ラベルや光の輪・ホタル（1）・押したときの演出（2）より後に描く
+  const sparks = particleSystem(1200, 0.16, 1.2, { order: 3, hot: false });
   const FW_COLORS = [0xf2a541, 0x2ec4b6, 0xe85d75, 0xf4d35e, 0xc77dff, 0x7ae0ff, 0xff8c42];
   function launchFirework(dir) {
     const center = dir.clone().multiplyScalar(30);

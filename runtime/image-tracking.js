@@ -1094,8 +1094,8 @@ void main() {
     if (sparkle) keepAlpha(material);
     const points = new THREE.Points(geo, material);
     points.frustumCulled = false;
-    if (picture) {
-      ambientParts.sortBeforeRender?.(THREE, points, TAP_MAX);
+    if (picture) ambientParts.sortBeforeRender?.(THREE, points, TAP_MAX);
+    if (!material.depthWrite) {
       // 奥行きを書かないので、部品（0 以下）と周囲の演出のホタル（1）の後に描く。先だと、手前を降る粒が
       // 後から描く部品に塗りつぶされ、奥のホタルの光が粒の上に重なる
       points.renderOrder = 2;
