@@ -1,0 +1,26 @@
+@use "../../styles/variables" as *;
+
+.picker {
+  container-type: inline-size;
+}
+
+// 読み取る前と後で下の欄が動かないよう、配色が 3 個（1 列なら 3 段）と空の知らせの高さを空けておく
+.themes {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-sm);
+  min-height: rem(156px);
+}
+
+// LpThemePicker の格子が 2 列になる幅（112px × 2 と間隔 8px）
+@container (min-width: 14.5rem) {
+  .themes {
+    min-height: rem(104px);
+  }
+}
+
+.note {
+  margin: 0;
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+}
