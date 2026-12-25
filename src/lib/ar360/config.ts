@@ -326,6 +326,9 @@ export const LP_PATTERNS = [
   'confetti',
 ] as const;
 
+/** 開始ボタンの動き（docs/specs/lp-button-motion.md）。見た目は runtime/ar360.css の .lp-go-* */
+export const LP_BUTTON_MOTIONS = ['none', 'ripple', 'shine'] as const;
+
 /** LP（開始画面）。AR の種類に依らない形（360 度と画像トラッキングで同じ） */
 export const LpSchema = z
   .object({
@@ -341,6 +344,8 @@ export const LpSchema = z
     entrance: z.enum(LP_ENTRANCES).optional(),
     // この項目より前に作った設定には無く、模様なしとみなす
     pattern: z.enum(LP_PATTERNS).optional(),
+    // この項目より前に作った設定には無く、動かさないとみなす
+    buttonMotion: z.enum(LP_BUTTON_MOTIONS).optional(),
     blocks: z.array(LpBlock).min(1).max(12),
   })
   .strict();
@@ -350,6 +355,13 @@ export type Lp = z.infer<typeof LpSchema>;
 /** 部品が現れる動きを付けた LP か（設定に無いのは「動かさない」と同じ） */
 export function lpMoves({ entrance }: Lp): boolean {
   return entrance !== undefined && entrance !== 'none';
+}
+
+/** 開始ボタンの動き。動かさないときは null */
+export function goMotion({
+  buttonMotion,
+}: Lp): Exclude<Lp['buttonMotion'], 'none' | undefined> | null {
+  return buttonMotion === undefined || buttonMotion === 'none' ? null : buttonMotion;
 }
 
 /** 模様を敷ける背景か。画像・ぼかしの上では、絵も文も見にくくなるので敷かない */

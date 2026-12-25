@@ -4,6 +4,7 @@ import {
   type Ar360Config,
   clearSceneOf,
   explainsObjects,
+  goMotion,
   hasDecoys,
   hasFindOrder,
   hidesNames,
@@ -16,6 +17,7 @@ import {
   showsPhoto,
 } from './config';
 import { placeObjects } from './layout';
+import { shineColor } from './readability';
 import { panoramaFile, panoramaPreviewFile, sceneFile, scenePreviewFile } from './scenes';
 
 const HTML_ESCAPES: Record<string, string> = {
@@ -287,12 +289,14 @@ function withEntrance(blocks: LpBlock[], html: string[]): string[] {
  * blurFile は「ぼかした背景」に敷く画像
  */
 export function renderLp(lp: Lp, howTo: string, blurFile?: string): string {
+  const motion = goMotion(lp);
   // 色は検証で #RRGGBB に限っているので、style 属性にそのまま入れてよい
   const style = [
     `--lp-bg: ${lpBackground(lp.background)}`,
     `--lp-text: ${lp.textColor}`,
     `--lp-button: ${lp.buttonColor}`,
     `--lp-button-text: ${lp.buttonTextColor}`,
+    ...(motion === 'shine' ? [`--lp-shine: ${shineColor(lp.buttonColor)}`] : []),
   ].join('; ');
   const moves = lpMoves(lp);
   const pattern = shownLpPattern(lp);
@@ -307,6 +311,7 @@ export function renderLp(lp: Lp, howTo: string, blurFile?: string): string {
     `lp-font-${lp.font}`,
     `lp-btn-${lp.buttonRadius}`,
     ...(moves ? [`lp-enter-${lp.entrance}`] : []),
+    ...(motion === null ? [] : [`lp-go-${motion}`]),
   ].join(' ');
   // ページの主題は最初の見出しだけ（h1 を 2 つ置かない）
   const first = lp.blocks.findIndex((b) => b.type === 'heading');

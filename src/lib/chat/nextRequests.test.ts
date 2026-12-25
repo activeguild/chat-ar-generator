@@ -18,7 +18,13 @@ const button: LpBlock = { type: 'button', text: '始める' };
 const full: Ar360Config = {
   ...editConfig,
   objects: editConfig.objects.map((o, i) => ({ ...o, glow: i === 1, decoy: i === 2 })),
-  lp: { ...editConfig.lp, blocks: [logo, button, share], entrance: 'fade', pattern: 'dots' },
+  lp: {
+    ...editConfig.lp,
+    blocks: [logo, button, share],
+    entrance: 'fade',
+    pattern: 'dots',
+    buttonMotion: 'ripple',
+  },
   ui: { ...editConfig.ui, photo: 'bottom', photoCaption: '秋祭り', photoFrame: 'white' },
   features: {
     findGame: true,
@@ -60,6 +66,7 @@ describe('nextRequests（360 度）', () => {
       ['花火を上げる', '花火が上がるようにしてください。'],
       ['押すと弾ける演出を付ける', '押すと紙吹雪などが出る演出を付けてください。'],
       ['開始画面に動きを付ける', '開始画面の文や画像が、順番に現れる動きを付けてください。'],
+      ['開始ボタンを目立たせる', '開始ボタンに、目を引く動きを付けてください。'],
       [
         '開始画面に模様を付ける',
         '開始画面の背景に模様を付けたいです。雰囲気に合うものを提案してください。',
@@ -214,6 +221,18 @@ describe('nextRequests（360 度）', () => {
     }
   });
 
+  it('開始ボタンに動きが無ければ、付ける案を返す（lp-button-motion.md の R8）', () => {
+    for (const buttonMotion of ['none', undefined] as const) {
+      expect(labels({ ...full, lp: { ...full.lp, buttonMotion } })).toEqual([
+        '開始ボタンを目立たせる',
+        '背景の景色を選び直す',
+        '色や雰囲気を変える',
+      ]);
+    }
+    const ripple = { ...full, lp: { ...full.lp, buttonMotion: 'ripple' as const } };
+    expect(labels(ripple)).not.toContain('開始ボタンを目立たせる');
+  });
+
   it('単色・グラデーションの背景に模様が無ければ、敷く案を返す（lp-pattern.md の R8）', () => {
     const PATTERN = '開始画面に模様を付ける';
     const make = (lp: Partial<Ar360Config['lp']>) => labels({ ...full, lp: { ...full.lp, ...lp } });
@@ -328,6 +347,7 @@ describe('nextRequests（画像トラッキング）', () => {
       ['花火を上げる', '花火が上がるようにしてください。'],
       ['押すと弾ける演出を付ける', '押すと紙吹雪などが出る演出を付けてください。'],
       ['開始画面に動きを付ける', '開始画面の文や画像が、順番に現れる動きを付けてください。'],
+      ['開始ボタンを目立たせる', '開始ボタンに、目を引く動きを付けてください。'],
       [
         '開始画面に模様を付ける',
         '開始画面の背景に模様を付けたいです。雰囲気に合うものを提案してください。',
@@ -372,7 +392,13 @@ describe('nextRequests（画像トラッキング）', () => {
       ...bare,
       target: { file: 'image-1.jpg', showOnPc: true },
       parts: [link],
-      lp: { ...bare.lp, blocks: [logo, button, share], entrance: 'rise', pattern: 'dots' },
+      lp: {
+        ...bare.lp,
+        blocks: [logo, button, share],
+        entrance: 'rise',
+        pattern: 'dots',
+        buttonMotion: 'shine',
+      },
       features: {
         fireworks: true,
         ambient: { type: 'snow', colors: ['#FFFFFF'], amount: 'few' },
@@ -382,6 +408,12 @@ describe('nextRequests（画像トラッキング）', () => {
     expect(labels(config)).toEqual(['色や雰囲気を変える']);
     const still = { ...config, lp: { ...config.lp, entrance: 'none' as const } };
     expect(labels(still)).toEqual(['開始画面に動きを付ける', '色や雰囲気を変える']);
+    for (const buttonMotion of ['none', undefined] as const) {
+      expect(labels({ ...config, lp: { ...config.lp, buttonMotion } })).toEqual([
+        '開始ボタンを目立たせる',
+        '色や雰囲気を変える',
+      ]);
+    }
     const off = { ...config, features: { ...config.features, tap: { type: 'none' as const } } };
     expect(labels(off)).toEqual(['押すと弾ける演出を付ける', '色や雰囲気を変える']);
     const hidden = { ...config, target: { file: 'image-1.jpg', showOnPc: false } };

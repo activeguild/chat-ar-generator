@@ -519,6 +519,33 @@ describe('LpInspector', () => {
     ).toEqual(['四角', '角丸', '丸']);
   });
 
+  it('ボタンの動き: 「ボタンの角」の次に欄を出し、省略は「動きなし」（lp-button-motion.md の R6）', async () => {
+    render(<Harness />);
+    const motion = screen.getByRole('combobox', { name: 'ボタンの動き' });
+    const names = screen
+      .getAllByRole('combobox')
+      .map((el) => (el as HTMLSelectElement).labels[0]?.textContent);
+    expect(names.slice(names.indexOf('ボタンの角'))).toEqual([
+      'ボタンの角',
+      'ボタンの動き',
+      '現れ方',
+    ]);
+    expect(motion).toHaveValue('none');
+    expect([...motion.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
+      '動きなし',
+      '輪が広がる',
+      '光が横切る',
+    ]);
+    for (const [label, value] of [
+      ['輪が広がる', 'ripple'],
+      ['光が横切る', 'shine'],
+      ['動きなし', 'none'],
+    ] as const) {
+      await userEvent.selectOptions(motion, label);
+      expect(latest.lp.buttonMotion).toBe(value);
+    }
+  });
+
   it('現れ方: 省略は「動きなし」で、動きを選ぶと編集画面では動かないことを添える（lp-entrance.md の R5）', async () => {
     render(<Harness />);
     const entrance = screen.getByRole('combobox', { name: '現れ方' });
