@@ -1,0 +1,29 @@
+@use "../../styles/lp-fonts" as *;
+@use "../../styles/variables" as *;
+
+.sample {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: rem($spacing-sm);
+  margin: 0;
+  padding: rem($spacing-md);
+  border-radius: rem($radius-card);
+  // 白い枠の端が分かるように、白い欄の上に直接置かない
+  background: $color-gray-200;
+}
+
+.photo {
+  display: block;
+  width: 100%;
+  max-width: rem($size-photo-sample);
+  height: auto;
+}
+
+.note {
+  color: $color-gray-700;
+  font-size: rem($font-size-sm);
+  text-align: center;
+}
+
+@include lp-fonts;

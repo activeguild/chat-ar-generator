@@ -17,6 +17,13 @@ import {
 } from '../SceneHierarchy/SceneHierarchy';
 import { SceneInspector } from './SceneInspector';
 
+// 絵を描く所は PhotoSample のテストで見る（jsdom には canvas が無い）
+vi.mock('../PhotoSample/PhotoSample', () => ({
+  PhotoSample: ({ background }: { background: string }) => (
+    <div role="img" aria-label="撮った写真の見本" data-background={background} />
+  ),
+}));
+
 let latest: Ar360Config = editConfig;
 
 function Harness({
@@ -44,6 +51,7 @@ function Harness({
         onChange={setConfig}
       />
       <SceneInspector
+        projectId="p1"
         config={config}
         uploads={uploads}
         errors={draftErrors(config, uploads, [])}
@@ -78,6 +86,7 @@ describe('SceneInspector', () => {
     render(
       <FoldProvider>
         <SceneInspector
+          projectId="p1"
           config={{ ...editConfig, layout: { type: 'manual' } }}
           uploads={editUploads}
           errors={[]}
@@ -124,6 +133,7 @@ describe('SceneInspector', () => {
     render(
       <FoldProvider>
         <SceneInspector
+          projectId="p1"
           config={config}
           uploads={editUploads}
           errors={draftErrors(config, editUploads, [])}
@@ -163,6 +173,7 @@ describe('SceneInspector', () => {
     const inspector = (selection: SceneSelection) => (
       <FoldProvider>
         <SceneInspector
+          projectId="p1"
           config={editConfig}
           uploads={editUploads}
           errors={[]}
@@ -817,7 +828,6 @@ describe('SceneInspector', () => {
     render(<Harness start={section('ui')} />);
     const ui = () => screen.getByRole('group', { name: '体験中の UI' });
     const frame = () => within(ui()).queryByLabelText('写真の枠') as HTMLSelectElement | null;
-    const note = '書き出したページで撮影すると付きます';
     expect(frame()).toBeNull();
     await userEvent.selectOptions(within(ui()).getByLabelText('撮影ボタン'), 'bottom');
     expect(frame()).toHaveValue('none');
@@ -836,17 +846,14 @@ describe('SceneInspector', () => {
     const fields = [...ui().querySelectorAll('select, input')];
     const date = within(ui()).getByLabelText('撮った日付を入れる');
     expect(fields[fields.indexOf(date) + 1]).toBe(frame());
-    expect(within(ui()).queryByText(note)).toBeNull();
 
     await userEvent.selectOptions(frame() as HTMLElement, '金の二重線');
     expect(latest.ui.photoFrame).toBe('gold');
     await userEvent.selectOptions(frame() as HTMLElement, '桜のふち');
     expect(latest.ui.photoFrame).toBe('sakura');
-    expect(within(ui()).getByText(note)).toBeInTheDocument();
 
     await userEvent.selectOptions(within(ui()).getByLabelText('撮影ボタン'), 'none');
     expect(frame()).toBeNull();
-    expect(within(ui()).queryByText(note)).toBeNull();
     expect(draftErrors(latest, editUploads, [])).toEqual([]);
   });
 
@@ -854,11 +861,9 @@ describe('SceneInspector', () => {
     render(<Harness start={section('ui')} />);
     const ui = () => screen.getByRole('group', { name: '体験中の UI' });
     const date = () => within(ui()).queryByRole('checkbox', { name: '撮った日付を入れる' });
-    const note = '書き出したページで撮影すると、撮った日が「2026.12.25」の形で入ります';
     expect(date()).toBeNull();
     await userEvent.selectOptions(within(ui()).getByLabelText('撮影ボタン'), 'bottom');
     expect(date()).not.toBeChecked();
-    expect(within(ui()).queryByText(note)).toBeNull();
     const fields = [...ui().querySelectorAll('select, input')];
     const caption = within(ui()).getByLabelText('写真の文字（30 文字まで）');
     expect(fields[fields.indexOf(caption) + 1]).toBe(date());
@@ -866,12 +871,44 @@ describe('SceneInspector', () => {
     await userEvent.click(date() as HTMLElement);
     expect(latest.ui.photoDate).toBe(true);
     expect(date()).toBeChecked();
-    expect(within(ui()).getByText(note)).toBeInTheDocument();
 
     await userEvent.selectOptions(within(ui()).getByLabelText('撮影ボタン'), 'none');
     expect(date()).toBeNull();
-    expect(within(ui()).queryByText(note)).toBeNull();
     expect(draftErrors(latest, editUploads, [])).toEqual([]);
+  });
+
+  it('撮った写真の見本（editor-photo-sample.md の R1・R3）: 枠・文字・日付のどれかがあるときだけ、写真の枠のすぐ下に、いまの背景で出す', async () => {
+    const { unmount } = render(<Harness start={section('ui')} />);
+    const ui = () => screen.getByRole('group', { name: '体験中の UI' });
+    const sample = () => within(ui()).queryByRole('img', { name: '撮った写真の見本' });
+    const choose = (label: string, value: string) =>
+      userEvent.selectOptions(within(ui()).getByLabelText(label), value);
+    await choose('撮影ボタン', 'bottom');
+    expect(sample()).toBeNull();
+
+    await choose('写真の枠', 'sakura');
+    expect(sample()).toHaveAttribute('data-background', '/ar/p1/image-1.jpg');
+    const frame = within(ui()).getByLabelText('写真の枠');
+    const order = frame.compareDocumentPosition(sample() as HTMLElement);
+    expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const reticle = within(ui()).getByRole('checkbox', { name: '照準を出す' });
+    const after = reticle.compareDocumentPosition(sample() as HTMLElement);
+    expect(after & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    await choose('写真の枠', 'none');
+    expect(sample()).toBeNull();
+
+    await userEvent.click(within(ui()).getByRole('checkbox', { name: '撮った日付を入れる' }));
+    expect(sample()).toBeInTheDocument();
+    await choose('撮影ボタン', 'none');
+    expect(sample()).toBeNull();
+    unmount();
+
+    // 用意した景色なら、その景色の画像
+    const ui360 = { ...editConfig.ui, photo: 'top' as const, photoDate: true };
+    render(
+      <Harness initial={{ ...editConfig, background: BEACH, ui: ui360 }} start={section('ui')} />,
+    );
+    expect(sample()).toHaveAttribute('data-background', '/ar/p1/scene-beach-day.jpg');
   });
 
   it('写真の文字があるまま撮影ボタンを出さなくしても消さず、欄と理由を出す', async () => {
@@ -1290,6 +1327,7 @@ describe('SceneInspector', () => {
     const onChange = vi.fn();
     const sky = { ...editConfig, background: BEACH };
     const props = {
+      projectId: 'p1',
       uploads: [] as UploadedImage[],
       errors: [],
       originalBackground: null,
@@ -1317,6 +1355,7 @@ describe('SceneInspector', () => {
   it('360 度画像を待つ間に、元に戻すなどで背景が変わったら、変わった背景を出す', async () => {
     const sky = { ...editConfig, background: BEACH };
     const props = {
+      projectId: 'p1',
       uploads: [] as UploadedImage[],
       errors: [],
       originalBackground: null,

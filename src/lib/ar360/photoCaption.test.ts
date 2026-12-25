@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { captionBand, photoDay, photoText } from '../../../runtime/ar360.js';
+import { captionBand, photoDay, photoText } from '../../../runtime/photo-paper.js';
 
 /** 1 文字の幅が文字の大きさと同じ書体（全角）で測ったふりをする */
 const fullWidth = (count: number) => (fontSize: number) => fontSize * count;
@@ -21,6 +21,12 @@ describe('captionBand（写真の下に付ける文字の帯）', () => {
     const long = captionBand(780, 1688, fullWidth(30));
     expect(long.fontSize * 30).toBeCloseTo(780 * 0.9, 5);
     expect(long.height).toBe(short.height);
+  });
+
+  it('30 文字を超えても、帯の幅の 9 割に収める（編集画面の見本では、打っている途中の長い文字も描く）', () => {
+    const band = captionBand(540, 720, fullWidth(100));
+    expect(band.fontSize * 100).toBeCloseTo(540 * 0.9, 5);
+    expect(band.height).toBe(captionBand(540, 720, fullWidth(1)).height);
   });
 
   it('9 割にちょうど収まる長さなら縮めない', () => {
