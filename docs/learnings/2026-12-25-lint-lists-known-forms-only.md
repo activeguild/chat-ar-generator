@@ -14,4 +14,4 @@
 
 ## 昇格先
 
-`scripts/check-ar-design.ts`（色の名前・色の関数・`font` のまとめ書きを落とす）
+済: `scripts/check-ar-design.ts`（色の名前・色の関数・font のまとめ書きを落とす）
