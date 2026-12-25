@@ -892,8 +892,8 @@ type LineupBlock = Extract<LpBlock, { type: 'lineup' }>;
 type LineupEntry = LineupBlock['entries'][number];
 
 /**
- * 組の ID。設定には無いので、画面の中だけで付ける。番号を key にすると、写真の送信に失敗した理由が、
- * 並べ替え・「元に戻す」の後に別の組の欄に出る。文を直した組には、直す前の組の ID を引き継ぐ
+ * 組の ID。設定には無いので、画面の中だけで付ける。写真の欄は送信に失敗した理由を覚えているので、
+ * 並べ替え・「元に戻す」で別の組が来たら作り直す。文を直した組には、直す前の組の ID を引き継ぐ
  */
 const entryKeys = new WeakMap<LineupEntry, number>();
 let lastEntryKey = 0;
@@ -933,7 +933,9 @@ function LineupFields({
   return (
     <>
       {entries.map((entry, i) => (
-        <div key={entryKey(entry)} className={styles.pair}>
+        // 行は位置で使い回し、押したボタンのフォーカスを残す
+        // biome-ignore lint/suspicious/noArrayIndexKey: 組に ID が無いため
+        <div key={i} className={styles.pair}>
           <TextField
             label={`名前 ${i + 1}（30 文字まで）`}
             value={entry.name}
@@ -954,6 +956,7 @@ function LineupFields({
             onChange={(detail) => replace(i, { ...entry, detail })}
           />
           <ImagePicker
+            key={entryKey(entry)}
             label={`写真 ${i + 1}（無くてもよい）`}
             purpose="lp"
             uploads={uploads}

@@ -554,7 +554,7 @@ describe('LpInspector', () => {
     expect(add()).toBeDisabled();
   });
 
-  it('紹介の一覧: 写真の送信に失敗した理由は、失敗した組に付いて動き、別の組の欄に出ない。送り直して成功したら消える（lp-lineup.md の R4）', async () => {
+  it('紹介の一覧: 写真の送信に失敗した理由は、組の文を直しても残り、組を動かす・消すと消えて別の組の欄に出ない（lp-lineup.md の R4）', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const onUpload = vi.fn(async (): Promise<UploadedImage> => {
       throw new Error('サーバーで失敗しました');
@@ -594,11 +594,17 @@ describe('LpInspector', () => {
     fireEvent.change(group.getByLabelText('名前 1（30 文字まで）'), { target: { value: '珈琲' } });
     expect(reasons()).toEqual(['写真 1']);
     await press('1 つ目の紹介を後ろへ');
-    expect(reasons()).toEqual(['写真 2']);
-    await press('1 つ目の紹介を消す');
+    expect(reasons()).toEqual([]);
+    // 押した位置にフォーカスを残し、キーボードで続けて押せるようにする
+    expect(group.getByRole('button', { name: '1 つ目の紹介を後ろへ' })).toHaveFocus();
+    await upload(1);
     expect(reasons()).toEqual(['写真 1']);
+    await press('1 つ目の紹介を消す');
+    expect(reasons()).toEqual([]);
+    expect(group.getByRole('button', { name: '1 つ目の紹介を消す' })).toHaveFocus();
 
     // 別の位置で送り直して成功した後は、戻して写真を外しても、前の理由を出さない
+    await upload(1);
     await press('1 つ目の紹介を後ろへ');
     onUpload.mockResolvedValue({ file: 'image-2.png', width: 9, height: 9, bytes: 1 });
     await upload(2);
@@ -644,8 +650,13 @@ describe('LpInspector', () => {
       screen.getAllByLabelText(/^名前 \d/).map((el) => (el as HTMLInputElement).value);
     rerender(view(lists(a, b), 1));
     expect(names()).toEqual(['コーヒー', '紅茶']);
-    expect(reason()?.closest('div')?.textContent).toContain('写真 2');
-    rerender(view(lists(b, a), 2));
+    expect(reason()).toBeNull();
+    await userEvent.upload(
+      screen.getByLabelText('写真 1（無くてもよい）をアップロード'),
+      new File(['x'], 'a.png', { type: 'image/png' }),
+    );
+    expect(reason()).toBeInTheDocument();
+    rerender(view(lists(a, b), 2));
     expect(reason()).toBeNull();
   });
 
