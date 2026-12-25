@@ -26,12 +26,12 @@ function photoPart(config: ArConfig): string {
 /** 見た目のセットを選んで、LP の雰囲気をまとめて変える（docs/specs/editor-lp-theme.md） */
 export function LpThemePicker({ config, onChange }: Props) {
   const [, setOpen] = useFold(SEASONS);
-  const seasonal = LP_SEASON_THEMES.some((theme) => usesLpTheme(config.lp, theme));
+  const season = LP_SEASON_THEMES.find((theme) => usesLpTheme(config.lp, theme))?.id;
   // 選んだ印が、閉じた欄に隠れないようにする（docs/specs/lp-season-themes.md の R3）
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 季節のセットになったときにだけ開く（setOpen は毎回作り直される）
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 季節のセットが替わったときにだけ開く（setOpen は毎回作り直される）
   useEffect(() => {
-    if (seasonal) setOpen(true);
-  }, [seasonal]);
+    if (season !== undefined) setOpen(true);
+  }, [season]);
   return (
     <>
       <LpThemeList themes={LP_BASIC_THEMES} config={config} onChange={onChange} />

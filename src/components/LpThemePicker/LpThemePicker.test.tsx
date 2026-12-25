@@ -17,6 +17,7 @@ import { LpThemePicker } from './LpThemePicker';
 const render = (ui: ReactNode) => renderBare(ui, { wrapper: FoldProvider });
 const seasons = () => screen.getByRole('button', { name: '季節・行事のセット' });
 const sunflower = LP_THEMES.find((t) => t.name === 'ひまわり') as LpTheme;
+const sakura = LP_THEMES.find((t) => t.name === 'さくら') as LpTheme;
 const japanese = LP_THEMES.find((t) => t.name === '和') as LpTheme;
 
 describe('LpThemePicker', () => {
@@ -114,5 +115,8 @@ describe('LpThemePicker', () => {
     expect(screen.getByRole('button', { pressed: true })).toHaveTextContent('ひまわり');
     await userEvent.click(seasons());
     expect(screen.queryByRole('button', { name: 'ひまわり' })).toBeNull();
+    // 季節のセットどうしで戻ったときも同じ
+    rerender(<LpThemePicker config={applyLpTheme(editConfig, sakura)} onChange={vi.fn()} />);
+    expect(screen.getByRole('button', { pressed: true })).toHaveTextContent('さくら');
   });
 });

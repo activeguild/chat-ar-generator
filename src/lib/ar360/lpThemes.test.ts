@@ -88,16 +88,16 @@ describe('LP_THEMES', () => {
       ['高級感', '#14110F', '#F3E9D2', '#D4AF37', '#14110F', 'mincho', 'square'],
       ['夜空', '#0B1030→#2A2F6B', '#FFFFFF', '#FFD166', '#1A1A2E', 'gothic', 'pill'],
       ['近未来', '#05060F→#1B1038', '#E8F7FF', '#00E5FF', '#05060F', 'gothic', 'square'],
-      ['お正月', '#98121C→#6E0C14', '#FFF6E0', '#F2C14E', '#3A0A0A', 'mincho', 'rounded'],
+      ['お正月', '#8E0F19→#660A12', '#FFFAEE', '#F2C14E', '#3A0A0A', 'mincho', 'rounded'],
       ['バレンタイン', '#3B1A14→#5A2A1E', '#FFEFE6', '#FF8FA8', '#3B1A14', 'rounded', 'pill'],
       ['さくら', '#FFF5F8→#FFD6E3', '#431A2A', '#C2386B', '#FFFFFF', 'rounded', 'pill'],
-      ['あじさい', '#EEF0FF→#CFD3F7', '#22264F', '#5B4BB5', '#FFFFFF', 'rounded', 'rounded'],
+      ['あじさい', '#EEF0FF→#CFD3F7', '#181C3E', '#5B4BB5', '#FFFFFF', 'rounded', 'rounded'],
       ['夏祭り', '#12305E→#0B1E40', '#FFFFFF', '#FF7A4D', '#2A0E05', 'mincho', 'rounded'],
-      ['ひまわり', '#FFF7D1→#FFD84A', '#332403', '#1F6B3A', '#FFFFFF', 'gothic', 'pill'],
-      ['紅葉', '#FFF3E0→#F7C98B', '#3B1A0A', '#B23A12', '#FFFFFF', 'mincho', 'rounded'],
+      ['ひまわり', '#FFF7D1→#FFD84A', '#2B1D02', '#1F6B3A', '#FFFFFF', 'gothic', 'pill'],
+      ['紅葉', '#FFF3E0→#F7C98B', '#331507', '#B23A12', '#FFFFFF', 'mincho', 'rounded'],
       ['ハロウィン', '#2B1240→#160A24', '#FFF1E0', '#FF8A1F', '#1E0D2C', 'rounded', 'pill'],
       ['クリスマス', '#0F4D2A→#083018', '#FFFFFF', '#F4C542', '#1F1F1F', 'gothic', 'rounded'],
-      ['雪', '#F4FAFF→#CFE3F5', '#14304A', '#2A5FA8', '#FFFFFF', 'gothic', 'pill'],
+      ['雪', '#F4FAFF→#CFE3F5', '#0C2236', '#2A5FA8', '#FFFFFF', 'gothic', 'pill'],
     ]);
     expect([...LP_BASIC_THEMES, ...LP_SEASON_THEMES]).toEqual(LP_THEMES);
     expect(LP_SEASON_THEMES.map((t) => t.name)).toEqual([
@@ -135,6 +135,14 @@ describe('LP_THEMES', () => {
     },
   );
 });
+
+it.each(LP_SEASON_THEMES.map((t) => [t.name, t] as const))(
+  '季節・行事の「%s」は、模様を敷いた所の注意書きも読める（lp-season-themes.md の R1）',
+  (_name, t) => {
+    const grounds = lpGrounds({ ...editConfig.lp, ...t.look, pattern: 'waves' });
+    expect(contrast(t.look.textColor, grounds, NOTE_OPACITY)).toBeGreaterThanOrEqual(4.5);
+  },
+);
 
 describe('applyLpTheme', () => {
   it('6 つの項目だけを変え、部品・揃え・縦の位置は変えない', () => {
