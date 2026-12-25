@@ -11,6 +11,7 @@ import {
   shownLpPattern,
   showsPhoto,
   takesLpPattern,
+  tourScenes,
 } from '../ar360/config';
 import { MAX_BLOCKS } from '../ar360/editing';
 import { textProblem } from '../ar360/readability';
@@ -135,6 +136,10 @@ const CLEAR_SCENE = {
   label: '全部見つけたら景色を変える',
   text: '見つけるゲームで、全部見つけたら背景の景色が変わるようにしてください。合う景色の候補を見せてください。',
 };
+const SCENE_TOUR = {
+  label: 'ほかの景色へも行けるようにする',
+  text: '体験する人が、ほかの景色へも順に移れるようにしたいです。合う景色の候補を見せてください。',
+};
 const LINK = {
   label: '申し込みや商品のページへ案内する',
   text: '押すとページが開くボタンを置きたいです。開く URL は、',
@@ -205,6 +210,8 @@ function ar360Rules(config: Ar360Config): Rule[] {
   } = features;
   const decoys = objects.some((o) => o.decoy);
   const explains = objects.some((o) => o.info);
+  // 全部見つけたときの景色と景色めぐりは、一緒に使えない
+  const oneScene = clearSceneOf(config) === null && tourScenes(config).length === 0;
   return [
     [lacksBlock(lp, 'logo'), LOGO],
     [!photo, PHOTO],
@@ -219,7 +226,8 @@ function ar360Rules(config: Ar360Config): Rule[] {
     [findGame && !hideNames && objects.some((o) => o.label), HIDE_NAMES],
     [findGame && !decoys && !findHint, FIND_HINT],
     [findGame && !explains, FIND_INFO],
-    [findGame && clearSceneOf(config) === null, CLEAR_SCENE],
+    [findGame && oneScene, CLEAR_SCENE],
+    [oneScene, SCENE_TOUR],
     [lacksBlock(lp, 'share'), SHARE],
     [ambient === undefined || ambient.type === 'none', AMBIENT],
     [!playsAmbientSound(config), AMBIENT_SOUND],

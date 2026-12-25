@@ -34,6 +34,7 @@ describe('changeSummary（360 度）', () => {
     [['見つけるゲーム'], features({ findGame: true, findHint: true })],
     [['見つけるゲーム'], features({ findGame: true, clearScene: 'beach-day' })],
     [['手に取って見る'], features({ pickUp: true })],
+    [['景色めぐり'], features({ sceneTour: ['beach-day'] })],
     [['自動で見回す'], features({ autoLook: true })],
     [['環境音'], features({ ambientSound: 'rain' })],
     [['押したときの音'], features({ tapSound: 'drum' })],
@@ -330,6 +331,7 @@ describe('changeSummary（360 度）', () => {
         autoLook: false,
         ambientSound: 'none',
         clearScene: 'none',
+        sceneTour: [],
       },
       lp: {
         ...base.lp,
