@@ -1112,6 +1112,12 @@ describe('TOOLS', () => {
                   description:
                     '背景に敷く模様。none（なし）/ dots（水玉）/ stripes（しま）/ check（市松）/ waves（青海波）/ asanoha（麻の葉）/ stars（星）/ hearts（ハート）/ confetti（紙吹雪）。色はボタンの色をうすく重ねる。background が solid・gradient のときだけ出る。省くと前の値が残る（やめるときは none を書く）。一度も書いていなければ none',
                 },
+                buttonMotion: {
+                  type: 'string',
+                  enum: ['none', 'ripple', 'shine'],
+                  description:
+                    '開始ボタンの動き。どこを押せば始まるかに目を向ける。none（動かさない）/ ripple（ボタンの周りに輪が広がる）/ shine（ボタンの上を光が横切る）。ボタンの場所と大きさは動かない。省くと前の値が残る（やめるときは none を書く）。一度も書いていなければ none',
+                },
                 blocks: {
                   type: 'array',
                   description:
@@ -1780,6 +1786,16 @@ describe('prompt の LP と画像', () => {
     );
     expect(SYSTEM_PROMPT).toContain(
       '模様の色はボタンの色で決まり、色・濃さ・大きさ・向きは選べない。画像・ぼかしの背景では出ない',
+    );
+    // 開始ボタンの動きを勧める場面と、できないこと（lp-button-motion.md の R7）
+    expect(SYSTEM_PROMPT).toContain(
+      'LP の開始ボタンの動き（lp.buttonMotion）は、ボタンの周りに輪が広がる（ripple）か、ボタンの上を光が横切る（shine）動きをくり返し、押す所に目を向ける。360 度・画像トラッキングのどちらでも使える',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      'LP の部品が多く開始ボタンが目立たないとき・店頭やイベントですぐ始めてほしいときに勧める（にぎやか・お祝い・子ども向けは ripple、上品・商品紹介は shine。静かな展示や、動きを望まないときは none）',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '速さ・色・大きさは選べず、ボタンそのものを揺らす・弾ませること、共有ボタンなどほかのボタンを動かすことはできない',
     );
     // よくある質問を出す場面と、書いてよいこと（lp-faq.md の R5）
     expect(SYSTEM_PROMPT).toContain(

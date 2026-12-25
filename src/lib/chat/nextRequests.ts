@@ -2,6 +2,7 @@ import { type ArConfig, isImageTracking } from '../ar/config';
 import {
   type Ar360Config,
   clearSceneOf,
+  goMotion,
   type Lp,
   lpMoves,
   playsAmbientSound,
@@ -50,6 +51,10 @@ const SCENE = {
 const LP_ENTRANCE = {
   label: '開始画面に動きを付ける',
   text: '開始画面の文や画像が、順番に現れる動きを付けてください。',
+};
+const LP_BUTTON_MOTION = {
+  label: '開始ボタンを目立たせる',
+  text: '開始ボタンに、目を引く動きを付けてください。',
 };
 const LP_PATTERN = {
   label: '開始画面に模様を付ける',
@@ -141,6 +146,7 @@ function ar360Rules(config: Ar360Config): Rule[] {
     [!fireworks, FIREWORKS],
     [tap === undefined || tap === 'none', TAP],
     [!lpMoves(lp), LP_ENTRANCE],
+    [goMotion(lp) === null, LP_BUTTON_MOTION],
     [wantsPattern(lp), LP_PATTERN],
     [!objects.some((o) => o.glow), GLOW],
     [true, SCENE],
@@ -163,6 +169,7 @@ function imageTrackingRules(config: ImageTrackingConfig): Rule[] {
     [!fireworks, FIREWORKS],
     [tap === undefined || tap.type === 'none', TAP],
     [!lpMoves(lp), LP_ENTRANCE],
+    [goMotion(lp) === null, LP_BUTTON_MOTION],
     [wantsPattern(lp), LP_PATTERN],
   ];
 }
