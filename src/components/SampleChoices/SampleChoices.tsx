@@ -20,6 +20,8 @@ type Props = {
     look?: LookSample;
     /** 物の揺れ方の値 */
     motion?: string;
+    /** 物の登場のしかた（前置きの付いた値） */
+    entrance?: string;
     /** 環境音の値 */
     sound?: string;
     /** 押したときの音の値 */
@@ -81,6 +83,15 @@ export function Motion({ motion }: { motion: string }) {
   );
 }
 
+/** 物の登場のしかたの見本。登場をくり返す */
+function Entrance({ entrance }: { entrance: string }) {
+  return (
+    <span className={`${styles.motion} ${styles.entrance}`} aria-hidden="true">
+      <Gift data-entrance={entrance} />
+    </span>
+  );
+}
+
 type ListenProps = {
   /** 鳴らし始める。止まったら onStop を呼び、鳴らせなければ false を返す */
   play: (onStop: () => void) => boolean;
@@ -131,7 +142,7 @@ function Sound({ option: { sound, tapSound, label } }: { option: Props['options'
 }
 
 /**
- * 型・景色・形・周囲の演出の画像（docs/specs/preset-choice-samples.md など）や色の帯（docs/specs/color-choice-samples.md）・LP の見た目（docs/specs/look-choice-samples.md）の見本・物の揺れ方の動く見本（docs/specs/motion-choice-samples.md）を見て、環境音は聞いて（docs/specs/sound-choice-samples.md）選ぶ選択肢。
+ * 型・景色・形・周囲の演出の画像（docs/specs/preset-choice-samples.md など）や色の帯（docs/specs/color-choice-samples.md）・LP の見た目（docs/specs/look-choice-samples.md）の見本・物の揺れ方の動く見本（docs/specs/motion-choice-samples.md）・登場のしかたの動く見本（docs/specs/entrance-choice-samples.md）を見て、環境音は聞いて（docs/specs/sound-choice-samples.md）選ぶ選択肢。
  * 選び方は A2UI のチップと同じ。編集画面の形・並べ方・揺れ方の見本（SamplePicker）と環境音（docs/specs/editor-sound-samples.md）・押したときの音（docs/specs/ar360-tap-sound.md）でも使う
  */
 export function SampleChoices({
@@ -161,6 +172,7 @@ export function SampleChoices({
             {option.look !== undefined && <Look look={option.look} />}
             {option.colors !== undefined && <Colors colors={option.colors} />}
             {option.motion !== undefined && <Motion motion={option.motion} />}
+            {option.entrance !== undefined && <Entrance entrance={option.entrance} />}
             {(option.sound ?? option.tapSound) !== undefined && (
               <span className={styles.sound} aria-hidden="true" />
             )}
@@ -193,6 +205,7 @@ const SampleChoicesApi = {
           })
           .optional(),
         motion: z.string().optional(),
+        entrance: z.string().optional(),
         sound: z.string().optional(),
       }),
     ),

@@ -368,6 +368,51 @@ describe('buildQuestionMessages', () => {
     });
   });
 
+  describe('物の登場のしかたを選ぶ質問（entrance-choice-samples.md）', () => {
+    const drop = { label: '空から降ってくる', value: 'entrance-drop' };
+    const spin = { label: '回りながら現れる', value: 'appear-spin' };
+    const any = { label: 'おまかせ', value: 'any' };
+
+    it('登場の選択肢にだけ動かすための値を付けて、見本つきのカタログで出す（R1）', () => {
+      const [create, update] = buildQuestionMessages({ ...question, options: [drop, spin, any] });
+      expect(create).toMatchObject({ createSurface: { catalogId: SAMPLE_CHOICES_CATALOG_ID } });
+      const { components } = (update as { updateComponents: { components: { id: string }[] } })
+        .updateComponents;
+      expect(components.find((c) => c.id === 'choices')).toMatchObject({
+        component: 'SampleChoices',
+        options: [
+          { ...drop, entrance: 'entrance-drop' },
+          { ...spin, entrance: 'appear-spin' },
+          any,
+        ],
+      });
+    });
+
+    it('前置きの無い値・無い値だけの質問と、まとめた質問は、いままでどおりのチップ（R4）', () => {
+      const part = {
+        label: '登場',
+        text: 'どれ',
+        options: [drop],
+        multiple: false,
+        allowText: true,
+      };
+      for (const q of [
+        {
+          ...question,
+          options: ['drop', 'entrance-fade', 'appear-rise'].map((value) => ({
+            label: value,
+            value,
+          })),
+        },
+        { ...question, options: [], parts: [part, { ...part, label: '他' }] },
+      ]) {
+        const text = JSON.stringify(buildQuestionMessages(q));
+        expect(text).toContain('"component":"ChoicePicker"');
+        expect(text).not.toContain('"component":"SampleChoices"');
+      }
+    });
+  });
+
   describe('物の揺れ方を選ぶ質問（motion-choice-samples.md）', () => {
     const bounce = { label: '弾む：元気に', value: 'motion-bounce' };
     const still = { label: '揺れない', value: 'motion-still' };
@@ -806,6 +851,16 @@ describe('sampleAnswerNote', () => {
       '\n（選んだ見本の揺れ方の motion: bounce。ユーザーはこの揺れ方の見本が動くのを見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。質問で揺れ方を選ぶ相手にした物だけに付け、ほかの物の揺れ方は変えない（付けてある motion は、同じ値を書く）。見本の形・色・動く幅・速さは例なので、物の形・色・大きさ・場所・自転・周りを回る動きは変えない。motion の値はユーザーに見せない）',
     );
     expect(sampleAnswerNote([], ['bounce', 'motion-spin', 'any'])).toBe('');
+  });
+
+  it('選んだ見本の登場のしかたの値と書き出す項目を、Claude にだけ伝える文にする（entrance-choice-samples.md の R6）', () => {
+    expect(sampleAnswerNote([], ['entrance-drop'])).toBe(
+      '\n（選んだ見本の登場のしかたの features.entrance: drop。ユーザーはこの登場の見本が動くのを見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の形・色・動く高さ・速さは例なので、物の形・色・大きさ・場所・出た後の動きは変えない。features.entrance の値はユーザーに見せない）',
+    );
+    expect(sampleAnswerNote([], ['appear-drop'])).toBe(
+      '\n（選んだ見本の登場のしかたの parts[].appear: drop。ユーザーはこの登場の見本が動くのを見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。質問で登場の仕方を選ぶ相手にした部品だけに付け、ほかの部品の appear と、どの部品の delay・afterVideo も変えない（1 つの AR で 3 種類になってもよい）。見本の形・色・動く高さ・速さは例なので、物の形・色・大きさ・場所・出た後の動きは変えない。parts[].appear の値はユーザーに見せない）',
+    );
+    expect(sampleAnswerNote([], ['drop', 'entrance-fade', 'appear-rise', 'any'])).toBe('');
   });
 
   it('選んだ環境音の値を、Claude にだけ伝える文にする（sound-choice-samples.md の R5）', () => {

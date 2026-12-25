@@ -149,6 +149,229 @@
   }
 }
 
+// 物の登場のしかたの見本。3 秒ごとにくり返し、登場にかける長さは 360 度・画像トラッキングと同じ（0.6 秒か 0.9 秒）。
+// 登場する前の印は、見本の外に隠す
+.entrance {
+  overflow: hidden;
+
+  > svg {
+    transform-origin: 50% 50%;
+
+    &[data-entrance="appear-stand"] {
+      transform-origin: 50% 100%;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .entrance > svg {
+    animation: 3s ease-out infinite;
+
+    &[data-entrance="entrance-pop"],
+    &[data-entrance="appear-pop"] {
+      animation-name: entrance-pop;
+    }
+
+    &[data-entrance="entrance-drop"],
+    &[data-entrance="appear-drop"] {
+      animation-name: entrance-drop;
+    }
+
+    &[data-entrance="entrance-rise"] {
+      animation-name: entrance-rise;
+    }
+
+    &[data-entrance="entrance-spin"] {
+      animation-name: entrance-spin;
+    }
+
+    &[data-entrance="appear-spin"] {
+      animation-name: appear-spin;
+    }
+
+    &[data-entrance="appear-stand"] {
+      animation-name: appear-stand;
+    }
+
+    &[data-entrance="appear-fade"] {
+      animation-name: appear-fade;
+    }
+
+    &[data-entrance="appear-instant"] {
+      animation-name: appear-instant;
+    }
+
+    // 答えを送った後（inert）は、登場し終えた姿で止める。途中で止めると、見本の外や大きさ 0 のまま見えなくなる
+    &:is([inert] *) {
+      animation: none;
+    }
+  }
+
+  @keyframes entrance-pop {
+    0% {
+      transform: scale(0);
+    }
+
+    14% {
+      transform: scale(1.1);
+    }
+
+    20% {
+      transform: none;
+    }
+
+    92% {
+      opacity: 1;
+    }
+
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes entrance-drop {
+    0% {
+      transform: translateY(-200%);
+      animation-timing-function: ease-in;
+    }
+
+    18% {
+      transform: none;
+    }
+
+    24% {
+      transform: translateY(-16%);
+      animation-timing-function: ease-in;
+    }
+
+    30% {
+      transform: none;
+    }
+
+    92% {
+      opacity: 1;
+    }
+
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes entrance-rise {
+    0% {
+      transform: translateY(150%);
+    }
+
+    30% {
+      transform: none;
+    }
+
+    92% {
+      opacity: 1;
+    }
+
+    100% {
+      opacity: 0;
+    }
+  }
+
+  // 360 度は縦の軸、画像トラッキングは画像の面と平行に回る
+  @keyframes entrance-spin {
+    0% {
+      transform: perspective(rem(120px)) rotateY(-360deg) scale(0);
+    }
+
+    30% {
+      transform: perspective(rem(120px)) rotateY(0deg) scale(1);
+    }
+
+    92% {
+      opacity: 1;
+    }
+
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes appear-spin {
+    0% {
+      transform: rotate(-360deg) scale(0);
+    }
+
+    30% {
+      transform: rotate(0deg) scale(1);
+    }
+
+    92% {
+      opacity: 1;
+    }
+
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes appear-stand {
+    0% {
+      opacity: 0;
+      transform: perspective(rem(120px)) rotateX(90deg);
+      animation-timing-function: ease-in-out;
+    }
+
+    10% {
+      opacity: 1;
+    }
+
+    24% {
+      transform: perspective(rem(120px)) rotateX(-12deg);
+    }
+
+    30% {
+      transform: perspective(rem(120px)) rotateX(0deg);
+    }
+
+    92% {
+      opacity: 1;
+    }
+
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes appear-fade {
+    0% {
+      opacity: 0;
+    }
+
+    20%,
+    92% {
+      opacity: 1;
+    }
+
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes appear-instant {
+    0% {
+      opacity: 0;
+      animation-timing-function: step-end;
+    }
+
+    10%,
+    92% {
+      opacity: 1;
+    }
+
+    100% {
+      opacity: 0;
+    }
+  }
+}
+
 // 環境音の見本。上に「聞く」のボタンを重ねる。絵が無いので、1 列に並ぶ狭い画面でも高くしない
 .sound {
   display: block;

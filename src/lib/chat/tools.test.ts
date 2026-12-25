@@ -355,6 +355,24 @@ describe('TOOLS', () => {
     );
   });
 
+  it('登場のしかたを選ぶときは、entrance- か appear- を付けた値の選択肢で候補を出させる（entrance-choice-samples.md の R7）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('登場をくり返す見本が付き'));
+    for (const text of [
+      '体験に合うものを 2〜4 個、いまのものを除いて',
+      'questions は使わず、multiple は false・allowText は true',
+      'entrance- に features.entrance の値をつなげたもの',
+      'appear- に appear の値をつなげたもの',
+      'entrance- や appear- の値は書かない',
+      '全部の物が同じ動きになることも伝える',
+      'どの部品に付けるかを質問の文で伝え',
+      'stand は、相手の全部が shape か、tilt が 30 以上の部品（fitImage が true の動画を除く）のときだけ',
+      '球のように回っても見た目の変わらない形だけのときは spin を候補に入れない',
+      '登場のしかたを言われた・合うものが 1 つに決まるときは、聞かずに書き出す',
+    ]) {
+      expect(line).toContain(text);
+    }
+  });
+
   it('揺れ方を選ぶときは、motion- を付けた値の選択肢で候補を出させる（motion-choice-samples.md の R6）', () => {
     const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('その場で動く見本が付き'));
     for (const text of [
@@ -1593,20 +1611,17 @@ describe('TOOLS', () => {
 describe('BAD_QUESTION', () => {
   it('見本を付ける値の前置きをすべて挙げる（足し忘れると、断られた質問を Claude が直せない）', () => {
     const files = globSync('src/lib/{ar/*Samples,ar360/lpThemes}.ts');
-    const prefixes = files.map((file) => [
-      file,
-      readFileSync(file, 'utf8').match(/PREFIX = '([a-z]+-)'/)?.[1],
-    ]);
-    expect(prefixes.length).toBeGreaterThan(8);
-    for (const [file, prefix] of prefixes) {
-      expect(prefix, file).toBeDefined();
-      expect(BAD_QUESTION, file).toContain(prefix);
+    expect(files.length).toBeGreaterThan(8);
+    for (const file of files) {
+      const prefixes = [...readFileSync(file, 'utf8').matchAll(/PREFIX = '([a-z]+-)'/g)];
+      expect(prefixes, file).not.toEqual([]);
+      for (const [, prefix] of prefixes) expect(BAD_QUESTION, file).toContain(prefix);
     }
   });
 
   it('選択肢の文字数の上限も伝える（上限を超えた質問を Claude が直せるように）', () => {
     expect(BAD_QUESTION).toBe(
-      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・layout-・motion-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・layout-・motion- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・layout-・motion- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・layout-・motion-・entrance-・appear-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・layout-・motion-・entrance-・appear- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・layout-・motion-・entrance-・appear- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
     );
     const label = (n: number) => ({
       text: '？',
@@ -2328,6 +2343,38 @@ describe('parseQuestion', () => {
       multiple: true,
     });
   });
+
+  it.each(['entrance-drop', 'appear-drop'])(
+    '登場の見本（%s）が付く質問は、文や選択肢に値がある・複数選べる・色が付いているなら受け付けない（entrance-choice-samples.md の R3）',
+    (value) => {
+      const ask = (
+        text: string,
+        label: string,
+        { multiple = false, any = 'おまかせ', ...rest }: Record<string, unknown> = {},
+      ) =>
+        parseQuestion('q', {
+          text,
+          options: [
+            { value, label, ...rest },
+            { label: any, value: 'any' },
+          ],
+          multiple,
+          allowText: true,
+        });
+      expect(ask('どう登場させますか', '降ってくる')).toMatchObject({
+        options: [{ label: '降ってくる', value }, { label: 'おまかせ' }],
+      });
+      expect(ask('どう登場させますか', `降ってくる（${value}）`)).toBeNull();
+      expect(ask(`${value} でよいですか`, '降ってくる')).toBeNull();
+      // 見本の無い選択肢の文に、もう一方の種類の前置きが書かれていても断る
+      expect(ask('どう登場させますか', '降ってくる', { any: 'おまかせ（appear-pop）' })).toBeNull();
+      expect(ask('どう登場させますか', '降ってくる', { any: '（entrance-pop）' })).toBeNull();
+      expect(ask('どう登場させますか', '降ってくる', { multiple: true })).toBeNull();
+      expect(ask('どう登場させますか', '降ってくる', { colors: ['#1D4F8C'] })).toBeNull();
+      // 登場の見本が付かない質問は、いままでどおり受け付ける
+      expect(ask(value, 'はい', { value: 'entrance-fade', multiple: true })).not.toBeNull();
+    },
+  );
 
   it('聞いて選ぶ質問は、文や選択肢に音の値がある・複数選べる・色が付いているなら受け付けない（sound-choice-samples.md の R4）', () => {
     const ask = (

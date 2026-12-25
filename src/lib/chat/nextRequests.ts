@@ -59,6 +59,10 @@ const MOTION = {
   label: '物に動きを付ける',
   text: '置いた物に、揺れたり弾んだりする動きを付けたいです。合う動きの候補を見せてください。',
 };
+const ENTRANCE = {
+  label: '登場のしかたを選ぶ',
+  text: '置いた物が登場するときの動きを変えたいです。合う動きの候補を見せてください。',
+};
 const TAP_SOUND = {
   label: '押すと音が鳴るようにする',
   text: '置いた物を押すと音が鳴るようにしたいです。雰囲気に合う音を提案してください。',
@@ -173,6 +177,7 @@ function ar360Rules(config: Ar360Config): Rule[] {
     [wantsHeadingMark(lp), LP_HEADING_MARK],
     [wantsPattern(lp), LP_PATTERN],
     [!objects.some((o) => o.glow), GLOW],
+    [(features.entrance ?? 'pop') === 'pop', ENTRANCE],
     [objects.every((o) => (o.motion ?? 'float') === 'float'), MOTION],
     [objects.length > 1 && layout.type !== 'manual', LAYOUT],
     [true, SCENE],
@@ -185,6 +190,8 @@ function imageTrackingRules(config: ImageTrackingConfig): Rule[] {
   const linked = parts.some((p) => p.type === 'link' || (p.type === 'card' && p.links.length > 0));
   const movable = parts.filter(canMove);
   const explains = parts.some((p) => ['shape', 'image', 'text'].includes(p.type));
+  // 登場の仕方は必ず書かれているので、大きく動くものをまだ使っていないかで見る
+  const surprises = parts.some((p) => ['stand', 'drop', 'spin'].includes(p.appear));
   return [
     [lacksBlock(lp, 'logo'), LOGO],
     [parts.length < MAX_PARTS && !linked, LINK],
@@ -195,6 +202,7 @@ function imageTrackingRules(config: ImageTrackingConfig): Rule[] {
     [ambient.type === 'none', AMBIENT],
     [!fireworks, FIREWORKS],
     [tap === undefined || tap.type === 'none', TAP],
+    [parts.some((p) => p.type !== 'video') && !surprises, ENTRANCE],
     [movable.length > 0 && movable.every((p) => (p.motion ?? 'still') === 'still'), MOTION],
     [!lpMoves(lp), LP_ENTRANCE],
     [goMotion(lp) === null, LP_BUTTON_MOTION],

@@ -46,6 +46,7 @@ const full: Ar360Config = {
     clearScene: 'beach-day',
     ambientSound: 'waves',
     tapSound: 'bell',
+    entrance: 'drop',
   },
 };
 
@@ -89,6 +90,10 @@ describe('nextRequests（360 度）', () => {
         '開始画面の背景に模様を付けたいです。雰囲気に合うものを提案してください。',
       ],
       ['物を光らせる', '置いた物を光らせてください。'],
+      [
+        '登場のしかたを選ぶ',
+        '置いた物が登場するときの動きを変えたいです。合う動きの候補を見せてください。',
+      ],
       [
         '物に動きを付ける',
         '置いた物に、揺れたり弾んだりする動きを付けたいです。合う動きの候補を見せてください。',
@@ -247,6 +252,22 @@ describe('nextRequests（360 度）', () => {
     expect(make(1, { type: 'spiral', distance: 5 })).not.toContain(LAYOUT);
     expect(make(2, { type: 'manual' })).not.toContain(LAYOUT);
     expect(labels(itConfig)).not.toContain(LAYOUT);
+  });
+
+  it('登場のしかたがいつものふくらむ動きなら、登場のしかたを選ぶ案を返す（entrance-choice-samples.md の R8）', () => {
+    const make = (entrance: Ar360Config['features']['entrance']) =>
+      labels({
+        ...full,
+        objects: full.objects.map((o) => ({ ...o, motion: undefined })),
+        features: { ...full.features, entrance },
+      });
+    for (const entrance of [undefined, 'pop'] as const) {
+      const all = make(entrance);
+      expect(all.indexOf('登場のしかたを選ぶ')).toBe(all.indexOf('物に動きを付ける') - 1);
+    }
+    for (const entrance of ['drop', 'rise', 'spin', 'none'] as const) {
+      expect(make(entrance)).not.toContain('登場のしかたを選ぶ');
+    }
   });
 
   it('どの物の揺れ方もいつものふわふわ浮く動きなら、動きを付ける案を返す（motion-choice-samples.md の R7）', () => {
@@ -427,6 +448,10 @@ describe('nextRequests（画像トラッキング）', () => {
       ['花火を上げる', '花火が上がるようにしてください。'],
       ['押すと弾ける演出を付ける', '押すと紙吹雪などが出る演出を付けてください。'],
       [
+        '登場のしかたを選ぶ',
+        '置いた物が登場するときの動きを変えたいです。合う動きの候補を見せてください。',
+      ],
+      [
         '物に動きを付ける',
         '置いた物に、揺れたり弾んだりする動きを付けたいです。合う動きの候補を見せてください。',
       ],
@@ -446,6 +471,21 @@ describe('nextRequests（画像トラッキング）', () => {
     expect(labels({ ...bare, parts: [shape, link] })).not.toContain(LINK);
     expect(labels({ ...bare, parts: [card([buy])] })).not.toContain(LINK);
     expect(labels({ ...bare, parts: [card([])] })).toContain(LINK);
+  });
+
+  it('動画のほかの部品があり、大きく動く登場の仕方をまだ使っていないときだけ、登場のしかたを選ぶ案を出す（entrance-choice-samples.md の R8）', () => {
+    const wanted = (...parts: Part[]) => labels({ ...bare, parts }).includes('登場のしかたを選ぶ');
+    const text: Part = { type: 'text', text: 'A', color: '#FFFFFF', ...at };
+    const video: Part = { type: 'video', file: 'video-1.mp4', fitImage: true, loop: true, ...at };
+    for (const appear of ['instant', 'fade', 'pop'] as const) {
+      expect(wanted({ ...text, appear })).toBe(true);
+    }
+    for (const appear of ['stand', 'drop', 'spin'] as const) {
+      expect(wanted(shape, { ...text, appear })).toBe(false);
+    }
+    expect(wanted()).toBe(false);
+    expect(wanted(video)).toBe(false);
+    expect(wanted(video, { ...text, appear: 'fade' })).toBe(true);
   });
 
   it('動きを付けられる部品があり、どれにも動きが付いていないときだけ、動きを付ける案を出す（motion-choice-samples.md の R7）', () => {
@@ -486,7 +526,7 @@ describe('nextRequests（画像トラッキング）', () => {
     const config: ImageTrackingConfig = {
       ...bare,
       target: { file: 'image-1.jpg', showOnPc: true },
-      parts: [{ ...link, motion: 'pulse' }],
+      parts: [{ ...link, motion: 'pulse', appear: 'drop' }],
       lp: {
         ...bare.lp,
         blocks: [logo, button, share],
