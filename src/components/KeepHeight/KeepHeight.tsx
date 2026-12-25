@@ -28,7 +28,12 @@ export function KeepHeight({ resetKey, children }: Props) {
     const target = box.current as HTMLDivElement;
     let width = target.offsetWidth;
     const observer = new ResizeObserver(() => {
-      if (target.offsetWidth === width) return;
+      if (target.offsetWidth === width) {
+        // 中身が自分の状態だけで高くなったとき（画像を断った理由など）は、ここが描き直されない
+        const now = target.offsetHeight;
+        setKept((before) => (now > before.height ? { ...before, height: now } : before));
+        return;
+      }
       width = target.offsetWidth;
       setKept((before) => ({ ...before, height: 0 }));
     });

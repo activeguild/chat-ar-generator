@@ -78,6 +78,15 @@ describe('KeepHeight', () => {
     expect(box()).toBeNull();
   });
 
+  it('描き直されずに中身だけが高くなったときも、その高さを残す', () => {
+    const { rerender } = render(view('a', 80));
+    content = 130;
+    resize.fire();
+    expect(box()).toHaveStyle({ minHeight: '130px' });
+    rerender(view('a', 40));
+    expect(box()).toHaveStyle({ minHeight: '130px' });
+  });
+
   it('ResizeObserver の無いブラウザでも、最初に測った高さを残す', () => {
     vi.stubGlobal('ResizeObserver', undefined);
     const { rerender } = render(view('a', 80));
