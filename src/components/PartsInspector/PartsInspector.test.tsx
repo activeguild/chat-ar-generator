@@ -86,6 +86,36 @@ describe('PartsInspector', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it('「ほかの部品にもそろえる」で 1 つの項目をほかの部品にも入れ、「元に戻す」の別の 1 回分にする（editor-align-parts.md）', async () => {
+    const onChange = vi.fn();
+    const config = withParts(
+      { type: 'text', text: '新発売', color: '#14213D', ...at, tilt: 30 },
+      { type: 'image', file: 'image-2.png', ...at },
+    );
+    render(
+      <OpenFolds>
+        <PartsInspector
+          config={config}
+          uploads={uploads}
+          media={media}
+          errors={['parts.0.z: 1 以下にしてください']}
+          selection={part0}
+          onChange={onChange}
+          onUpload={vi.fn()}
+          onUploadMedia={vi.fn()}
+          onCutOut={vi.fn()}
+        />
+      </OpenFolds>,
+    );
+    expect(screen.getByRole('button', { name: '浮かせる高さをそろえる' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: '傾きをそろえる' }));
+    const [text, image] = config.parts;
+    expect(onChange).toHaveBeenCalledWith(
+      { ...config, parts: [text, { ...image, tilt: 30 }] },
+      true,
+    );
+  });
+
   it('9 か所のボタンを押すと X と Y だけが変わり、数の欄にも出る（part-place-picker.md の R1・R2）', async () => {
     render(
       <Harness

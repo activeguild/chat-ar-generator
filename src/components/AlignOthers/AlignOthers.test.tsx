@@ -74,8 +74,9 @@ describe('AlignOthers', () => {
       </OpenFolds>
     );
     const { rerender } = render(aligned(editConfig));
-    const box = screen.getByRole('button', { name: '揺れ方をそろえる' }).parentElement
-      ?.parentElement as HTMLElement;
+    const box = screen
+      .getByRole('button', { name: '揺れ方をそろえる' })
+      .closest('[style*="min-height"]') as HTMLElement;
     height.mockReturnValue(212);
     const bouncing = editConfig.objects.map((o, i) =>
       i === 1 ? { ...o, motion: 'bounce' as const } : o,

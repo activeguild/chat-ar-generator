@@ -273,7 +273,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | `PlacePicker` | 3D の編集画面（画像トラッキング）の「置き場所」のいちばん上の「かざす画像のどこに置くか」。`$size-touch` 角のます目（右の列が狭いときは幅だけ縮める）を縦横 3 つずつ（間隔 `$spacing-xs`）、枠線 `$color-gray-200`・角丸 `$radius-control` の枠の中に並べる。ます目は `$color-field` の地に `$spacing-sm` の点（`$color-gray-600`）。いまの場所は地が `$color-tint`、点が `$spacing-lg` の `$color-primary`（`docs/specs/part-place-picker.md`） |
 | `LpCanvas` | LP の編集画面の中央。上に「スマホ」「PC」の切り替え（SwitchGroup）と、縮めているときの文（`$font-size-sm`・`$color-gray-600`）、下に選んだ画面の大きさの LP（枠線 `$color-gray-200`・角丸 `$radius-card`）を中央に出す（`docs/specs/editor-lp-widths.md`） |
 | `LpInspector` | LP の編集画面の右の設定。文字が読みにくい色のときの知らせは、色の欄のすぐ下に、`$color-gray-100` の地・左に 3px の `$color-error` の線で出し、直すボタン（soft）を添える（`docs/specs/editor-lp-readable.md`）。背景の模様・見出しの飾り・ボタンの動きは `SamplePicker` で選び、断りの文は、見本の色が例であること（`docs/specs/lp-editor-style-samples.md`） |
-| `LpThemePicker` | LP の編集画面の「見た目のセット」。セットの背景・文字の色・書体で名前（`$font-size-sm`）を書き、ボタンの色と角の見本を添えたボタン（高さ 44px 以上）を格子に並べる。いまのセットは、2px の白の外に 2px の `$color-primary` の枠を付ける。キーのフォーカスは、その外に 2px の `$color-black` の枠（`docs/specs/editor-lp-theme.md`） |
+| `LpThemePicker` | LP の編集画面の「見た目のセット」。セットの背景・文字の色・書体で名前（`$font-size-sm`）を書き、ボタンの色と角の見本を添えたボタン（高さ 44px 以上）を格子に並べる。季節・行事のセットは、その下の閉じた欄（FoldGroup）にしまい、いまのセットが中にあるときだけ開いて見せる。いまのセットは、2px の白の外に 2px の `$color-primary` の枠を付ける。キーのフォーカスは、その外に 2px の `$color-black` の枠（`docs/specs/editor-lp-theme.md`・`docs/specs/lp-season-themes.md`） |
 | `LogoThemePicker` | LP の編集画面のいちばん上の「ロゴの色に合わせる」（LP にロゴがあるときだけ）。ロゴの色から作った配色を、`LpThemePicker` と同じボタンの格子で 1〜3 個出す。読み取り中・作れないときの文と案内は `$font-size-sm`・`$color-gray-600`。後から出る物で下の欄が動かないよう、ボタンが並びきる高さ（3 個分。2 列の幅なら 2 段）をいつも空けておく（`docs/specs/editor-logo-colors.md`） |
 | `SceneHierarchy` | 3D の編集画面（360 度）の左の一覧。見出しの右に「足す」の印、オブジェクトとシーンの項目を EditorRow で並べる |
 | `SceneView` | 3D の編集画面（360 度）の中央。上に視点と操作の切り替え（SwitchGroup）、下にビュー（`$radius-composer`） |
@@ -288,7 +288,8 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | `EntrancePicker` | 3D の編集画面の、360 度の「登場のしかた」と画像トラッキングの「登場の仕方」。`MotionPicker` と同じ形で、印は登場をくり返す（`SampleChoices` の登場の見本と同じ）。断りの文は、印の形と動く高さが例であること。本物の動きを確かめる場所の案内は `KeepHeight` で包んで見本の下に置く（`docs/specs/editor-entrance-picker.md`） |
 | `PhotoSample` | 3D の編集画面（360 度）の「体験中の UI」の「写真の枠」のすぐ下の、撮った写真の見本。`$color-gray-200` の地・角丸 `$radius-card`・余白 `$spacing-md` の中央に、見本の絵（幅 `$size-photo-sample` まで）と「撮った写真の見本（置いた物は写りません）」（`$font-size-sm`・`$color-gray-700`）を縦に並べる（`docs/specs/editor-photo-sample.md`） |
 | `PalettePicker` | 3D の編集画面（360 度・画像トラッキング）の「配色」。色を変えられるものが無いときは案内の文だけを出す。名前（`$font-size-sm`）と色の見本（`$spacing-lg` 角・枠線 `$color-gray-200`）のボタンを縦に並べ、いまの配色は枠線と文字を `$color-primary` にする（`docs/specs/editor-palette.md`） |
-| `AlignOthers` | 3D の編集画面（360 度）の、選んだ物の設定のいちばん下の「ほかの物にもそろえる」（FoldGroup）。項目名の小さな丸いボタン（`$font-size-sm`・枠線 `$color-gray-200`・間隔 `$spacing-sm`）を折り返して並べ、もうそろっている項目は ✓ を付けて枠線と文字を `$color-primary` にする。✓ の有無で行の数が変わっても上の見本がずれないよう、並びを `KeepHeight` で包む（`docs/specs/editor-align-objects.md`） |
+| `AlignOthers` | 3D の編集画面（360 度）の、選んだ物の設定のいちばん下の「ほかの物にもそろえる」（FoldGroup。1 段。`docs/specs/editor-align-objects.md`）。中身の `AlignButtons` は `AlignParts` と共有する。項目名の小さな丸いボタン（`$font-size-sm`・枠線 `$color-gray-200`・間隔 `$spacing-sm`）を折り返して並べ、もうそろっている項目は ✓ を付けて枠線と文字を `$color-primary` にする。段に分けるときは、段の上に見出し（`$font-size-sm`・太字）を置き、段の間を `$spacing-md` にする。✓ の有無で行の数が変わっても上の見本がずれないよう、並びを `KeepHeight` で包む |
+| `AlignParts` | 3D の編集画面（画像トラッキング）の、選んだ部品の設定のいちばん下の「ほかの部品にもそろえる」。`AlignOthers` の `AlignButtons` を「同じ種類」「種類を問わず」の 2 段に分ける（`docs/specs/editor-align-parts.md`） |
 | `PartsHierarchy` | 3D の編集画面（画像トラッキング）の左の一覧。部品とシーンの項目を EditorRow で並べ、種類ごとの「足す」を置く |
 | `PartsView` | 3D の編集画面（画像トラッキング）の中央。上に操作の切り替え（SwitchGroup）と「再生」、下にページ（`$radius-composer`） |
 | `PartsInspector` | 3D の編集画面（画像トラッキング）の右の設定。作りは SceneInspector と同じ |

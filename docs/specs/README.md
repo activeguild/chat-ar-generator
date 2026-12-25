@@ -119,6 +119,7 @@
 | [car-shape.md](./car-shape.md) | オブジェクトの形に、車を足す（360 度・画像トラッキング） | 確定 |
 | [trophy-shape.md](./trophy-shape.md) | オブジェクトの形に、優勝カップ（トロフィー）を足す（360 度・画像トラッキング） | 確定 |
 | [editor-align-objects.md](./editor-align-objects.md) | 3D の編集画面（360 度）で、選んだ物の大きさ・揺れ方などをほかの物にもそろえる | 確定 |
+| [editor-align-parts.md](./editor-align-parts.md) | 画像トラッキングの 3D の編集画面で、選んだ部品の傾き・登場・動きなどをほかの部品にもそろえる | 確定 |
 | [editor-look-at-selected.md](./editor-look-at-selected.md) | 3D の編集画面（360 度）の「体験の視点」で、選んだ物のほうを向く | 確定 |
 | [editor-object-order.md](./editor-object-order.md) | 3D の編集画面（360 度）の一覧で、オブジェクトの順番を並べ替える | 確定 |
 | [find-game-count-readable.md](./find-game-count-readable.md) | 見つけた数に地を敷き、明るい景色の上でも読めるようにする（360 度） | 確定 |
@@ -134,6 +135,7 @@
 | [color-choice-samples.md](./color-choice-samples.md) | チャットで配色を選ぶとき、色の見本を見て選ぶ（360 度・画像トラッキング） | 確定 |
 | [shape-choice-samples.md](./shape-choice-samples.md) | チャットで置く物の形を選ぶとき、形の見本の画像を見て選ぶ（360 度・画像トラッキング） | 確定 |
 | [image-tracking-start-trouble.md](./image-tracking-start-trouble.md) | 画像トラッキングを始められないとき、理由に合う案内と次に押せるボタンを出す | 確定 |
+| [lp-season-themes.md](./lp-season-themes.md) | LP の見た目のセットに、お正月・夏祭り・紅葉など季節・行事のものを足す（360 度・画像トラッキング） | 確定 |
 | [look-choice-samples.md](./look-choice-samples.md) | チャットで LP の雰囲気を選ぶとき、見た目のセットの見本を見て選ぶ（360 度・画像トラッキング） | 確定 |
 | [duplicate-project.md](./duplicate-project.md) | 書き出した AR を元に、新しい AR を作る | 確定 |
 | [ambient-choice-samples.md](./ambient-choice-samples.md) | チャットで周囲の演出を選ぶとき、演出の見本の画像を見て選ぶ（360 度・画像トラッキング） | 確定 |
