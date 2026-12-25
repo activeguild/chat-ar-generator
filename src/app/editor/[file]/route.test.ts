@@ -32,6 +32,7 @@ beforeEach(async () => {
   await writeFile(join(root, 'runtime', 'aim-guide.js'), '// aim guide');
   await writeFile(join(root, 'runtime', 'lp-editor.js'), '// lp editor');
   await writeFile(join(root, 'runtime', 'lp-countdown.js'), '// lp countdown');
+  await writeFile(join(root, 'runtime', 'lp-scroll-in.js'), '// lp scroll in');
   await writeFile(join(root, 'runtime', 'lp-share.js'), '// lp share');
   await writeFile(join(root, 'runtime', 'share-url.js'), '// share url');
   await writeFile(join(root, 'runtime', 'lp-start-button.js'), '// lp start button');
@@ -77,6 +78,7 @@ describe('GET /editor/<ファイル>', () => {
       ['aim-guide.js', '// aim guide'],
       ['lp-editor.js', '// lp editor'],
       ['lp-countdown.js', '// lp countdown'],
+      ['lp-scroll-in.js', '// lp scroll in'],
       ['lp-share.js', '// lp share'],
       ['share-url.js', '// share url'],
       ['lp-start-button.js', '// lp start button'],
