@@ -899,8 +899,13 @@ function LineupFields({
   onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
 }) {
   const { entries } = block;
-  const replace = (index: number, entry: LineupEntry) =>
+  // 組に ID が無いので、直した組から直す前の組をたどれるようにし、並べ替えても「元に戻す」をしても同じ組と分かるようにする
+  const [origins] = useState(() => new WeakMap<LineupEntry, LineupEntry>());
+  const originOf = (entry: LineupEntry) => origins.get(entry) ?? entry;
+  const replace = (index: number, entry: LineupEntry) => {
+    origins.set(entry, originOf(entries[index] as LineupEntry));
     onChange({ ...block, entries: entries.map((e, i) => (i === index ? entry : e)) });
+  };
   const move = (from: number, to: number) => {
     const next = [...entries];
     const [moved] = next.splice(from, 1);
@@ -932,7 +937,7 @@ function LineupFields({
             onChange={(detail) => replace(i, { ...entry, detail })}
           />
           <ImagePicker
-            owner={entry}
+            owner={originOf(entry)}
             label={`写真 ${i + 1}（無くてもよい）`}
             purpose="lp"
             uploads={uploads}

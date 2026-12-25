@@ -582,6 +582,11 @@ describe('LpInspector', () => {
         new File(['x'], 'a.png', { type: 'image/png' }),
       );
       expect(await group.findByText('サーバーで失敗しました')).toBeInTheDocument();
+      // 同じ組の文を直しても、写真は入っていないので理由を残す
+      for (const label of ['名前 1（30 文字まで）', '説明 1（100 文字まで。空でもよい）']) {
+        fireEvent.change(group.getByLabelText(label), { target: { value: `${name}の前` } });
+        expect(group.getByText('サーバーで失敗しました')).toBeInTheDocument();
+      }
       await userEvent.click(group.getByRole('button', { name: `1 つ目の${name}` }));
       expect(group.queryByText('サーバーで失敗しました')).toBeNull();
     }
