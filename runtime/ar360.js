@@ -1169,7 +1169,7 @@ export function startAr360(THREE, config) {
    * 移す（どこにも移さないと、キーボードや読み上げソフトで操作している人が、いる場所を見失う）
    */
   function focusShutter() {
-    const card = '#done.dialog:not([hidden]) .btn-close, .part-info:not([hidden]) .btn-close';
+    const card = '#done.card:not([hidden]) .btn-close, .part-info:not([hidden]) .btn-close';
     const shown = getComputedStyle($('photo')).visibility !== 'hidden';
     (shown ? $('photo') : document.querySelector(card))?.focus({ preventScroll: true });
   }
@@ -1223,7 +1223,7 @@ export function startAr360(THREE, config) {
     photoView.hidden = !open;
     // 幕は半透明なので、裏の部品を隠さないとプレビューのボタンと重なって見える
     document.body.classList.toggle('photo-open', open);
-    for (const hud of document.querySelectorAll('.hud, #done.dialog')) hud.inert = open;
+    for (const hud of document.querySelectorAll('.hud, #done.card')) hud.inert = open;
   }
 
   function takePhoto() {
@@ -1835,7 +1835,7 @@ export function startAr360(THREE, config) {
   }
 
   // クリアのメッセージ（R27）は「閉じる」まで出し続ける。カードの外は押せる（体験を止めない。決定 166）
-  const doneCard = document.querySelector('#done.dialog');
+  const doneCard = document.querySelector('#done.card');
   let focusBeforeDone = null;
   let doneOpenedAt = null;
   let doneClosedAt = null;
@@ -2137,7 +2137,8 @@ export function startAr360(THREE, config) {
       if (actx && soundOn) actx.resume();
       if (soundOn) soundGate?.reopen();
       $('snd').setAttribute('aria-pressed', String(soundOn));
-      $('snd').querySelector('span').textContent = soundOn ? '音あり' : '音なし';
+      // ファイルを置き直している間などは、名前の span の無い前のページと組み合わさる
+      ($('snd').querySelector('span') ?? $('snd')).textContent = soundOn ? '音あり' : '音なし';
     });
   }
 

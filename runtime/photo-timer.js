@@ -116,7 +116,9 @@ export function bindPhotoTimer({ shutter, choice, count, isBusy, shoot, onCancel
   choice.addEventListener('click', () => {
     if (isBusy()) return;
     seconds = CHOICES[(CHOICES.indexOf(seconds) + 1) % CHOICES.length];
-    choice.querySelector('span').textContent = seconds === 0 ? 'タイマー' : `${seconds}秒`;
+    // 名前の span の無い前のページと組み合わさることがある
+    (choice.querySelector('span') ?? choice).textContent =
+      seconds === 0 ? 'タイマー' : `${seconds}秒`;
     choice.setAttribute('aria-label', `タイマー ${seconds === 0 ? 'なし' : `${seconds}秒`}`);
   });
 

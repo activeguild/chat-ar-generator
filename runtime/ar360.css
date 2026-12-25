@@ -214,6 +214,13 @@ body:not(.pano) #mCam .icon-camera {
     padding: 4px 20px;
     gap: 2px;
   }
+  /* 左右の帯の分（100px ずつ）と、面の余白を除いた幅 */
+  #tape {
+    width: min(
+      318px,
+      calc(100vw - 240px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))
+    );
+  }
   .dock {
     position: fixed;
     top: 50%;
@@ -221,8 +228,11 @@ body:not(.pano) #mCam .icon-camera {
     transform: translateY(-50%);
     flex-direction: column;
     width: 76px;
-    max-height: calc(100vh - 16px);
+    /* vh はアドレスバーの分も含むので、見えている高さ（%）で決める。それでも足りなければスクロールする */
+    max-height: calc(100% - 16px);
+    gap: 2px;
     padding: 8px 6px;
+    overflow-y: auto;
   }
   .hud-top .dock {
     right: auto;
@@ -464,7 +474,7 @@ button {
   color: var(--ink);
 }
 /* 読んでもらうもの（説明・クリア・始められない理由）の面 */
-.card {
+.panel {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -477,17 +487,17 @@ button {
   line-height: 1.7;
   overflow-wrap: anywhere;
 }
-.card h2,
-.card p {
+.panel h2,
+.panel p {
   margin: 0;
 }
 /* 言葉の途中で行を変えない（知らないブラウザでは、いままでどおりの折り返しになる） */
-.card h2,
-.card p,
+.panel h2,
+.panel p,
 .lp-how p {
   word-break: auto-phrase;
 }
-.card h2 {
+.panel h2 {
   font-size: var(--text-lg);
   line-height: 1.4;
 }
@@ -1499,14 +1509,14 @@ body.complete #done {
   display: flex;
 }
 /* クリアのメッセージ（R27）のカード。カードの外は押せる（体験を止めない） */
-#done.dialog {
+#done.card {
   display: flex;
   padding: 16px;
 }
-#done.dialog[hidden] {
+#done.card[hidden] {
   display: none;
 }
-body.photo-open #done.dialog {
+body.photo-open #done.card {
   visibility: hidden;
 }
 .done-box {
@@ -1552,14 +1562,14 @@ body.photo-open #done.dialog {
   outline-offset: -2px;
   box-shadow: none;
 }
-.card .done-count {
+.panel .done-count {
   /* 右上の × の横に収める */
   padding: 0 36px;
   color: var(--sub);
   font-size: var(--text-sm);
   font-weight: 700;
 }
-.card #doneHeading {
+.panel #doneHeading {
   font-size: var(--text-xl);
 }
 .done-text {
@@ -1649,7 +1659,7 @@ body.photo-open #done.dialog {
   .done-body > :last-child {
     margin-bottom: auto;
   }
-  .card .done-count {
+  .panel .done-count {
     padding: 0;
   }
   .done-actions {
@@ -1661,7 +1671,7 @@ body.photo-open #done.dialog {
 }
 @media (prefers-reduced-motion: no-preference) {
   body.complete #done > span,
-  #done.dialog:not([hidden]) .done-box {
+  #done.card:not([hidden]) .done-box {
     animation: pop 0.5s ease-out;
   }
   @keyframes pop {
@@ -1763,7 +1773,7 @@ body.photo-open #done.dialog {
 .part-info h2 {
   padding-right: 32px;
 }
-.card.part-info p {
+.panel.part-info p {
   margin-top: 8px;
   white-space: pre-line;
 }

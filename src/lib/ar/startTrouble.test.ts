@@ -14,6 +14,8 @@ const REASONS = {
 const heading = () => note().querySelector('h2')?.textContent;
 const hints = () => [...note().querySelectorAll('p:not([role])')].map((p) => p.textContent);
 const writeText = vi.fn();
+// jsdom には無い
+const scrollIntoView = vi.fn();
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const setClipboard = (value: unknown) =>
   Object.defineProperty(navigator, 'clipboard', { value, configurable: true });
@@ -30,6 +32,7 @@ beforeEach(() => {
   window.history.replaceState(null, '', '/ar/p1/?shop=2');
   writeText.mockReset().mockResolvedValue(undefined);
   setClipboard({ writeText });
+  Element.prototype.scrollIntoView = scrollIntoView.mockReset();
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
@@ -38,6 +41,7 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
   Reflect.deleteProperty(navigator, 'clipboard');
   Reflect.deleteProperty(window, 'matchMedia');
+  Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
 });
 
 describe('showTrouble（始められないときの案内）', () => {
@@ -75,6 +79,15 @@ describe('showTrouble（始められないときの案内）', () => {
     expect(labels()).toEqual(['開き直す']);
   });
 
+  it('横に持ったスマホで左右に並べられるよう、読む所とボタンを分けて持つ', () => {
+    showTrouble(note(), 'camera');
+    const [text, actions] = document.querySelector('.trouble')?.children ?? [];
+    expect(text?.querySelector('h2')?.textContent).toBe(REASONS.camera);
+    expect(text?.querySelector('button')).toBeNull();
+    expect(actions?.querySelectorAll('button')).toHaveLength(2);
+    expect(actions?.querySelector('[role="status"]')).not.toBeNull();
+  });
+
   it('続けて呼ばれても、最初の理由とボタンのままにする', () => {
     showTrouble(note(), 'camera');
     showTrouble(note(), 'unsupported');
@@ -104,6 +117,9 @@ describe('showTrouble（始められないときの案内）', () => {
     expect(writeText.mock.calls).toEqual([[`${window.location.origin}/ar/p1/?shop=2`]]);
     const result = document.querySelector('.trouble [role="status"]');
     expect(result?.textContent).toBe('リンクをコピーしました');
+    // 低い画面ではカードがスクロールするので、結果が見える所まで動かす
+    expect(scrollIntoView.mock.contexts).toEqual([result]);
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
     // もう一度押したら、同じ文でも読み上げ・表示が新しくなるよう、いったん消す
     press('リンクをコピー');
     expect(result?.textContent).toBe('');

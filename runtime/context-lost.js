@@ -94,7 +94,7 @@ export function createContextGuard({ reload = () => window.location.reload() } =
   function show() {
     timer = null;
     box = document.createElement('div');
-    box.className = 'card context-lost';
+    box.className = 'panel context-lost';
     box.setAttribute('role', 'alert');
     const heading = document.createElement('h2');
     heading.textContent = '3D の画面が止まりました';

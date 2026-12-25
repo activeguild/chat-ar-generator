@@ -112,7 +112,7 @@ export function createPartInfo(
 
   function buildDom() {
     hint = element('p', { className: 'note part-info-hint', textContent: INFO_HINT, hidden: true });
-    card = element('div', { className: 'card part-info', hidden: true });
+    card = element('div', { className: 'panel part-info', hidden: true });
     card.setAttribute('role', 'dialog');
     card.setAttribute('aria-labelledby', 'part-info-title');
     const heading = element('h2', { id: 'part-info-title' });

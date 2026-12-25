@@ -66,10 +66,11 @@ export function showTrouble(
     note.textContent = phrases.join('');
     return;
   }
-  const card = element('div', { className: 'card trouble' });
+  const text = element('div', { className: 'trouble-text' });
+  const actions = element('div', { className: 'trouble-actions' });
   const heading = element('h2', {});
   heading.append(...phrases.map((textContent) => element('span', { textContent })));
-  card.append(
+  text.append(
     element('span', {
       className: 'trouble-mark',
       innerHTML: '<i class="icon icon-alert" aria-hidden="true"></i>',
@@ -84,7 +85,7 @@ export function showTrouble(
       textContent: '開き直す',
     });
     again.addEventListener('click', () => reload());
-    card.append(again);
+    actions.append(again);
   }
   if (trouble.copy) {
     const copied = element('p', { className: 'trouble-copied' });
@@ -100,9 +101,13 @@ export function showTrouble(
       copied.textContent = (await copyUrl(url))
         ? 'リンクをコピーしました'
         : `このリンクをコピーして開いてください: ${url}`;
+      // 低い画面ではカードがスクロールするので、結果が隠れて無反応に見えないようにする
+      copied.scrollIntoView({ block: 'nearest' });
     });
-    card.append(copy, copied);
+    actions.append(copy, copied);
   }
   note.classList.add('has-trouble');
-  note.replaceChildren(card);
+  const panel = element('div', { className: 'panel trouble' });
+  panel.append(text, actions);
+  note.replaceChildren(panel);
 }

@@ -207,7 +207,7 @@ function doneView(config: Ar360Config): string {
   const photo = showsPhoto(config.ui.photo)
     ? '\n  <button class="btn btn-main" id="donePhoto" type="button"><i class="icon icon-shoot" aria-hidden="true"></i><span>記念写真を撮る</span></button>'
     : '';
-  return `<div id="done" class="dialog" role="dialog" aria-labelledby="doneHeading" hidden><div class="card done-box">
+  return `<div id="done" class="card" role="dialog" aria-labelledby="doneHeading" hidden><div class="panel done-box">
 <button class="btn-close" id="doneClose" type="button" aria-label="閉じる">${CLOSE_ICON}</button>
 <div class="done-body">
   <p class="done-count">${count}</p>

@@ -651,7 +651,7 @@ describe('renderAr360Page のクリアのメッセージ（R27）', () => {
   it('全部見つけたときのカードを隠して置き、個数・見出し・文・「もう一度遊ぶ」をこの順に、「閉じる」を先頭に持つ', () => {
     const doc = withMessage('クリアおめでとう！', '受付でこの画面を見せると\n記念品がもらえます');
     const done = doc.getElementById('done');
-    expect(done?.classList.contains('dialog')).toBe(true);
+    expect(done?.classList.contains('card')).toBe(true);
     expect(done?.hasAttribute('hidden')).toBe(true);
     expect(done?.getAttribute('role')).toBe('dialog');
     expect(done?.getAttribute('aria-labelledby')).toBe('doneHeading');
@@ -815,7 +815,7 @@ describe('renderAr360Page のクリアのメッセージ（R27）', () => {
       render({ features: { ...config.features, completion: { type: 'none' } } }),
     ]) {
       const done = doc.getElementById('done');
-      expect(done?.classList.contains('dialog')).toBe(false);
+      expect(done?.classList.contains('card')).toBe(false);
       expect(done?.hasAttribute('hidden')).toBe(false);
       expect(done?.innerHTML).toBe('<span>3つ全部見つけました</span>');
       expect(doc.getElementById('doneClose')).toBeNull();
