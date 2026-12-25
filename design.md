@@ -285,7 +285,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | `MotionPicker` | 3D の編集画面の、360 度の「揺れ方」と画像トラッキングの「出た後の動き」。`SamplePicker` で、絵の代わりに、その揺れ方で動くプレゼント箱の印（`SampleChoices` の揺れ方の見本と同じ）を、ボタンの中（地は `$color-white`）と格子に出す。断りの文は、印の形と動きの幅が例であること。揺れ方で出入りする案内の文は `KeepHeight` で包んで見本の下に置く（`docs/specs/editor-motion-picker.md`） |
 | `PhotoSample` | 3D の編集画面（360 度）の「体験中の UI」の「写真の枠」のすぐ下の、撮った写真の見本。`$color-gray-200` の地・角丸 `$radius-card`・余白 `$spacing-md` の中央に、見本の絵（幅 `$size-photo-sample` まで）と「撮った写真の見本（置いた物は写りません）」（`$font-size-sm`・`$color-gray-700`）を縦に並べる（`docs/specs/editor-photo-sample.md`） |
 | `PalettePicker` | 3D の編集画面（360 度・画像トラッキング）の「配色」。色を変えられるものが無いときは案内の文だけを出す。名前（`$font-size-sm`）と色の見本（`$spacing-lg` 角・枠線 `$color-gray-200`）のボタンを縦に並べ、いまの配色は枠線と文字を `$color-primary` にする（`docs/specs/editor-palette.md`） |
-| `AlignOthers` | 3D の編集画面（360 度）の、選んだ物の設定のいちばん下の「ほかの物にもそろえる」（FoldGroup）。項目名の小さな丸いボタン（`$font-size-sm`・枠線 `$color-gray-200`・間隔 `$spacing-sm`）を折り返して並べ、もうそろっている項目は ✓ を付けて枠線と文字を `$color-primary` にする（`docs/specs/editor-align-objects.md`） |
+| `AlignOthers` | 3D の編集画面（360 度）の、選んだ物の設定のいちばん下の「ほかの物にもそろえる」（FoldGroup）。項目名の小さな丸いボタン（`$font-size-sm`・枠線 `$color-gray-200`・間隔 `$spacing-sm`）を折り返して並べ、もうそろっている項目は ✓ を付けて枠線と文字を `$color-primary` にする。✓ の有無で行の数が変わっても上の見本がずれないよう、並びを `KeepHeight` で包む（`docs/specs/editor-align-objects.md`） |
 | `PartsHierarchy` | 3D の編集画面（画像トラッキング）の左の一覧。部品とシーンの項目を EditorRow で並べ、種類ごとの「足す」を置く |
 | `PartsView` | 3D の編集画面（画像トラッキング）の中央。上に操作の切り替え（SwitchGroup）と「再生」、下にページ（`$radius-composer`） |
 | `PartsInspector` | 3D の編集画面（画像トラッキング）の右の設定。作りは SceneInspector と同じ |
