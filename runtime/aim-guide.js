@@ -1,12 +1,11 @@
 /** かざす案内を出してから、映し方のコツを出すまで（秒） */
 const TIPS_AFTER = 8;
 
-/** 画像を探している間の「画像にかざしてください」と、長く見つからないときのコツ（docs/specs/image-tracking-aim-tips.md） */
+/** 画像を探している間の、枠と案内と、長く見つからないときのコツ（docs/specs/image-tracking-aim-tips.md） */
 export function createAimGuide({ guide, tips }) {
   let aimedFor = 0;
 
   function showTips(shown) {
-    guide.classList.toggle('with-tips', shown);
     tips.hidden = !shown;
   }
 

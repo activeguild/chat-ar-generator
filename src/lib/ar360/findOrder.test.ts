@@ -105,7 +105,7 @@ describe('見つける順番のページ（R5・R8）', () => {
   it('編集画面ではずれと順番の両方を選んでいる間は、順番の文を出さない（ラベルの番号と同じ）', () => {
     const doc = page(withOrder(true, { ...howTo, ...DECOYS }));
     expect(doc.getElementById('count')?.textContent).toBe('見つけた 0 / 2');
-    expect(doc.querySelector('#start .small')?.textContent).not.toContain('番号の順');
+    expect(doc.querySelector('#start .lp-how')?.textContent).not.toContain('番号の順');
   });
 
   it('ラベルの記号は文字のまま出す', () => {
@@ -116,9 +116,9 @@ describe('見つける順番のページ（R5・R8）', () => {
   });
 
   it('操作説明に、番号の順に見つけることを書く', () => {
-    const text = (config: Ar360Config) => page(config).querySelector('#start .small')?.textContent;
+    const text = (config: Ar360Config) => page(config).querySelector('#start .lp-how')?.textContent;
     expect(text(withOrder(true, howTo))).toContain(
-      '「許可」を選んでください。番号の順に見つけていきます。画面の中央で見つめ続けるか、',
+      '物を画面の真ん中に合わせて待つ番号の順に探します。押しても見つけられます',
     );
     expect(text(withOrder(false, howTo))).not.toContain('番号の順');
     expect(text(withOrder(true, { ...howTo, ...OFF }))).not.toContain('番号の順');

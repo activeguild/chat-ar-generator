@@ -18,7 +18,8 @@ const slowFrames = () => {
 };
 const shields = () => [...document.querySelectorAll('.context-lost-shield')];
 const closeButton = () =>
-  [...(boxes()[0]?.querySelectorAll('button') ?? [])].at(-1) as HTMLButtonElement;
+  boxes()[0]?.querySelector('button[aria-label="閉じる"]') as HTMLButtonElement;
+const reloadButton = () => boxes()[0]?.querySelector('.btn-main') as HTMLButtonElement;
 const lose = (canvas = gl) => canvas.dispatchEvent(new Event('webglcontextlost'));
 const restore = (canvas = gl) => canvas.dispatchEvent(new Event('webglcontextrestored'));
 const point = (type: string, pointerId: number, isPrimary = false, target: EventTarget = gl) =>
@@ -57,10 +58,11 @@ describe('3D の描画が打ち切られたときの案内（ar-context-lost.md�
     vi.advanceTimersByTime(1);
     expect(boxes()).toHaveLength(1);
     expect(boxes()[0]).toHaveAttribute('role', 'alert');
+    expect(boxes()[0]?.querySelector('h2')?.textContent).toBe('3D の画面が止まりました');
     expect(boxes()[0]?.querySelector('p')?.textContent).toBe(
-      '3D の画面が止まりました。開き直すと、もう一度はじめから体験できます',
+      '開き直すと、もう一度はじめから体験できます。',
     );
-    const button = boxes()[0]?.querySelector('button') as HTMLButtonElement;
+    const button = reloadButton();
     expect(button.textContent).toBe('開き直す');
     vi.advanceTimersByTime(600);
     expect(reload).not.toHaveBeenCalled();
@@ -344,7 +346,6 @@ describe('3D の描画が打ち切られたときの案内（ar-context-lost.md�
     guard();
     lose();
     vi.advanceTimersByTime(4000);
-    expect(closeButton().textContent).toBe('閉じる');
     closeButton().click();
     expect(boxes()).toHaveLength(0);
     turn('hidden');
@@ -372,7 +373,7 @@ describe('3D の描画が打ち切られたときの案内（ar-context-lost.md�
     createContextGuard().watch(gl);
     lose();
     vi.advanceTimersByTime(4000);
-    boxes()[0]?.querySelector('button')?.click();
+    reloadButton().click();
     expect(location.reload).toHaveBeenCalledTimes(1);
   });
 });

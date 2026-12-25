@@ -66,7 +66,7 @@ export function bindPhotoButtons(row, onReady) {
 }
 
 /**
- * shutter = 撮影ボタン、choice = 秒数のボタン、count = 残りの秒数を出す所。
+ * shutter = 撮影ボタン（数えている間は counting を付け、中の「中止」を見せる）、choice = 秒数のボタン（名前は中の span）、count = 残りの秒数を出す所。
  * isBusy が true の間（写真を作っている・プレビューを出している）は、どちらのボタンを押しても何もしない。
  * 数えている途中で止めたら onCancel を呼ぶ。
  * 返す関数は、少なくとも atLeast 秒は数えてから撮る（数えている・撮っている途中なら、その分をそのまま続ける）
@@ -77,7 +77,9 @@ export function bindPhotoTimer({ shutter, choice, count, isBusy, shoot, onCancel
   let changedAt = -DOUBLE_TAP; // 数え始めた・止めた時刻
 
   function show() {
-    shutter.textContent = counting ? '中止' : '撮影';
+    shutter.classList.toggle('counting', counting !== null);
+    document.body.classList.toggle('photo-counting', counting !== null);
+    shutter.setAttribute('aria-label', counting ? '中止' : '撮影');
     choice.disabled = counting !== null;
     count.textContent = counting ? String(counting.left) : '';
   }
@@ -114,7 +116,10 @@ export function bindPhotoTimer({ shutter, choice, count, isBusy, shoot, onCancel
   choice.addEventListener('click', () => {
     if (isBusy()) return;
     seconds = CHOICES[(CHOICES.indexOf(seconds) + 1) % CHOICES.length];
-    choice.textContent = `タイマー ${seconds === 0 ? 'なし' : `${seconds}秒`}`;
+    // 名前の span の無い前のページと組み合わさることがある
+    (choice.querySelector('span') ?? choice).textContent =
+      seconds === 0 ? 'タイマー' : `${seconds}秒`;
+    choice.setAttribute('aria-label', `タイマー ${seconds === 0 ? 'なし' : `${seconds}秒`}`);
   });
 
   shutter.addEventListener('click', () => {
