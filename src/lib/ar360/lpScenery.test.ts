@@ -117,7 +117,9 @@ describe('startLpScenery（R2・R3）', () => {
   let now: number;
   let image: object | null;
   let draw: ReturnType<typeof vi.fn<(angle: number) => void>>;
-  const start = (turns: boolean) => startLpScenery({ image: () => image, draw, turning: turns });
+  let canvas: HTMLCanvasElement;
+  const start = (turns: boolean) =>
+    startLpScenery({ canvas, image: () => image, draw, turning: turns });
   /** 1 コマ進める */
   const step = (ms = 20) => {
     now += ms;
@@ -134,6 +136,7 @@ describe('startLpScenery（R2・R3）', () => {
   beforeEach(() => {
     document.body.innerHTML =
       '<div id="start"><div id="lpPano"></div><div id="lpShade"></div></div>';
+    canvas = document.createElement('canvas');
     frames = new Map();
     now = 1000;
     image = {};
@@ -211,6 +214,14 @@ describe('startLpScenery（R2・R3）', () => {
     stop();
   });
 
+  it('ブラウザに打ち切られた 3D の画面が戻ると、止めた景色も描き直す', () => {
+    const stop = start(false);
+    run(1);
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+    expect(draw).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
   it('体験が始まったら、描くのをやめて片付ける', () => {
     const stop = start(true);
     run(1);
@@ -219,6 +230,7 @@ describe('startLpScenery（R2・R3）', () => {
     expect(shown()).toBe(false);
     run(1);
     window.dispatchEvent(new Event('resize'));
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
     expect(draw).toHaveBeenCalledTimes(count);
   });
 

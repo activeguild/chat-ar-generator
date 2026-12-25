@@ -765,6 +765,7 @@ export function startAr360(THREE, config) {
   function showScenery(turning) {
     resize();
     stopScenery = startLpScenery({
+      canvas: $('gl'),
       image: () => skyMat.map,
       draw(angle) {
         lpSky.rotation.y = sky.rotation.y;
