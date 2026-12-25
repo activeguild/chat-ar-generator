@@ -94,7 +94,7 @@ describe('いま見ている向きにいちばん近い物（R3）', () => {
 
 describe('ヒントの出し方（R2〜R5）', () => {
   const FRAME = 1 / 50;
-  const OUT = 'まだ見つけていない物は、矢印のほうにあります';
+  const OUT = 'まだ見つけていない物は、矢印のほうです';
   const IN = 'まだ見つけていない物が、画面の中にあります';
   function setup(ordered = false) {
     const state = { visible: false, item: { id: 1 } as { id: number } | null };
@@ -144,7 +144,7 @@ describe('ヒントの出し方（R2〜R5）', () => {
 
   it('決めた順番のゲームでは「次に見つける物」と出す', () => {
     const { state, wait } = setup(true);
-    expect(wait(20.1)).toBe('次に見つける物は、矢印のほうにあります');
+    expect(wait(20.1)).toBe('次に見つける物は、矢印のほうです');
     state.visible = true;
     expect(wait(1)).toBe('次に見つける物が、画面の中にあります');
   });
