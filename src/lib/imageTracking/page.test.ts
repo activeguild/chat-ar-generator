@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { nestedScripts, preloads } from '../../../test/runtimeImports';
 import { type ImageTrackingConfig, parseImageTrackingConfig } from './config';
-import { IMAGE_TRACKING_HOW_TO, renderImageTrackingPage } from './page';
+import { renderImageTrackingPage } from './page';
 
 const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html');
+const HOW_TO =
+  '使い方「許可」を選ぶカメラを使うために要りますカメラを画像に向ける画像の上に AR が現れます';
 const embedded = (doc: Document) =>
   JSON.parse(doc.getElementById('ar-config')?.textContent ?? 'null');
 
@@ -23,7 +25,9 @@ describe('renderImageTrackingPage', () => {
     const guide = doc.getElementById('guide');
     expect(guide?.hasAttribute('hidden')).toBe(true);
     expect(guide?.querySelector('img')?.getAttribute('src')).toBe('./image-1-guide.png');
-    expect(guide?.textContent).toContain('画像にかざしてください');
+    expect(guide?.textContent).toContain('この画像を、枠の中に大きく映してください');
+    expect(guide?.querySelector('img')?.getAttribute('alt')).toBe('かざす画像');
+    expect(guide?.className).toBe('sound-bottom');
     // 映し方のコツは、初めは隠しておき、出たら読み上げられる所に入れる
     const tips = guide?.querySelector('#aimTips');
     expect(tips?.hasAttribute('hidden')).toBe(true);
@@ -46,6 +50,15 @@ describe('renderImageTrackingPage', () => {
     const doc = parse(renderImageTrackingPage(itConfig));
     expect(preloads(doc)).toContain('./three.core.js');
     expect(preloads(doc)).toEqual(nestedScripts('image-tracking.js'));
+  });
+
+  it('LP で選んだボタンの色・形と書体を、体験中にも使う', () => {
+    const { lp } = itConfig;
+    const body = parse(renderImageTrackingPage(itConfig)).body;
+    expect(body.className).toBe(`image-tracking lp-font-${lp.font} lp-btn-${lp.buttonRadius}`);
+    expect(body.getAttribute('style')).toBe(
+      `--lp-button: ${lp.buttonColor}; --lp-button-text: ${lp.buttonTextColor}`,
+    );
   });
 
   it('ライセンス・クレジットの表記は画面に出さない（ライセンスは 8thwall-licenses.txt で配る）', () => {
@@ -181,11 +194,11 @@ describe('renderImageTrackingPage', () => {
       const heart = { type: 'shape', shape: 'heart', color: '#FF0000', spin: false } as const;
       const parts = [...itConfig.parts, { ...heart, ...at, ...(info && { info }) }];
       const config = { ...itConfig, parts, lp: { ...itConfig.lp, blocks } };
-      return parse(renderImageTrackingPage(config)).querySelector('#start .small')?.textContent;
+      return parse(renderImageTrackingPage(config)).querySelector('#start .lp-how')?.textContent;
     };
-    expect(howTo()).toBe(IMAGE_TRACKING_HOW_TO);
+    expect(howTo()).toBe(HOW_TO);
     expect(howTo({ heading: 'りんご', text: '' })).toBe(
-      `${IMAGE_TRACKING_HOW_TO}「＋」の付いた物を押すと、説明が出ます。`,
+      `${HOW_TO}「＋」の付いた物を押す説明が出ます`,
     );
   });
 
@@ -202,19 +215,17 @@ describe('renderImageTrackingPage', () => {
       ];
       const features = { ...itConfig.features, ...(pickUp === undefined ? {} : { pickUp }) };
       const config = { ...itConfig, parts, features, lp: { ...itConfig.lp, blocks } };
-      return parse(renderImageTrackingPage(config)).querySelector('#start .small')?.textContent;
+      return parse(renderImageTrackingPage(config)).querySelector('#start .lp-how')?.textContent;
     };
-    const TAKE = '物を押すと、手に取って、なぞって回しながら見られます。';
-    const INFO = '「＋」の付いた物を押すと、説明が出ます。';
-    expect(howTo([heart], true)).toBe(IMAGE_TRACKING_HOW_TO + TAKE);
-    expect(howTo([photo], true)).toBe(IMAGE_TRACKING_HOW_TO + TAKE);
-    expect(howTo([{ ...heart, info }, photo], true)).toBe(
-      `${IMAGE_TRACKING_HOW_TO}「＋」の無い${TAKE}${INFO}`,
-    );
-    expect(howTo([{ ...heart, info }, text], true)).toBe(IMAGE_TRACKING_HOW_TO + INFO);
-    expect(howTo([text], true)).toBe(IMAGE_TRACKING_HOW_TO);
-    expect(howTo([heart], false)).toBe(IMAGE_TRACKING_HOW_TO);
-    expect(howTo([heart])).toBe(IMAGE_TRACKING_HOW_TO);
+    const TAKE = '物を押す手に取って、なぞって回しながら見られます';
+    const INFO = '「＋」の付いた物を押す説明が出ます';
+    expect(howTo([heart], true)).toBe(HOW_TO + TAKE);
+    expect(howTo([photo], true)).toBe(HOW_TO + TAKE);
+    expect(howTo([{ ...heart, info }, photo], true)).toBe(`${HOW_TO}「＋」の無い${TAKE}${INFO}`);
+    expect(howTo([{ ...heart, info }, text], true)).toBe(HOW_TO + INFO);
+    expect(howTo([text], true)).toBe(HOW_TO);
+    expect(howTo([heart], false)).toBe(HOW_TO);
+    expect(howTo([heart])).toBe(HOW_TO);
   });
 
   it('使い方の部品には画像トラッキングの使い方を出す', () => {
@@ -223,9 +234,9 @@ describe('renderImageTrackingPage', () => {
       lp: { ...itConfig.lp, blocks: [...itConfig.lp.blocks, { type: 'howTo' }] },
     };
     const doc = parse(renderImageTrackingPage(config));
-    expect(doc.querySelector('#start .small')?.textContent).toBe(IMAGE_TRACKING_HOW_TO);
-    expect(IMAGE_TRACKING_HOW_TO).toContain('カメラ');
-    expect(IMAGE_TRACKING_HOW_TO).not.toContain('傾き');
+    expect(doc.querySelector('#start .lp-how')?.textContent).toBe(HOW_TO);
+    // 傾きセンサーは使わない。パソコンでは体験できないので、押すと開く欄も出さない
+    expect(doc.querySelector('.lp-how details')).toBeNull();
   });
 
   it('「ぼかした背景」には、かざす画像をぼかして敷く', () => {

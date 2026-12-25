@@ -70,14 +70,18 @@ describe('見つけた物の一覧（find-game-list.md）', () => {
 
   it('見つけた数を押せるボタンにし、一覧を閉じた状態で置く', () => {
     const page = doc(renderAr360Page(game()));
-    const count = page.querySelector('.hud-top .count > button#count');
+    const count = page.querySelector('.hud-top .status > button#count');
     expect(count?.textContent).toBe('見つけた 0 / 3');
+    expect(count?.querySelector('.icon-list')?.getAttribute('aria-hidden')).toBe('true');
     expect(count?.getAttribute('type')).toBe('button');
     expect(count?.getAttribute('aria-haspopup')).toBe('dialog');
     const list = page.querySelector('dialog#foundList');
     expect(list?.hasAttribute('open')).toBe(false);
     expect(list?.getAttribute('aria-labelledby')).toBe('foundHeading');
-    expect(page.getElementById('foundClose')?.textContent).toBe('閉じる');
+    const close = page.getElementById('foundClose');
+    expect(close?.getAttribute('aria-label')).toBe('閉じる');
+    expect(close?.className).toBe('btn-close');
+    expect(close?.hasAttribute('autofocus')).toBe(true);
   });
 
   it('見つけるゲームが OFF・見つけた数を出さないときは置かない', () => {

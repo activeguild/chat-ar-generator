@@ -17,14 +17,14 @@ export function foundListView(config: Ar360Config): string {
     const order = hasFindOrder(config) ? `${i + 1}. ` : '';
     const name = escapeHtml(order + (label || SHAPE_NAMES[shape]));
     const first = covers ? `${order}？` : name;
-    return `  <li data-item="${i}" data-name="${name}"><span class="found-mark" aria-hidden="true"></span><span class="found-name">${first}</span><span class="found-state">まだ</span></li>\n`;
+    return `  <li data-item="${i}" data-name="${name}"><span class="found-mark" aria-hidden="true"><i class="icon icon-check"></i></span><span class="found-name">${first}</span><span class="found-state">まだ</span></li>\n`;
   });
   // Safari は list-style: none の一覧を、role が無いと一覧として読み上げない
-  return `<dialog id="foundList" aria-labelledby="foundHeading"><div class="found-box">
+  return `<dialog id="foundList" aria-labelledby="foundHeading"><div class="panel found-box">
+<button class="btn-close" id="foundClose" type="button" aria-label="閉じる" autofocus><i class="icon icon-close" aria-hidden="true"></i></button>
 <h2 id="foundHeading"></h2>
 <ul role="list">
 ${rows.join('')}</ul>
-<button id="foundClose" type="button" autofocus>閉じる</button>
 </div></dialog>
 `;
 }

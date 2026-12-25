@@ -443,7 +443,7 @@ describe('EditorOverlay', () => {
     stubMatchMedia(true);
     setup({ config: itConfig, target: 'lp' });
     expect(frame().title).toBe('LP のキャンバス');
-    expect(frame().getAttribute('srcdoc')).toContain('<body class="image-tracking">');
+    expect(frame().getAttribute('srcdoc')).toContain('<body class="image-tracking ');
     expect(shown().lp).toEqual(itConfig.lp);
     expect(screen.getByRole('navigation', { name: '部品の一覧' })).toBeInTheDocument();
   });
