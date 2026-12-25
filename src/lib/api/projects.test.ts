@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { IMAGE_MESSAGES } from '../ar360/images';
 import { fitImage } from '../images/fitImage';
 import { makePanoramaPreview } from '../images/panoramaPreview';
+import { readImageColors } from '../images/readImageColors';
 import {
   ApiError,
   addImage,
@@ -24,6 +25,7 @@ import {
 
 vi.mock('../images/fitImage', () => ({ fitImage: vi.fn(async (file: File) => file) }));
 vi.mock('../images/panoramaPreview', () => ({ makePanoramaPreview: vi.fn(async () => null) }));
+vi.mock('../images/readImageColors', () => ({ readImageColors: vi.fn(async () => null) }));
 
 function stubFetch(response: Response | Error | DOMException) {
   const fetchMock = vi.fn<typeof fetch>();
@@ -163,6 +165,37 @@ describe('projects API', () => {
     // 作れなかったときは、画像だけを送る
     make.mockResolvedValue(null);
     expect(await sent(() => uploadImage('p1', file, null, 'background'))).toBeNull();
+  });
+
+  it('会話で送る画像の主な色を読み取って一緒に送る。360 度背景のカード・動画・声・編集画面では読み取らない（image-colors.md の R1）', async () => {
+    const colors = { main: [{ color: '#D7263D', share: 100 }] };
+    const read = vi.mocked(readImageColors).mockResolvedValue(colors);
+    const small = new File(['small'], 'small.png');
+    vi.mocked(fitImage).mockResolvedValue(small);
+    const file = new File(['x'], 'a.png');
+    const sent = async (run: () => Promise<unknown>) => {
+      const fetchMock = stubFetch(Response.json({ project }));
+      await run();
+      const body = fetchMock.mock.calls[0]?.[1]?.body as FormData;
+      return body.get('colors');
+    };
+    expect(await sent(() => uploadImage('p1', file, null, 'background'))).toBe(
+      JSON.stringify(colors),
+    );
+    expect(await sent(() => uploadImage('p1', file, 'toolu_1', 'lp'))).toBe(JSON.stringify(colors));
+    expect(await sent(() => uploadImage('p1', file, 'toolu_1', 'target'))).toBe(
+      JSON.stringify(colors),
+    );
+    // 縮めた後の、実際に送る画像から読む
+    expect(read.mock.calls).toEqual([[small], [small], [small]]);
+    for (const purpose of ['background', 'video', 'audio'] as const) {
+      expect(await sent(() => uploadImage('p1', file, 'toolu_1', purpose))).toBeNull();
+    }
+    expect(await sent(() => addImage('p1', file, 'lp'))).toBeNull();
+    expect(read).toHaveBeenCalledTimes(3);
+
+    read.mockResolvedValue(null);
+    expect(await sent(() => uploadImage('p1', file, 'toolu_1', 'lp'))).toBeNull();
   });
 
   it('画像は使い道の上限に縮めたものを送り、粗い画像もそこから作る（upload-auto-fit.md の R1）', async () => {

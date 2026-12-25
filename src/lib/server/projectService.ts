@@ -17,6 +17,7 @@ import { type ClaudeCodeSdk, runClaudeCodeTurn } from '../chat/claudeCode';
 import type { EditTarget } from '../chat/edit';
 import { configError } from '../chat/setConfig';
 import { awaitingStart, copyBubble, copyNotice, exampleBubble, ideaBubble } from '../chat/start';
+import type { ImageColors } from '../images/imageColors';
 import { imageInfo } from '../images/imageInfo';
 import { jpegOrientation, orientedSize } from '../images/jpegOrientation';
 import { targetUpload } from '../imageTracking/assets';
@@ -420,13 +421,14 @@ export function createProjectService(options: ServiceOptions) {
     /**
      * 画像を保存し、Claude に伝える。questionId は画像のカードから送ったときの質問の ID（カードの用途の上限で受け付ける）。
      * チャット欄の「画像を添付」からなら null（360 度背景の上限で受け付け、用途は Claude が聞く）。
-     * preview はブラウザが作った粗い画像
+     * preview はブラウザが作った粗い画像、colors はブラウザが読み取った主な色
      */
     upload(
       id: string,
       data: Buffer,
       questionId: string | null = null,
       preview: Buffer | null = null,
+      colors: ImageColors | null = null,
     ): Promise<ServiceResult<{ project: ProjectView }>> {
       return locked(id, async () => {
         const loaded = await loadForTurn(id);
@@ -453,7 +455,8 @@ export function createProjectService(options: ServiceOptions) {
         // 動画・声は上で返したので、ここに来るのは画像の用途だけ
         const saved = await saveImage(record, data, purpose as ImagePurpose | 'target', preview);
         if (!saved.ok) return saved;
-        const { image, uploads } = saved.value;
+        const image = colors === null ? saved.value.image : { ...saved.value.image, colors };
+        const uploads = [...record.uploads, image];
         const project = await advance(
           { ...record, uploads },
           { kind: 'upload', image, questionId },
