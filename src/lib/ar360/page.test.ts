@@ -766,6 +766,14 @@ describe('renderAr360Page のクリアのメッセージ（R27）', () => {
       ]);
     });
 
+    it('撮影ボタンが無ければ、共有と「もう一度遊ぶ」だけを持つ', () => {
+      const doc = withShares(['友だちに教える'], { ui: { ...config.ui, photo: 'none' } });
+      expect(Array.from(doc.querySelectorAll('.done-actions > button')).map((e) => e.id)).toEqual([
+        'doneShare',
+        'doneReplay',
+      ]);
+    });
+
     it('LP に共有ボタンが無ければ、ボタンも案内も置かない（R6）', () => {
       const doc = withShares([]);
       expect(doc.getElementById('doneReplay')).not.toBeNull();

@@ -598,6 +598,26 @@ export function startDoneShare(resized) {
   };
 }
 
+/**
+ * クリアのカードの案内（コードのコピー・共有）をまとめて使えるようにし、両方を消す関数を返す。
+ * クリップボードの中身は 1 つなので、一方を押したら、もう一方の「コピーしました」を消す
+ */
+export function startDoneNotes(resized) {
+  const clearCopyNote = startDoneCode(resized);
+  const clearShareNote = startDoneShare(resized);
+  const clearOnClick = (id, clearNote) =>
+    document.getElementById(id)?.addEventListener('click', () => {
+      clearNote();
+      resized();
+    });
+  clearOnClick('doneCopy', clearShareNote);
+  clearOnClick('doneShare', clearCopyNote);
+  return () => {
+    clearCopyNote();
+    clearShareNote();
+  };
+}
+
 export function startAr360(THREE, config) {
   const $ = (id) => document.getElementById(id);
   // 体験中の画面の部品は設定で出さないことがあるため、無い部品への操作は何もしない
@@ -2000,14 +2020,9 @@ export function startAr360(THREE, config) {
     fitDoneCard();
     doneMovedAt = performance.now();
   }
-  const clearCopyNote = startDoneCode(noteChanged);
-  const clearShareNote = startDoneShare(noteChanged);
-  // クリップボードの中身は 1 つなので、もう一方の「コピーしました」を残さない
-  on('doneCopy', 'click', clearShareNote);
-  on('doneShare', 'click', clearCopyNote);
+  const clearDoneNotes = startDoneNotes(noteChanged);
   function openDoneCard() {
-    clearCopyNote();
-    clearShareNote();
+    clearDoneNotes();
     // 操作をしまうとフォーカスが外れるので、先に控える
     const before = document.activeElement;
     doneCard.hidden = false;

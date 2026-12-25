@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { startDoneShare } from '../../../runtime/ar360.js';
+import { startDoneNotes, startDoneShare } from '../../../runtime/ar360.js';
 
 const share = vi.fn();
 const writeText = vi.fn();
@@ -90,5 +90,55 @@ describe('startDoneShare（クリアのカードから送る。docs/specs/find-g
   it('共有ボタンの無いカードでは何もしない（R6）', () => {
     document.body.innerHTML = '';
     expect(startDoneShare(resized)).not.toThrow();
+  });
+});
+
+describe('startDoneNotes（コードのコピーと共有の案内。R4・R5）', () => {
+  const copied = () => document.getElementById('doneCopied') as HTMLElement;
+  const copy = async () => {
+    (document.getElementById('doneCopy') as HTMLElement).click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  };
+  beforeEach(() => {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<strong id="doneCode">AKI-2026</strong><button id="doneCopy" type="button">コピー</button><p id="doneCopied" role="status"></p>',
+    );
+    setNavigator('share', undefined);
+  });
+
+  it('後から押した方の案内だけを残す', async () => {
+    startDoneNotes(resized);
+    await copy();
+    expect([copied().textContent, note().textContent]).toEqual(['コピーしました', '']);
+    await press();
+    expect([copied().textContent, note().textContent]).toEqual(['', 'URLをコピーしました']);
+    await copy();
+    expect([copied().textContent, note().textContent]).toEqual(['コピーしました', '']);
+    expect(writeText.mock.calls).toEqual([['AKI-2026'], [url()], ['AKI-2026']]);
+  });
+
+  it('共有シートを開けて案内が出ないときも、もう一方の案内を消してから収め直す', async () => {
+    setNavigator('share', share);
+    startDoneNotes(resized);
+    await copy();
+    const shown: (string | null)[] = [];
+    resized.mockImplementation(() => shown.push(copied().textContent));
+    await press();
+    expect(shown.at(-1)).toBe('');
+  });
+
+  it('返した関数で、両方の案内を消せる', async () => {
+    const clearNotes = startDoneNotes(resized);
+    await copy();
+    copied().textContent = 'コピーしました';
+    note().textContent = 'URLをコピーしました';
+    clearNotes();
+    expect([copied().textContent, note().textContent]).toEqual(['', '']);
+  });
+
+  it('どちらのボタンも無いカードでは何もしない', () => {
+    document.body.innerHTML = '';
+    expect(startDoneNotes(resized)).not.toThrow();
   });
 });

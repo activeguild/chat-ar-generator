@@ -496,11 +496,25 @@ describe('LpInspector', () => {
       expect(screen.getByText(NOTE)).toBeInTheDocument();
     });
 
-    it('クリアのメッセージが無い作品・共有ボタンでない部品には添えない', () => {
-      const { unmount } = render(<Harness initial={shares} startSelected={1} />);
-      expect(screen.queryByText(NOTE)).toBeNull();
-      unmount();
-      render(<Harness initial={shares} startSelected={0} />);
+    it.each([
+      ['クリアのメッセージが無い作品', shares, 1],
+      [
+        'クリアのメッセージを「なし」にした作品',
+        {
+          ...cleared,
+          features: { ...cleared.features, completion: { type: 'none' as const } },
+        },
+        1,
+      ],
+      ['共有ボタンでない部品', cleared, 0],
+      [
+        '画像トラッキング',
+        { ...itConfig, lp: { ...itConfig.lp, blocks: shares.lp.blocks } } as ArConfig,
+        1,
+      ],
+    ])('%sには添えない', (_, initial, startSelected) => {
+      render(<Harness initial={initial} startSelected={startSelected} />);
+      expect(screen.getByRole('group', { name: /番目: / })).toBeInTheDocument();
       expect(screen.queryByText(NOTE)).toBeNull();
     });
   });
