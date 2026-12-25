@@ -440,6 +440,19 @@ export function hasWalkedUp(object, viewer, startDist) {
 }
 
 /**
+ * 見つけるゲームで、押した所の物の番号（無ければ null）。exact は形に当たった物、mark は「＋」に当たった物、
+ * near・nearMark は、まわりのゆとりまで見て選ぶ関数。waiting は、まだ答えていない（いま見つけられる）物か。
+ * 見つけ終えた物の「＋」が、奥や隣のまだ見つけていない物に重なっても、その物を見つけられるようにする
+ */
+export function aimInGame({ exact, mark, near, nearMark, waiting }) {
+  if (exact !== null && waiting(exact)) return exact;
+  if (mark !== null) return mark;
+  if (exact !== null) return exact;
+  const close = near();
+  return close !== null && waiting(close) ? close : (nearMark() ?? close);
+}
+
+/**
  * 「歩いて近づく」で、いま見つけたことにするか。順番があるときは、順番が来てから近づいた物だけにする
  * （前の物を見つけた所が次の物のそばだと、触らないうちに次々と見つかって、順に見てもらえない）
  */
@@ -1851,6 +1864,15 @@ export function startAr360(THREE, config) {
   // 説明の印を先に見る（いつも手前に見えるので）。印のまわりのゆとりは、物そのものを押したときには使わない
   function aimWithMarks(x, y) {
     const marked = infos.markAt(x, y, 0);
+    if (explains && features.findGame) {
+      return aimInGame({
+        exact: pick(x, y),
+        mark: marked?.index ?? null,
+        near: () => aimAt(x, y),
+        nearMark: () => infos.markAt(x, y, INFO_TOUCH_MARGIN)?.index ?? null,
+        waiting: (i) => !items[i].found && !items[i].missed && isTurn(items[i]),
+      });
+    }
     if (marked) return marked.index;
     const exact = explains ? pick(x, y) : null;
     if (exact !== null) return exact;
@@ -2044,7 +2066,8 @@ export function startAr360(THREE, config) {
       infos.isOpen() ||
       photoBusy ||
       document.body.classList.contains('photo-counting');
-    const text = findHint.step(dt, busy);
+    // 説明のカードに、別の物を指す矢印を重ねない
+    const text = findHint.step(dt, busy, infos.isOpen());
     if (text === hintGuide) return;
     hintGuide = text;
     // 撮影の失敗の文は、出し終わるときに案内へ戻るので、途中で消さない
