@@ -71,6 +71,84 @@
   border-radius: rem($radius-button);
 }
 
+// 物の揺れ方の見本。印の下の端を床に見立てて動かす。
+// 幅と速さは 360 度・画像トラッキングの動きに近い、共通の 1 種類（docs/specs/motion-choice-samples.md の決定 4）
+.motion {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  padding-bottom: rem($spacing-sm);
+  border-radius: rem($radius-button);
+  background: $color-tint;
+  color: $color-tint-text;
+
+  > svg {
+    width: 25%;
+    height: auto;
+    transform-origin: 50% 100%;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .motion > svg {
+    &[data-motion="float"] {
+      animation: motion-float 1.8s ease-in-out infinite alternate;
+    }
+
+    // 上がるときは減速、下がるときは加速して、底で跳ね返って見える
+    &[data-motion="bounce"] {
+      animation: motion-bounce 0.5s cubic-bezier(0.33, 0.67, 0.67, 1) infinite alternate;
+    }
+
+    &[data-motion="sway"] {
+      animation: motion-sway 1.2s ease-in-out infinite alternate;
+    }
+
+    &[data-motion="pulse"] {
+      animation: motion-pulse 1s ease-in-out infinite alternate;
+    }
+
+    // 答えを送った後（inert）は止める
+    &:is([inert] *) {
+      animation-play-state: paused;
+    }
+  }
+
+  @keyframes motion-float {
+    from {
+      transform: translateY(-10%);
+    }
+
+    to {
+      transform: translateY(-35%);
+    }
+  }
+
+  @keyframes motion-bounce {
+    to {
+      transform: translateY(-35%);
+    }
+  }
+
+  @keyframes motion-sway {
+    from {
+      transform: rotate(-15deg);
+    }
+
+    to {
+      transform: rotate(15deg);
+    }
+  }
+
+  @keyframes motion-pulse {
+    to {
+      transform: scale(1.25);
+    }
+  }
+}
+
 // 環境音の見本。上に「聞く」のボタンを重ねる。絵が無いので、1 列に並ぶ狭い画面でも高くしない
 .sound {
   display: block;

@@ -15,6 +15,7 @@ import { MAX_BLOCKS } from '../ar360/editing';
 import { textProblem } from '../ar360/readability';
 import type { ImageTrackingConfig } from '../imageTracking/config';
 import { canPickUp, hasPartInfo, MAX_PARTS } from '../imageTracking/config';
+import { canMove } from './partMotion';
 
 /** 「次に頼めること」の案。label はボタンの文字、text は押すと入力欄に入る文（docs/specs/next-requests.md） */
 export type NextRequest = { label: string; text: string };
@@ -52,6 +53,10 @@ const SCENE = {
 const LAYOUT = {
   label: '物の並べ方を変える',
   text: '置いた物の並べ方を変えたいです。合う並べ方の候補を見せてください。',
+};
+const MOTION = {
+  label: '物に動きを付ける',
+  text: '置いた物に、揺れたり弾んだりする動きを付けたいです。合う動きの候補を見せてください。',
 };
 const LP_ENTRANCE = {
   label: '開始画面に動きを付ける',
@@ -162,6 +167,7 @@ function ar360Rules(config: Ar360Config): Rule[] {
     [wantsHeadingMark(lp), LP_HEADING_MARK],
     [wantsPattern(lp), LP_PATTERN],
     [!objects.some((o) => o.glow), GLOW],
+    [objects.every((o) => (o.motion ?? 'float') === 'float'), MOTION],
     [objects.length > 1 && layout.type !== 'manual', LAYOUT],
     [true, SCENE],
   ];
@@ -171,6 +177,7 @@ function imageTrackingRules(config: ImageTrackingConfig): Rule[] {
   const { target, lp, features, parts } = config;
   const { ambient, fireworks, tap } = features;
   const linked = parts.some((p) => p.type === 'link' || (p.type === 'card' && p.links.length > 0));
+  const movable = parts.filter(canMove);
   const explains = parts.some((p) => ['shape', 'image', 'text'].includes(p.type));
   return [
     [lacksBlock(lp, 'logo'), LOGO],
@@ -182,6 +189,7 @@ function imageTrackingRules(config: ImageTrackingConfig): Rule[] {
     [ambient.type === 'none', AMBIENT],
     [!fireworks, FIREWORKS],
     [tap === undefined || tap.type === 'none', TAP],
+    [movable.length > 0 && movable.every((p) => (p.motion ?? 'still') === 'still'), MOTION],
     [!lpMoves(lp), LP_ENTRANCE],
     [goMotion(lp) === null, LP_BUTTON_MOTION],
     [wantsHeadingMark(lp), LP_HEADING_MARK],

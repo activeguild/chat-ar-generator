@@ -2,7 +2,8 @@ import type { ImageTrackingPart } from '../imageTracking/config';
 import { partName } from '../imageTracking/editing';
 import { alike, type Keepable, placeOf, surePairs } from './partPairs';
 
-const canMove = (part: ImageTrackingPart): part is Keepable =>
+/** 出た後の動きを付けられる部品か（docs/specs/part-motion.md） */
+export const canMove = (part: ImageTrackingPart): part is Keepable =>
   part.type === 'shape' || part.type === 'image' || part.type === 'text' || part.type === 'link';
 
 /**
