@@ -14,6 +14,7 @@ import * as ambientParts from './ambient.js';
 import { createPlayback } from './come-back.js';
 import { createContextGuard } from './context-lost.js';
 import { createFireworks } from './firework-shapes.js';
+import { startLpCompare } from './lp-compare.js';
 import { startLpCountdown } from './lp-countdown.js';
 import { revealOnScroll } from './lp-scroll-in.js';
 import { startLpShare } from './lp-share.js';
@@ -158,6 +159,7 @@ export function startImageTracking(THREE, config) {
     if (showOnPc) void startOpenOnPhone({ target: `./${file}` });
     else void startOpenOnPhone();
   }
+  startLpCompare();
   startLpCountdown();
 
   if (editor?.mode === 'lp') {

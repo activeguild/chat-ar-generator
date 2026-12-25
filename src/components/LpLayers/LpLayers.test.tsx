@@ -10,7 +10,7 @@ import { draftErrors } from '../../lib/ar360/editing';
 import type { UploadedImage } from '../../lib/projects/types';
 import { FoldProvider } from '../FoldGroup/FoldGroup';
 import { LpInspector } from '../LpInspector/LpInspector';
-import { BLOCK_NAMES, LpLayers } from './LpLayers';
+import { BLOCK_NAMES, blockSummary, LpLayers } from './LpLayers';
 
 let latest: ArConfig = editConfig;
 let latestSelected: number | null = null;
@@ -137,6 +137,7 @@ describe('LpLayers', () => {
       callout: 'お知らせの枠',
       lineup: '紹介の一覧',
       stats: '数字',
+      compare: '見比べる写真',
     });
   });
 
@@ -211,6 +212,7 @@ describe('LpLayers', () => {
       'お知らせの枠',
       '紹介の一覧',
       '数字',
+      '見比べる写真',
     ]);
     expect(kind).toHaveValue('text');
     await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
@@ -319,6 +321,49 @@ describe('LpLayers', () => {
     expect(screen.getByRole('button', { name: '数字: 0' })).toHaveAttribute('aria-pressed', 'true');
     const types = latest.lp.blocks.map((b) => b.type);
     expect(types.indexOf('stats')).toBe(types.indexOf('button') - 1);
+  });
+
+  it('見比べる写真を足すと、開始ボタンの前に出て、一覧に 2 つの名前を添える（lp-compare.md の R5）', async () => {
+    render(<Harness />);
+    await userEvent.selectOptions(screen.getByLabelText('足す部品'), 'compare');
+    await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
+    expect(screen.getByRole('button', { name: '見比べる写真: 前・後' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const types = latest.lp.blocks.map((b) => b.type);
+    expect(types.indexOf('compare')).toBe(types.indexOf('button') - 1);
+  });
+
+  it('見比べる写真の名前が片方だけならそれを、どちらも無ければ部品の名前だけを出す（lp-compare.md の R5）', () => {
+    const block = {
+      type: 'compare',
+      before: 'image-1.jpg',
+      beforeLabel: ' ',
+      after: 'image-2.png',
+      afterLabel: '今',
+      shape: 'wide',
+      caption: '',
+    } as const;
+    expect(blockSummary(block)).toBe('見比べる写真: 今');
+    expect(blockSummary({ ...block, afterLabel: '' })).toBe('見比べる写真');
+  });
+
+  it('LP に使える画像が無いとき、見比べる写真はアップロードした画像を 2 回置いて始める（lp-compare.md の R5）', async () => {
+    const onUpload = vi.fn(async () => ({ file: 'image-3.png', width: 9, height: 9, bytes: 1 }));
+    render(<Harness uploads={[editUploads[0] as UploadedImage]} onUpload={onUpload} />);
+    await userEvent.selectOptions(screen.getByLabelText('足す部品'), 'compare');
+    await userEvent.upload(
+      screen.getByLabelText('足す画像をアップロード'),
+      new File(['x'], 'a.png', { type: 'image/png' }),
+    );
+    await vi.waitFor(() =>
+      expect(latest.lp.blocks[2]).toMatchObject({
+        type: 'compare',
+        before: 'image-3.png',
+        after: 'image-3.png',
+      }),
+    );
   });
 
   it('写真の並びを足すと、開始ボタンの前に出て、一覧に枚数を添える（lp-photos.md の R4）', async () => {

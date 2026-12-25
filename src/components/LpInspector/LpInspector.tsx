@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ImageOff, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeftRight, ArrowUp, ImageOff, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { type ArConfig, isImageTracking } from '../../lib/ar/config';
 import { buttonMotionSample, headingMarkSample } from '../../lib/ar/lpAccentSamples';
@@ -415,6 +415,12 @@ const CALLOUT_LOOK_NAMES = [
   { value: 'filled', label: '塗りつぶし' },
 ] as const;
 
+const COMPARE_SHAPE_NAMES = [
+  { value: 'wide', label: '横長' },
+  { value: 'square', label: '正方形' },
+  { value: 'tall', label: '縦長' },
+] as const;
+
 const BADGE_LOOK_NAMES = [
   { value: 'filled', label: '塗りつぶし' },
   { value: 'line', label: '枠線' },
@@ -552,6 +558,18 @@ function BlockFields({
     case 'photos':
       return (
         <PhotosFields
+          block={block}
+          uploads={uploads}
+          errors={errors}
+          onChange={onChange}
+          onUpload={onUpload}
+        />
+      );
+    case 'compare':
+      return (
+        <CompareFields
+          // 写真の欄は送信に失敗した理由を覚えているので、別の部品に持ち越さない
+          key={index}
           block={block}
           uploads={uploads}
           errors={errors}
@@ -970,6 +988,86 @@ function PhotosFields({
         <Plus size={16} aria-hidden="true" />
         写真を足す
       </Button>
+    </>
+  );
+}
+
+type CompareBlock = Extract<LpBlock, { type: 'compare' }>;
+
+function CompareFields({
+  block,
+  uploads,
+  errors,
+  onChange,
+  onUpload,
+}: {
+  block: CompareBlock;
+  uploads: UploadedImage[];
+  errors: (key: string) => string[];
+  onChange: (block: CompareBlock) => void;
+  onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
+}) {
+  return (
+    <>
+      <div className={styles.pair}>
+        <ImagePicker
+          label="左の写真"
+          purpose="lp"
+          uploads={uploads}
+          value={block.before}
+          onUpload={onUpload}
+          onChange={(before) => onChange({ ...block, before })}
+        />
+        <TextField
+          label="左の名前（10 文字まで。空でもよい）"
+          value={block.beforeLabel}
+          errors={errors('beforeLabel')}
+          onChange={(beforeLabel) => onChange({ ...block, beforeLabel })}
+        />
+      </div>
+      <div className={styles.pair}>
+        <ImagePicker
+          label="右の写真"
+          purpose="lp"
+          uploads={uploads}
+          value={block.after}
+          onUpload={onUpload}
+          onChange={(after) => onChange({ ...block, after })}
+        />
+        <TextField
+          label="右の名前（10 文字まで。空でもよい）"
+          value={block.afterLabel}
+          errors={errors('afterLabel')}
+          onChange={(afterLabel) => onChange({ ...block, afterLabel })}
+        />
+      </div>
+      <Button
+        variant="soft"
+        onClick={() =>
+          onChange({
+            ...block,
+            before: block.after,
+            beforeLabel: block.afterLabel,
+            after: block.before,
+            afterLabel: block.beforeLabel,
+          })
+        }
+      >
+        <ArrowLeftRight size={16} aria-hidden="true" />
+        左右を入れ替える
+      </Button>
+      <SelectField
+        label="枠の形"
+        value={block.shape}
+        options={COMPARE_SHAPE_NAMES}
+        onChange={(shape) => onChange({ ...block, shape })}
+      />
+      <TextField
+        label="説明（40 文字まで。空でもよい）"
+        value={block.caption}
+        errors={errors('caption')}
+        onChange={(caption) => onChange({ ...block, caption })}
+      />
     </>
   );
 }

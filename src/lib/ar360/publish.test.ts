@@ -35,6 +35,7 @@ const RUNTIME = [
   'share-url.js',
   'spark-points.js',
   'wake-lock.js',
+  'lp-compare.js',
   'lp-countdown.js',
   'lp-scroll-in.js',
   'lp-share.js',
@@ -89,6 +90,7 @@ beforeEach(async () => {
   await writeFile(join(sources.runtimeDir, 'share-url.js'), 'share-url');
   await writeFile(join(sources.runtimeDir, 'spark-points.js'), 'spark-points');
   await writeFile(join(sources.runtimeDir, 'wake-lock.js'), 'wake-lock');
+  await writeFile(join(sources.runtimeDir, 'lp-compare.js'), 'lp-compare');
   await writeFile(join(sources.runtimeDir, 'lp-countdown.js'), 'lp-countdown');
   await writeFile(join(sources.runtimeDir, 'lp-scroll-in.js'), 'lp-scroll-in');
   await writeFile(join(sources.runtimeDir, 'lp-share.js'), 'lp-share');
@@ -211,6 +213,7 @@ describe('publishAr360', () => {
       'frame-pace.js',
       'index.html',
       'look-hint.js',
+      'lp-compare.js',
       'lp-countdown.js',
       'lp-scroll-in.js',
       'lp-share.js',

@@ -20,6 +20,7 @@ import { burstAxes, createFireworks, RISE_SECONDS, riseDirection } from './firew
 import { startFoundList } from './found-list.js';
 import { createFramePace } from './frame-pace.js';
 import { createLookHint } from './look-hint.js';
+import { startLpCompare } from './lp-compare.js';
 import { startLpCountdown } from './lp-countdown.js';
 import { keepStill, startLpScenery } from './lp-scenery.js';
 import { revealOnScroll } from './lp-scroll-in.js';
@@ -673,6 +674,7 @@ export function startAr360(THREE, config) {
     startLpShare();
     void startOpenOnPhone();
   }
+  startLpCompare();
   startLpCountdown();
   // 編集画面へ、選んだ部品・動かしたオブジェクト・見ていた向きを知らせる
   function tellEditor(message) {
