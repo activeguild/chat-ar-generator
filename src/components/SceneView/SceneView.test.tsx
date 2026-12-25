@@ -33,7 +33,8 @@ function Harness() {
   );
 }
 
-const frame = () => document.querySelector('iframe') as HTMLIFrameElement;
+/** 触れるほうのページ（直した後は、描き終わるまで前のページも残っている） */
+const frame = () => document.querySelector('iframe:not([inert])') as HTMLIFrameElement;
 /** 3D ビューのページに埋め込んだ最初の状態 */
 function embedded() {
   const html = frame().getAttribute('srcdoc') as string;
@@ -336,6 +337,20 @@ describe('SceneView', () => {
       expect(experience().editor.selected).toBe(4);
     });
 
+    it('設定を直したら、描き終えるまで前のページを残す（editor-steady-view.md）。前のページからの知らせは受け取らない', async () => {
+      await open();
+      post(from({ type: 'drawn' }));
+      const before = frame();
+      act(() => changeOutside({ ...editConfig, title: '別' }));
+      expect(Array.from(document.querySelectorAll('iframe'))).toEqual([before, frame()]);
+      expect(before).not.toBe(frame());
+      post(from({ type: 'select', index: 1 }), before.contentWindow);
+      expect(latestSelection).toBeNull();
+      post(from({ type: 'drawn' }));
+      expect(Array.from(document.querySelectorAll('iframe'))).toEqual([frame()]);
+      expect(experience().title).toBe('別');
+    });
+
     it('同じ物を選び直したときも送る（見回した後に、もう一度そちらを向けるように）', async () => {
       const spy = await open();
       act(() => selectOutside({ kind: 'object', index: 2 }));
@@ -353,8 +368,9 @@ describe('SceneView', () => {
     });
 
     it('3D をドラッグして選んだ分も、向きは変えない', async () => {
-      const spy = await open();
+      await open();
       post(from({ type: 'move', index: 1, azimuth: 90, height: 1 }));
+      const spy = spyFrame();
       post(from({ type: 'ready' }));
       expect(spy.mock.calls.at(-1)?.[0]).toMatchObject({ type: 'select', index: 1, turn: false });
     });

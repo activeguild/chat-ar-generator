@@ -2,7 +2,7 @@
 // image-tracking.js のプレビュー（机に置いたかざす画像）が、編集画面のときだけ読み込む。
 // チャット画面とは postMessage でやりとりする:
 //   受け取る: { source: 'image-tracking-editor-host', type: 'state', selected, mode }
-//   送る:     { source: 'image-tracking-editor', type: 'ready' | 'select' | 'transform' | 'mode' | 'orbit', ... }
+//   送る:     { source: 'image-tracking-editor', type: 'ready' | 'select' | 'transform' | 'mode' | 'orbit' | 'drawn', ... }
 // 位置はかざす画像の中心が原点で、画像の幅を 1 とする（x は右・y は上・z は画像の面から手前）。
 import { TransformControls } from './TransformControls.js';
 
@@ -236,6 +236,8 @@ export function startPartsEditor({ THREE, editor, scene, camera, canvas, anchor,
   attach();
   tell({ type: 'ready' });
 
+  let drawn = false;
+
   return {
     pointerdown,
     update() {
@@ -244,6 +246,12 @@ export function startPartsEditor({ THREE, editor, scene, camera, canvas, anchor,
     },
     orbit(view) {
       tell({ type: 'orbit', ...view });
+    },
+    /** 画像を読み終えて描いた。直す前のページと入れ替える合図（docs/specs/editor-steady-view.md） */
+    drawn() {
+      if (drawn) return;
+      drawn = true;
+      tell({ type: 'drawn' });
     },
   };
 }

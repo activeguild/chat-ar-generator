@@ -42,7 +42,8 @@ function setup(overrides: Partial<Props> = {}) {
   return { props, ...view };
 }
 
-const frame = () => document.querySelector('iframe') as HTMLIFrameElement;
+/** 触れるほうのページ（直した後は、描き終わるまで前のページも残っている） */
+const frame = () => document.querySelector('iframe:not([inert])') as HTMLIFrameElement;
 /** キャンバスに渡している設定（srcdoc の中の JSON） */
 function shown() {
   const html = frame().getAttribute('srcdoc') as string;
@@ -1588,6 +1589,121 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     // 右の欄や上のボタンから直したときは預からない
     await userEvent.click(undo());
     expect(dialog).not.toHaveFocus();
+  });
+
+  it('前のページを残している間も、フォーカスとキーは新しいページに渡る（editor-steady-view.md の R4）', async () => {
+    stubMatchMedia(true);
+    setup({ target: 'scene' });
+    await userEvent.click(screen.getByRole('button', { name: '体験の視点' }));
+    post({ type: 'drawn' });
+    frame().focus();
+    post({ type: 'move', index: 0, azimuth: 90, height: 1 });
+    expect(document.querySelectorAll('iframe')).toHaveLength(2);
+    expect(screen.getByRole('dialog', { name: '3D の編集' })).toHaveFocus();
+    nextPage();
+    post({ type: 'opened' });
+    expect(frame()).toHaveFocus();
+    expect(frame().title).toBe('体験の視点');
+    // 元に戻したときも同じ
+    post({ type: 'drawn' });
+    pressInFrame({ key: 'z', ctrlKey: true });
+    expect(document.querySelectorAll('iframe')).toHaveLength(2);
+    expect(shown().objects).toEqual(editConfig.objects);
+    expect(screen.getByRole('dialog', { name: '3D の編集' })).toHaveFocus();
+    nextPage();
+    post({ type: 'opened' });
+    expect(frame()).toHaveFocus();
+  });
+
+  it.each([
+    ['360 度', undefined, 'objects', 'ar360-editor'],
+    ['画像トラッキング', itConfig, 'parts', 'image-tracking-editor'],
+  ])(
+    '%s: 消した直後に、ビューの別の物を押して Backspace を押しても、減るのは 1 つだけ',
+    async (_, config, key, source) => {
+      stubMatchMedia(true);
+      setup({ target: 'scene', ...(config ? { config } : {}) });
+      if (!config) await userEvent.click(screen.getByRole('button', { name: '体験の視点' }));
+      post({ source, type: 'opened' });
+      post({ source, type: 'drawn' });
+      const { length } = shown()[key];
+      fireEvent.pointerDown(frame().contentWindow as Window);
+      post({ source, type: 'select', index: 0 });
+      pressInFrame({ key: 'Backspace' });
+      expect(shown()[key]).toHaveLength(length - 1);
+      fireEvent.pointerDown(frame().parentElement as HTMLElement);
+      press(screen.getByRole('dialog', { name: '3D の編集' }), { key: 'Backspace' });
+      expect(shown()[key]).toHaveLength(length - 1);
+    },
+  );
+
+  it('入れ替えを待つ間にビューを押したら、試し聞きを止め、続けて押したキーで選んだままの物を消さない', async () => {
+    stubMatchMedia(true);
+    setup({ target: 'scene' });
+    await userEvent.click(screen.getByRole('button', { name: '体験の視点' }));
+    post({ type: 'drawn' });
+    post({ type: 'move', index: 1, azimuth: 90, height: 1 });
+    nextPage();
+    post({ type: 'opened' });
+    const { objects } = shown();
+    vi.mocked(stopSoundSample).mockClear();
+    const dialog = screen.getByRole('dialog', { name: '3D の編集' });
+    const pressWaiting = () => {
+      const view = frame().parentElement as HTMLElement;
+      fireEvent.pointerDown(view);
+      return fireEvent.mouseDown(view);
+    };
+    frame().focus();
+    expect(pressWaiting()).toBe(false);
+    expect(stopSoundSample).toHaveBeenCalledTimes(1);
+    // 外枠にフォーカスを取られない（W・E・R などを続けて使える）
+    expect(frame()).toHaveFocus();
+    expect(pressInFrame({ key: 'Delete' }).defaultPrevented).toBe(true);
+    expect(shown().objects).toEqual(objects);
+    // 複製はできる
+    pressInFrame({ key: 'd', ctrlKey: true });
+    expect(shown().objects).toHaveLength(objects.length + 1);
+    // 組み直したページが開くまでは、外枠に預かったままにする
+    expect(dialog).toHaveFocus();
+    pressWaiting();
+    expect(dialog).toHaveFocus();
+    nextPage();
+    post({ type: 'opened' });
+    expect(frame()).toHaveFocus();
+    // 入れ替わった後は、いつもどおり
+    post({ type: 'drawn' });
+    expect(fireEvent.mouseDown(frame().parentElement as HTMLElement)).toBe(true);
+    // 選べば、また消せる
+    fireEvent.pointerDown(frame().contentWindow as Window);
+    post({ type: 'select', index: 1 });
+    pressInFrame({ key: 'Delete' });
+    expect(shown().objects).toHaveLength(objects.length);
+  });
+
+  it('設定の欄から直した直後にビューを押したら、ページが開くまでフォーカスを編集画面に預かる', async () => {
+    stubMatchMedia(true);
+    setup({ target: 'scene', config: itConfig });
+    const dialog = screen.getByRole('dialog', { name: '3D の編集' });
+    const source = 'image-tracking-editor';
+    post({ type: 'opened' });
+    post({ source, type: 'drawn' });
+    await userEvent.click(screen.getByRole('button', { name: '機能' }));
+    const field = screen.getByLabelText('花火');
+    await userEvent.click(field);
+    expect(field).toHaveFocus();
+    expect(document.querySelectorAll('iframe')).toHaveLength(2);
+    fireEvent.mouseDown(frame().parentElement as HTMLElement);
+    // 開いていないページや、直していた欄にキーを送らない
+    expect(dialog).toHaveFocus();
+    press(dialog, { key: 'e' });
+    expect(screen.getByRole('button', { name: '傾き' })).toHaveAttribute('aria-pressed', 'true');
+    nextPage();
+    post({ type: 'opened' });
+    expect(frame()).toHaveFocus();
+    // 開いた後に押したときは、そのままページに移す
+    field.focus();
+    fireEvent.mouseDown(frame().parentElement as HTMLElement);
+    expect(frame()).toHaveFocus();
   });
 
   it('幅が狭くて中央のページが無いときに届いた知らせは無視する', () => {
