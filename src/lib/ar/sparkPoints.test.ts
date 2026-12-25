@@ -32,7 +32,7 @@ describe('createSparkPoints（花火・火花の粒。firework-on-bright.md）',
     expect(attribute(sparks, 'color', 2)[3]).toBe(0);
   });
 
-  // 花火の 7 色（ar360.js と image-tracking.js の FW_COLORS）
+  // 花火の 7 色（firework-shapes.js の COLORS）
   it.each([0xf2a541, 0x2ec4b6, 0xe85d75, 0xf4d35e, 0xc77dff, 0x7ae0ff, 0xff8c42])(
     '白い背景の上でも白く飛ばず、花火の色のまま見える（%i）',
     (hex) => {

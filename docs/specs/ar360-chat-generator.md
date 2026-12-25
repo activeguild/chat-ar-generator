@@ -672,4 +672,5 @@
 - 2026-12-25 ドラッグの見回し（R29・決定 229 の慣性も）で、上下も景色が指のとおりに動くようにした（`ar360-look-drag.md`）
 - 2026-12-25 体験中の画面・カード・使い方の見た目を作り直した（`ar-page-look.md`。https://github.com/activeguild/chat-ar-generator/pull/235）
 - 2026-12-25 周囲の演出にホタルを足した（R25。中身は `ambient-firefly.md`）
+- 2026-12-25 花火の開き方に輪・しだれ・ハート・星を足した（中身は `firework-shapes.md`）
 - 2026-12-25 周囲の演出に流れ星を足した（R25。中身は `ambient-shooting-star.md`）

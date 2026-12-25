@@ -585,7 +585,11 @@ export const TOOLS: BetaTool[] = [
               description: '見つけるゲーム（見つめる・タップ・近づく）',
             },
             spatialAudio: { type: 'boolean', description: '見つけていないものが鳴る立体音響' },
-            fireworks: { type: 'boolean', description: '空をタップすると花火、全部見つけると連発' },
+            fireworks: {
+              type: 'boolean',
+              description:
+                '空をタップすると花火、全部見つけると連発。光の筋が昇り、丸・輪・しだれ・ハート・星の形で順に開く（形・色は選べない）',
+            },
             walking: { type: 'boolean', description: '歩数（PC は W・S キー）で前後に移動' },
             ambient: AMBIENT_SCHEMA,
             completion: COMPLETION_SCHEMA,
@@ -719,7 +723,8 @@ export const TOOLS: BetaTool[] = [
           properties: {
             fireworks: {
               type: 'boolean',
-              description: '花火（画像を見つけたときに打ち上げ、見ている間は数秒ごとに上がる）',
+              description:
+                '花火（画像を見つけたときに打ち上げ、見ている間は数秒ごとに上がる）。丸・輪・しだれ・ハート・星の形で順に開く（形・色は選べない）',
             },
             ambient: AMBIENT_SCHEMA,
             tap: {
