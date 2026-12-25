@@ -36,6 +36,7 @@ describe('decoratesPhoto（見本を出すか。editor-photo-sample.md の R1）
     ['枠', { photoFrame: 'gold' }],
     ['文字', { photoCaption: '#春フェス' }],
     ['日付', { photoDate: true }],
+    ['QR コード（photo-qr.md の R8）', { photoQr: true }],
   ])('%s があれば出す。撮影ボタンを出さなければ出さない', (_name, ui) => {
     expect(decoratesPhoto(withUi({ photo: 'bottom', ...ui }))).toBe(true);
     expect(decoratesPhoto(withUi({ photo: 'none', ...ui }))).toBe(false);
@@ -44,7 +45,7 @@ describe('decoratesPhoto（見本を出すか。editor-photo-sample.md の R1）
 
   it.each([
     ['設定に無い', {}],
-    ['なし・空・OFF', { photoFrame: 'none', photoCaption: '', photoDate: false }],
+    ['なし・空・OFF', { photoFrame: 'none', photoCaption: '', photoDate: false, photoQr: false }],
     ['空白だけの文字', { photoCaption: ' 　' }],
   ])('%s なら出さない（写真は画面そのまま）', (_name, ui) => {
     expect(decoratesPhoto(withUi({ photo: 'top', ...ui }))).toBe(false);
@@ -105,6 +106,16 @@ describe('drawPhotoSample（見本を描く。R2・R6）', () => {
     drawPhotoSample(canvas, withUi({ photo: 'top', photoFrame: 'gold' }), null, DAY);
     expect([canvas.width, canvas.height]).toEqual([604, 784]);
     expect(drawn('fillText')).toEqual([]);
+  });
+
+  it('QR コードを入れるときは、例の URL の QR コードを描く（photo-qr.md の R8）', () => {
+    const canvas = document.createElement('canvas');
+    drawPhotoSample(canvas, withUi({ photo: 'top', photoQr: true }), null, DAY);
+    // 短い辺（540）の 22% では 1 マスが 3px を割るので、37 マス（余白込み）を 3px ずつにする。上下の間は 540 の 4%
+    expect([canvas.width, canvas.height]).toEqual([540, 720 + 111 + 22 * 2]);
+    expect(drawn('fillText').map((c) => c.args[0])).toEqual(['QR コードから体験できます']);
+    const white = drawn('fillRect').find((c) => c.fill === '#ffffff');
+    expect(white?.args).toEqual([540 - 22 - 111, 720 + 22, 111, 111]);
   });
 
   it('描画先を使えない環境では、何もしない', () => {

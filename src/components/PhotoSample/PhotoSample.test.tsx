@@ -42,6 +42,17 @@ describe('PhotoSample（editor-photo-sample.md）', () => {
     expect(screen.getByText('撮った写真の見本（置いた物は写りません）')).toBeInTheDocument();
   });
 
+  it('QR コードを入れるときは、公開したページで撮ると入ることを添える（photo-qr.md の R8）', () => {
+    render(
+      <PhotoSample config={withUi({ photo: 'bottom', photoQr: true })} background="/ar/p1/a.jpg" />,
+    );
+    expect(
+      screen.getByText(
+        '撮った写真の見本（置いた物は写りません。QR コードは、https:// で公開したページで撮ると入ります）',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('背景を読み終わるまでは景色なしで描き、読めたら正面を入れて、今日の日付で描き直す（R4・R6）', () => {
     vi.useFakeTimers({ now: new Date(2026, 11, 25), toFake: ['Date'] });
     render(<PhotoSample config={gold} background="/ar/p1/a.jpg" />);

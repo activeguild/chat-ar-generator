@@ -701,6 +701,13 @@ describe('sameConfig', () => {
     expect(sameConfig(config, both)).toBe(true);
   });
 
+  it('写真の QR コードは「設定に無い」と OFF を同じとみなす（photo-qr.md の R7）', () => {
+    const off = { ...config, ui: { ...config.ui, photoQr: false } };
+    const on = { ...config, ui: { ...config.ui, photoQr: true } };
+    expect(sameConfig(config, off)).toBe(true);
+    expect(sameConfig(off, on)).toBe(false);
+  });
+
   it('写真の枠は「設定に無い」と「なし」を同じとみなす（photo-frame.md の R6）', () => {
     const none = { ...config, ui: { ...config.ui, photoFrame: 'none' as const } };
     const gold = { ...config, ui: { ...config.ui, photoFrame: 'gold' as const } };

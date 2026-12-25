@@ -157,6 +157,7 @@
 | [editor-shape-picker.md](./editor-shape-picker.md) | 3D の編集画面で、形を見本の絵から選ぶ（360 度・画像トラッキング） | 確定 |
 | [editor-photo-sample.md](./editor-photo-sample.md) | 3D の編集画面で、撮った写真のできあがりを見本で見る（360 度） | 確定 |
 | [photo-date.md](./photo-date.md) | 撮影ボタンの写真に、撮った日付を入れる（360 度） | 確定 |
+| [photo-qr.md](./photo-qr.md) | 撮影ボタンの写真に、その AR を開く QR コードを入れる（360 度） | 確定 |
 | [photo-frame-choice-samples.md](./photo-frame-choice-samples.md) | チャットで写真の枠を選ぶとき、見本の画像を見て選ぶ（360 度） | 確定 |
 | [lp-button-motion.md](./lp-button-motion.md) | LP（開始画面）の開始ボタンに、目を引く動きを付ける（360 度・画像トラッキング） | 確定 |
 | [ar360-look-hint.md](./ar360-look-hint.md) | 360 度の体験を始めた直後に、スマホを動かして見回せることを案内する | 確定 |

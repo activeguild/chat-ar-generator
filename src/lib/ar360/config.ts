@@ -462,6 +462,8 @@ export const Ar360ConfigSchema = z
         photoCaption: singleLine(30).optional(),
         // 撮った日付を、写真の下に入れるか。無ければ入れない（photo-date.md）
         photoDate: z.boolean().optional(),
+        // この AR を開く QR コードを、写真の下に入れるか。無ければ入れない（photo-qr.md）
+        photoQr: z.boolean().optional(),
         // 撮った写真のまわりに付ける枠。無ければ枠なし（photo-frame.md）
         photoFrame: z.enum(PHOTO_FRAMES).optional(),
       })
@@ -722,6 +724,12 @@ function carriedPhotoDate(previous: Ar360Config, next: Ar360Config): boolean | u
   return showsPhoto(next.ui.photo ?? previous.ui.photo) ? previous.ui.photoDate : undefined;
 }
 
+/** 書き忘れた写真の QR コードを前から引き継ぐか。撮影ボタンを出さない書き出しでは引き継がない */
+function carriedPhotoQr(previous: Ar360Config, next: Ar360Config): boolean | undefined {
+  if (next.ui.photoQr !== undefined) return undefined;
+  return showsPhoto(next.ui.photo ?? previous.ui.photo) ? previous.ui.photoQr : undefined;
+}
+
 /** 書き忘れた写真の枠を前から引き継ぐか。撮影ボタンを出さない書き出しでは引き継がない */
 function carriedPhotoFrame(
   previous: Ar360Config,
@@ -732,7 +740,7 @@ function carriedPhotoFrame(
 }
 
 /**
- * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・写真の日付・写真の枠・クリアのメッセージ（と、その中のコード）・押したときの演出・登場のしかた・見つける順番・名前を隠す設定・全部見つけたときの景色・手に取って見る設定・環境音を省いていたら前の値を残す（決定 121・156・164・194）。
+ * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・写真の日付・写真の QR コード・写真の枠・クリアのメッセージ（と、その中のコード）・押したときの演出・登場のしかた・見つける順番・名前を隠す設定・全部見つけたときの景色・手に取って見る設定・環境音を省いていたら前の値を残す（決定 121・156・164・194）。
  * set_ar_config は設定を丸ごと置き換えるので、書き忘れると記録や演出が黙って消えるため。
  * 演出を消すときは type "none" を明示させる
  */
@@ -753,6 +761,8 @@ export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar
   if (photoCaption !== undefined) kept = { ...kept, ui: { ...kept.ui, photoCaption } };
   const photoDate = carriedPhotoDate(previous, next);
   if (photoDate !== undefined) kept = { ...kept, ui: { ...kept.ui, photoDate } };
+  const photoQr = carriedPhotoQr(previous, next);
+  if (photoQr !== undefined) kept = { ...kept, ui: { ...kept.ui, photoQr } };
   const photoFrame = carriedPhotoFrame(previous, next);
   if (photoFrame !== undefined) kept = { ...kept, ui: { ...kept.ui, photoFrame } };
   if (next.features.tap === undefined && previous.features.tap !== undefined) {
@@ -824,6 +834,8 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
   if (photoCaption) kept.push(`ui.photoCaption（${photoCaption}）`);
   const photoDateKept = carriedPhotoDate(previous, next) === true;
   if (photoDateKept) kept.push('ui.photoDate（true）');
+  const photoQrKept = carriedPhotoQr(previous, next) === true;
+  if (photoQrKept) kept.push('ui.photoQr（true）');
   const photoFrame = carriedPhotoFrame(previous, next);
   const photoFrameKept = photoFrame !== undefined && photoFrame !== 'none';
   if (photoFrameKept) kept.push(`ui.photoFrame（${photoFrame}）`);
@@ -871,6 +883,9 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
     photoCaption ? '写真の文字を消すときは ui.photoCaption に "" を書いてください。' : '',
     photoDateKept
       ? '写真に日付を入れるのをやめるときは ui.photoDate に false を書いてください。'
+      : '',
+    photoQrKept
+      ? '写真に QR コードを入れるのをやめるときは ui.photoQr に false を書いてください。'
       : '',
     photoFrameKept ? '写真の枠を消すときは ui.photoFrame に "none" を書いてください。' : '',
     completionKept

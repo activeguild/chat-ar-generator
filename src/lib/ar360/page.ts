@@ -383,6 +383,8 @@ const NESTED_SCRIPTS = [
   'part-info.js',
   'photo-frame.js',
   'photo-paper.js',
+  'photo-qr-load.js',
+  'photo-qr.js',
   'photo-timer.js',
   'pick-up.js',
   'shapes.js',
