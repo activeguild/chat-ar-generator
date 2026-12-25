@@ -183,6 +183,7 @@
 | [motion-choice-samples.md](./motion-choice-samples.md) | チャットで物の揺れ方を選ぶとき、動く見本を見て選ぶ（360 度・画像トラッキング） | 確定 |
 | [editor-motion-picker.md](./editor-motion-picker.md) | 3D の編集画面で、揺れ方を動く見本から選ぶ（360 度・画像トラッキング） | 確定 |
 | [editor-logo-colors.md](./editor-logo-colors.md) | LP の編集画面で、ロゴの色に合わせた見た目を選ぶ（360 度・画像トラッキング） | 確定 |
+| [lp-lineup.md](./lp-lineup.md) | LP（開始画面）に、商品・メニュー・景品・出演者を並べる「紹介の一覧」を置く（360 度・画像トラッキング） | 確定 |
 | [ar360-tap-sound.md](./ar360-tap-sound.md) | 360 度の体験で、物を押すと音が鳴るようにする | 確定 |
 | [light-photos.md](./light-photos.md) | LP・部品に使う写真を送るとき、自動で軽くする（360 度・画像トラッキング） | 確定 |
 | [chat-wait-note.md](./chat-wait-note.md) | チャットで返答を待つ間に、かかる時間の目安と、離れていてよいことを伝える | 確定 |
