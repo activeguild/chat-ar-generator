@@ -1,10 +1,13 @@
 import { ChevronDown, type LucideIcon } from 'lucide-react';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Button } from '../Button/Button';
 import { SelectField } from '../EditFields/EditFields';
 import { ignoreHeldEnter, useFold } from '../FoldGroup/FoldGroup';
 import { Entrance, Motion, SampleChoices } from '../SampleChoices/SampleChoices';
 import styles from './SamplePicker.module.scss';
+
+/** 閉じると列が動く。すぐに閉じると、ダブルクリックの 2 回目が、動いてきた別のボタン（「部品を足す」や一覧の「削除」）に当たる */
+const DOUBLE_CLICK_MS = 400;
 
 /** 見本の絵の無いもの（icon）は、選択欄からだけ選べる。選んでいる間は、絵の場所に印を出す */
 type Option<T extends string> = { value: T; label: string } & (
@@ -22,11 +25,8 @@ type Props<T extends string> = {
   options: readonly Option<T>[];
   /** 格子の上に、いつも出しておく断り。選んだ値で出し入れすると、見本の位置が動いて隣に当たる */
   note: string;
-  /**
-   * 渡すと、見本を押したら（同じ値でも）格子を閉じ、「見本から選ぶ」にフォーカスを移してから、そのボタンを渡して呼ぶ。
-   * 選んだ後に、すぐ下のボタンで決める欄に使う（開いたままだと、ボタンが格子の下で遠くなる）
-   */
-  onPick?: (toggle: HTMLButtonElement) => void;
+  /** 見本を押したら閉じる。選んだ後に、すぐ下のボタンで決める欄に使う（開いたままだと、ボタンが格子の下で遠くなる） */
+  closesOnPick?: boolean;
   /** separate なら、続けて選んでも「元に戻す」の別の 1 回分にする */
   onChange: (value: T, separate?: boolean) => void;
 };
@@ -37,15 +37,30 @@ export function SamplePicker<T extends string>({
   value,
   options,
   note,
-  onPick,
+  closesOnPick = false,
   onChange,
 }: Props<T>) {
   const samples = `${label}の見本`;
   const [open, setOpen] = useFold(samples);
   const toggle = useRef<HTMLButtonElement>(null);
+  const closing = useRef<number>(undefined);
+  useEffect(() => () => window.clearTimeout(closing.current), []);
+  /** 最後の click がキーボードによるものか（待たずに閉じる。待つ間に Tab で隣の見本へ移るため） */
+  const byKey = useRef(false);
+  const close = () => {
+    setOpen(false);
+    // 押した見本が消えても、フォーカスを画面の先頭に戻さない
+    toggle.current?.focus();
+  };
   const current = options.find((option) => option.value === value) as Option<T>;
   return (
-    <div className={styles.picker} data-picker>
+    <div
+      className={styles.picker}
+      data-picker
+      onClickCapture={({ detail }) => {
+        byKey.current = detail === 0;
+      }}
+    >
       <SelectField
         label={label}
         value={value}
@@ -58,7 +73,10 @@ export function SamplePicker<T extends string>({
         className={styles.toggle}
         aria-expanded={open}
         onKeyDown={ignoreHeldEnter}
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          window.clearTimeout(closing.current);
+          setOpen(!open);
+        }}
       >
         {'image' in current && (
           <img
@@ -102,12 +120,10 @@ export function SamplePicker<T extends string>({
             value={[value]}
             setValue={([next]) => {
               if (next !== value) onChange(next as T, true);
-              if (onPick === undefined) return;
-              setOpen(false);
-              // 押した見本が消えても、フォーカスを画面の先頭に戻さない
-              const button = toggle.current as HTMLButtonElement;
-              button.focus();
-              onPick(button);
+              if (!closesOnPick) return;
+              window.clearTimeout(closing.current);
+              if (byKey.current) close();
+              else closing.current = window.setTimeout(close, DOUBLE_CLICK_MS);
             }}
           />
         </>

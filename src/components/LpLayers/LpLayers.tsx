@@ -80,24 +80,6 @@ const PARTS = NEW_TYPES.map((value) => ({
   image: `/lp-parts/${value}.jpg`,
 }));
 
-/**
- * 見本を押すと格子が閉じて列が動くので、ダブルクリックの 2 回目は「部品を足す」や一覧の別のボタン、列の余白に当たる。
- * どこに当たっても捨てる（toggle は「見本から選ぶ」のボタン）
- */
-function ignoreSecondClick(toggle: HTMLButtonElement) {
-  const onClick = (event: MouseEvent) => {
-    if (event.detail <= 1) {
-      window.removeEventListener('click', onClick, true);
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    // 2 回目で移ったフォーカスのままだと、続けて押した Delete が一覧の部品を消す
-    toggle.focus();
-  };
-  window.addEventListener('click', onClick, true);
-}
-
 /** 一覧に出す部品の名前（文言があれば先頭を添える） */
 export function blockSummary(block: LpBlock): string {
   const name = BLOCK_NAMES[block.type];
@@ -218,11 +200,11 @@ export function LpLayers({
       <div className={styles.add}>
         <SamplePicker
           label="足す部品"
+          closesOnPick
           value={newType}
           options={PARTS}
           note="見本の文・写真・色は例です。足した後に直せます"
           onChange={(type) => setNewType(type)}
-          onPick={ignoreSecondClick}
         />
         {addable === null && blocks.length < MAX_BLOCKS ? (
           <ImagePicker

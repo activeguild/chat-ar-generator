@@ -1,6 +1,14 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  waitForElementToBeRemoved,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -595,7 +603,7 @@ describe('足す部品を見本から選ぶ（editor-part-picker.md）', () => {
     await open();
     await userEvent.click(samples().getByRole('button', { name: '開催概要' }));
     expect(kind()).toHaveValue('overview');
-    expect(screen.queryByRole('list', { name: '足す部品の見本' })).toBeNull();
+    await waitForElementToBeRemoved(() => screen.queryByRole('list', { name: '足す部品の見本' }));
     const toggle = screen.getByRole('button', { name: '見本から選ぶ', expanded: false });
     expect(image(toggle)).toBe('/lp-parts/overview.jpg');
     expect(toggle).toHaveFocus();
@@ -610,7 +618,7 @@ describe('足す部品を見本から選ぶ（editor-part-picker.md）', () => {
     await open();
     await userEvent.click(samples().getByRole('button', { name: '文' }));
     expect(kind()).toHaveValue('text');
-    expect(screen.queryByRole('list', { name: '足す部品の見本' })).toBeNull();
+    await waitForElementToBeRemoved(() => screen.queryByRole('list', { name: '足す部品の見本' }));
   });
 
   it('使える画像が無いときに「ロゴ」の見本を押すと、アップロードの欄が出る（R5）', async () => {
@@ -621,45 +629,40 @@ describe('足す部品を見本から選ぶ（editor-part-picker.md）', () => {
     expect(screen.getByLabelText('足す画像をアップロード')).toBeInTheDocument();
   });
 
-  it.each(['流れ', '文'])(
-    '「%s」の見本をダブルクリックし、2 回目が別のボタンに当たっても何も起こさない。次からは押せる（R3）',
-    async (part) => {
-      render(<Harness startSelected={0} />);
-      await open();
-      await userEvent.click(samples().getByRole('button', { name: part }));
-      const toggle = screen.getByRole('button', { name: '見本から選ぶ' });
-      const add = screen.getByRole('button', { name: '部品を足す' });
-      for (const hit of [
-        add,
-        toggle,
-        screen.getByRole('button', { name: '1 番目を削除' }),
-        screen.getByRole('button', { name: '文: 本文' }),
-      ]) {
-        hit.focus();
-        fireEvent.click(hit, { detail: 2 });
-        expect(toggle).toHaveFocus();
-      }
+  it('見本をダブルクリックしても、2 回目は同じ見本に当たり、その後で閉じる（R3・R4）', () => {
+    vi.useFakeTimers();
+    try {
+      render(<Harness />);
+      fireEvent.click(screen.getByRole('button', { name: '見本から選ぶ' }));
+      const sample = samples().getByRole('button', { name: '流れ' });
+      fireEvent.click(sample, { detail: 1 });
+      act(() => vi.advanceTimersByTime(399));
+      expect(sample).toBeInTheDocument();
+      fireEvent.click(sample, { detail: 2 });
+      act(() => vi.advanceTimersByTime(399));
+      expect(sample).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(1));
+      expect(sample).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '見本から選ぶ' })).toHaveFocus();
       expect(latest).toBe(editConfig);
-      expect(toggle).toHaveAttribute('aria-expanded', 'false');
-      expect(screen.getByRole('button', { name: '見出し: 夜の森' })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      );
-      fireEvent.click(add, { detail: 1 });
-      expect(names()).toHaveLength(editConfig.lp.blocks.length + 1);
-      // 「部品を足す」そのもののダブルクリックは、いままでどおり 2 つ足す
-      fireEvent.click(add, { detail: 2 });
-      expect(names()).toHaveLength(editConfig.lp.blocks.length + 2);
-    },
-  );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
-  it('使える画像が無いとき、「画像」の見本のダブルクリックの 2 回目で、ファイル選びを開かない（R3）', async () => {
-    render(<Harness uploads={[editUploads[0] as UploadedImage]} />);
-    await open();
-    await userEvent.click(samples().getByRole('button', { name: '画像' }));
-    expect(fireEvent.click(screen.getByLabelText('足す画像をアップロード'), { detail: 2 })).toBe(
-      false,
-    );
+  it('閉じるまでの間に自分で閉じて開き直したら、開いたままにする（R4）', () => {
+    vi.useFakeTimers();
+    try {
+      render(<Harness />);
+      fireEvent.click(screen.getByRole('button', { name: '見本から選ぶ' }));
+      fireEvent.click(samples().getByRole('button', { name: '流れ' }), { detail: 1 });
+      fireEvent.click(screen.getByRole('button', { name: '見本を閉じる' }));
+      fireEvent.click(screen.getByRole('button', { name: '見本から選ぶ' }));
+      act(() => vi.advanceTimersByTime(1000));
+      expect(screen.getByRole('list', { name: '足す部品の見本' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it.each(['{Enter}', ' '])(
