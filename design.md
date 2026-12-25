@@ -173,7 +173,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | 形だけで伝わる操作 | `IconButton`（分け方は 6.3） |
 | 2〜4 個から、いつも 1 つを選ぶ（見え方・操作の切り替え） | `SwitchGroup` |
 | 値を選ぶ・打つ（編集画面の設定） | `EditFields` の各欄 |
-| 絵や色の見本を見て選ぶ | 会話では `SampleChoices`、編集画面では `ScenePicker`・`ShapePicker`・`LayoutPicker`・`MotionPicker`・`EntrancePicker`・`PalettePicker`・`LpThemePicker`、LP に足す部品は `LpLayers` の中の、LP の背景の模様・見出しの飾り・ボタンの動きは `LpInspector` の中の `SamplePicker`、画像の上の置き場所は `PlacePicker`、環境音・押したときの音は `FoldGroup` の中の `SampleChoices`、360 度の背景の正面の向きは `FoldGroup` の中の `FrontPicker`。新しく作るときも 6.4 の選択肢の状態にそろえる |
+| 絵や色の見本を見て選ぶ | 会話では `SampleChoices`、編集画面では `ScenePicker`・`ShapePicker`・`LayoutPicker`・`MotionPicker`・`EntrancePicker`・`PalettePicker`・`LpThemePicker`、LP に足す部品は `LpLayers` の中の、LP の背景の模様・見出しの飾り・ボタンの動きは `LpInspector` の中の `SamplePicker`、画像の上の置き場所は `PlacePicker`、環境音・押したときの音・クリアの音は `FoldGroup` の中の `SampleChoices`、360 度の背景の正面の向きは `FoldGroup` の中の `FrontPicker`。新しく作るときも 6.4 の選択肢の状態にそろえる |
 | たまに直す設定をしまう | 編集画面では `FoldGroup`、「公開する」の欄では `PublishFold` |
 | たまに使う機能をまるごとしまう | `SidePanel` |
 
@@ -278,7 +278,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | `SceneHierarchy` | 3D の編集画面（360 度）の左の一覧。見出しの右に「足す」の印、オブジェクトとシーンの項目を EditorRow で並べる |
 | `SceneView` | 3D の編集画面（360 度）の中央。上に視点と操作の切り替え（SwitchGroup）、下にビュー（`$radius-composer`） |
 | `SteadyFrame` | 3D の編集画面の中央のページ（`SceneView` の「体験の視点」・`PartsView`）。枠線なし・`$radius-composer`・地は `$color-black`。設定を直すたびに組み直すページを下で開き、描き終えるまで（長くて 5 秒）前のページを上に残して、黒い画面を挟まない。「読み込み中」の印は出さない（`docs/specs/editor-steady-view.md`） |
-| `SceneInspector` | 3D の編集画面（360 度）の右の設定。選んだ物の項目を EditFields と FoldGroup で出す。「機能」の環境音・押したときの音は、選択欄の下の閉じた「〜を聞いて選ぶ」の中に、`SampleChoices` の「聞く」付きの格子（細い列でも 2 列）を置く。選ぶと出る添え書きは、見本の位置が動かないよう格子の下に出し、「なし」の間も場所を空けておく（`docs/specs/editor-sound-samples.md`・`docs/specs/ar360-tap-sound.md`） |
+| `SceneInspector` | 3D の編集画面（360 度）の右の設定。選んだ物の項目を EditFields と FoldGroup で出す。「機能」の環境音・押したときの音・クリアの音は、選択欄の下の閉じた「〜を聞いて選ぶ」の中に、`SampleChoices` の「聞く」付きの格子（細い列でも 2 列）を置く。選ぶと出る添え書きは、見本の位置が動かないよう格子の下に出し、「なし」の間も場所を空けておく（`docs/specs/editor-sound-samples.md`・`docs/specs/ar360-tap-sound.md`・`docs/specs/find-game-clear-sound.md`） |
 | `ScenePicker` | 3D の編集画面の「背景」の「用意した景色」。見本の画像（横:縦 2:1）の下に名前（`$font-size-sm`）を書いたボタンを格子に並べ、いまの景色は枠線（2px 相当）と文字を `$color-primary` にする（`docs/specs/scene-background.md`） |
 | `FrontPicker` | 3D の編集画面（360 度）の「背景」の `FoldGroup`「正面の向きを変える」の中。360 度画像の見本（横:縦 2:1・角丸 `$radius-card`）を、正面が中央に来るように横へずらして出し、中央に `$color-primary` の縦線（2px。白で縁取る）と「正面」の印を重ねる。下に名前といまの向き（`$font-size-sm`）、つまみ（ブラウザの範囲の入力、高さ `$size-touch`、`$color-primary`）。動かす間は見本だけが動き、離すと設定が変わる（`docs/specs/background-front.md`） |
 | `SamplePicker` | 編集画面の、名前の選択欄からも見本の絵からも選べる欄（`ShapePicker`・`LayoutPicker`・`MotionPicker`・`EntrancePicker` の中身と、`LpLayers` の「足す部品」、`LpInspector` の「背景の模様」「見出しの飾り」「ボタンの動き」）。選択欄の下に、いま選んでいるものの絵（幅 64px まで・横:縦 2:1・角丸 `$radius-card`。絵の無いものは、同じ大きさの `$color-white` の地に `$color-primary` のアイコン。「なし」は `$color-white` の地だけ。飾りと動きの見本は、枠の幅が 100px 以下なら 75%、72px 以下なら 45%、40px 以下なら 30% に縮める）と「見本から選ぶ」と下向きの印（開くと上向き）を並べた `soft` のボタン。開くと、断りの文（`$font-size-sm`・`$color-gray-700`。いつも出す）の下に、見本の絵と名前を `SampleChoices` で格子（細い列でも 2 列）に並べる。押しても開いたままにする（閉じると列が動き、ダブルクリックの 2 回目が別のボタンに当たる） |

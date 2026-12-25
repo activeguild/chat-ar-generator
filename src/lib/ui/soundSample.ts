@@ -1,4 +1,5 @@
 import { playAmbientSound } from '../../../runtime/ambient-sound.js';
+import { createClearSound } from '../../../runtime/clear-sound.js';
 import { createTapSound } from '../../../runtime/tap-sound.js';
 import { quietPreviews } from './quietPreviews';
 
@@ -82,6 +83,14 @@ export function playSoundSample(sound: string, onStop: () => void): boolean {
 export function playTapSoundSample(sound: string, onStop: () => void): boolean {
   return startSample(
     (actx, volume) => createTapSound(actx, sound)(volume, 0) * 1000 + TAP_TAIL_MS,
+    onStop,
+  );
+}
+
+/** クリアの音を 1 回鳴らす。onStop と戻り値は startSample と同じ */
+export function playClearSoundSample(sound: string, onStop: () => void): boolean {
+  return startSample(
+    (actx, volume) => createClearSound(actx, sound).play(volume) * 1000 + TAP_TAIL_MS,
     onStop,
   );
 }

@@ -4,10 +4,16 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildQuestionMessages, surfaceIdFor } from '../../lib/chat/a2ui';
-import { playSoundSample, playTapSoundSample, stopSoundSample } from '../../lib/ui/soundSample';
+import {
+  playClearSoundSample,
+  playSoundSample,
+  playTapSoundSample,
+  stopSoundSample,
+} from '../../lib/ui/soundSample';
 import { SampleChoices, sampleChoicesCatalog } from './SampleChoices';
 
 vi.mock('../../lib/ui/soundSample', () => ({
+  playClearSoundSample: vi.fn(),
   playSoundSample: vi.fn(),
   playTapSoundSample: vi.fn(),
   stopSoundSample: vi.fn(),
@@ -394,6 +400,15 @@ describe('SampleChoices', () => {
       expect(button('この端末では「波」を鳴らせません')).toBeDisabled();
       await userEvent.click(button('波'));
       expect(setValue).toHaveBeenCalledWith(['sound-waves']);
+    });
+
+    it('クリアの音は、クリアの音として聞かせる（find-game-clear-sound.md の R8）', async () => {
+      vi.mocked(playClearSoundSample).mockReset().mockReturnValue(true);
+      const sounds = [{ label: '和太鼓', value: 'taiko', clearSound: 'taiko' }];
+      render(<SampleChoices options={sounds} multiple={false} value={[]} setValue={vi.fn()} />);
+      await userEvent.click(button('「和太鼓」を聞く'));
+      expect(playClearSoundSample).toHaveBeenCalledExactlyOnceWith('taiko', expect.any(Function));
+      expect(button('「和太鼓」を止める')).toBeEnabled();
     });
 
     it('押したときの音は、環境音と違い 1 回だけの音で聞かせる（ar360-tap-sound.md の R8）', async () => {
