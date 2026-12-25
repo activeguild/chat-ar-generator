@@ -1021,10 +1021,23 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
 
   it('並べ方の見本は、続けて押しても 1 回ずつ戻り、手で決めた場所にも戻る。開閉は形の見本と別に覚える（editor-layout-picker.md の R4・R6）', async () => {
     stubMatchMedia(true);
-    setup({ target: 'scene' });
+    const placed = {
+      ...editConfig,
+      layout: { type: 'manual' as const },
+      objects: editConfig.objects.map((o, n) => ({ ...o, azimuth: n * 40, distance: 3 + n })),
+    };
+    const { unmount } = setup({ target: 'scene', config: placed });
+    const position = async () => {
+      await userEvent.click(screen.getByRole('button', { name: '2. 円すい' }));
+      return ['X（右が +）', 'Z（手前が +）'].map(
+        (name) => (screen.getByLabelText(name) as HTMLInputElement).value,
+      );
+    };
+    await userEvent.click(screen.getByRole('button', { name: '2. 円すい' }));
+    await userEvent.click(screen.getByRole('button', { name: '位置（m）' }));
+    const before = await position();
     const layout = () => screen.getByRole('button', { name: '並べ方' });
     await userEvent.click(layout());
-    await userEvent.selectOptions(screen.getByLabelText('並べ方'), '個別に指定');
     await userEvent.click(screen.getByRole('button', { name: '見本から選ぶ' }));
     const sample = (name: string) =>
       within(screen.getByRole('list', { name: '並べ方の見本' })).getByRole('button', { name });
@@ -1036,10 +1049,15 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(screen.getByLabelText('並べ方')).toHaveValue('arc');
     await userEvent.click(undo());
     expect(screen.getByLabelText('並べ方')).toHaveValue('manual');
-    await userEvent.click(screen.getByRole('button', { name: '2. 円すい' }));
+    expect(undo()).toBeDisabled();
+    expect(await position()).toEqual(before);
     expect(screen.getByRole('button', { name: '見本から選ぶ' })).toBeInTheDocument();
     await userEvent.click(layout());
     expect(sample('らせん')).toBeInTheDocument();
+    unmount();
+    setup({ target: 'scene' });
+    await userEvent.click(layout());
+    expect(screen.getByRole('button', { name: '見本から選ぶ' })).toBeInTheDocument();
   });
 
   describe('環境音を聞いて選ぶ（editor-sound-samples.md）', () => {
