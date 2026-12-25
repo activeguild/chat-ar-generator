@@ -17,6 +17,8 @@ const MIN_LOGO = 1.5;
 const MIN_LOGO_SPREAD = 102;
 /** 見分けられる色が占める面積の割合 */
 const MIN_LOGO_SHARE = 0.7;
+/** 面で埋まったロゴを濃い背景に置ける、白い所の割合の上限。これより広いと、白い面が浮く */
+const MAX_WHITE_SHARE = 0.3;
 /** まわりを白とみる、赤・緑・青のどれも白から離れていない差。明るさでは、黄と白を見分けられない */
 const NEAR_WHITE = 40;
 
@@ -42,7 +44,7 @@ const stands = (color: string, ground: string) =>
  * ロゴの色から、LP の配色を作る（docs/specs/editor-logo-colors.md）。書体とボタンの角は lp のまま。
  * 白・黒・灰色だけのロゴは null。読みにくい・ロゴが溶ける配色は除くので、空のこともある
  */
-export function logoThemes({ main, edge, mixedEdge }: ImageColors, lp: Lp): LpTheme[] | null {
+export function logoThemes({ main, edge, filled }: ImageColors, lp: Lp): LpTheme[] | null {
   const [brand, ...others] = main.map(({ color }) => color).filter((color) => !isGray(color));
   if (brand === undefined) return null;
   const blend = (to: string, at: number) => mixColors(brand, to, at).toUpperCase();
@@ -70,28 +72,28 @@ export function logoThemes({ main, edge, mixedEdge }: ImageColors, lp: Lp): LpTh
 
   const white = (ground: string) => make('logoWhite', '白地', ground);
   const pale = make('logoPale', '淡い色', blend(WHITE, 0.9));
-  const total = main.reduce((sum, { share }) => sum + share, 0);
-  /** まわりが透けたロゴが、この背景の上で見えるか */
-  const shows = (theme: LpTheme) =>
-    main
-      .filter(({ color }) => stands(color, themeColors(theme)[0] as string))
-      .reduce((sum, { share }) => sum + share, 0) >=
-    total * MIN_LOGO_SHARE;
-
-  // 不透明なロゴは四角く見える。白い四角は、白地にだけなじむ
-  const widest = (main[0] as ImageColors['main'][number]).color;
-  const box = edge ?? (mixedEdge ? widest : undefined);
-  const themes =
-    box === undefined
-      ? [white(WHITE), pale, make('logoDeep', '濃い色', blend(BLACK, 0.75))].filter(shows)
-      : paintedWhite(box)
-        ? [white(box)]
-        : [white(WHITE), pale, ...(edge ? [make('logoGround', 'ロゴの地', edge)] : [])];
-  return themes.filter(
+  const share = (colors: ImageColors['main']) => colors.reduce((sum, c) => sum + c.share, 0);
+  const whites = share(main.filter(({ color }) => paintedWhite(color)));
+  /** ロゴの色が、この背景の上で見えるか。面で埋まったロゴの白は面の中の色なので、背景に溶けてもよい */
+  const shows = (theme: LpTheme) => {
+    const ground = themeColors(theme)[0] as string;
+    const own = filled ? main.filter(({ color }) => !paintedWhite(color)) : main;
+    return share(own.filter(({ color }) => stands(color, ground))) >= share(own) * MIN_LOGO_SHARE;
+  };
+  // 白い面は、白地にだけなじむ
+  const face = edge ?? (filled && main[0]?.color);
+  const candidates = () => {
+    if (face && paintedWhite(face)) return [white(face)];
+    if (edge !== undefined) return [white(WHITE), pale, make('logoGround', 'ロゴの地', edge)];
+    const deep = make('logoDeep', '濃い色', blend(BLACK, 0.75));
+    const floats = filled && whites > share(main) * MAX_WHITE_SHARE;
+    return [white(WHITE), pale, ...(floats ? [] : [deep])].filter(shows);
+  };
+  return candidates().filter(
     ({ look }) => contrast(look.textColor, lpGrounds({ ...lp, ...look }), FAINT_TEXT) >= MIN_TEXT,
   );
 }
 
-/** ロゴのまわりが、白か白に近い色で塗られているか */
+/** ロゴのまわりなどの色が、白か白に近い色か */
 export const paintedWhite = (edge: string | undefined) =>
   edge !== undefined && gap(WHITE, edge) < NEAR_WHITE;

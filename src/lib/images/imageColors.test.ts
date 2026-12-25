@@ -35,12 +35,12 @@ describe('imageColors（image-colors.md）', () => {
       if (y < 4 || y > 5) return CLEAR;
       return x < 5 ? NAVY : x < 7 ? ORANGE : CLEAR;
     };
-    expect(read(10, 10, at)).toEqual({
-      main: [
-        { color: '#14213D', share: 71 },
-        { color: '#FCA311', share: 29 },
-      ],
-    });
+    const colors = read(10, 10, at);
+    expect(colors?.main).toEqual([
+      { color: '#14213D', share: 71 },
+      { color: '#FCA311', share: 29 },
+    ]);
+    expect(colors?.edge).toBeUndefined();
   });
 
   it('決定 4: 不透明度が半分より低い画素は数えない。四辺は少しでも透けていれば塗られていない', () => {
@@ -49,7 +49,8 @@ describe('imageColors（image-colors.md）', () => {
     expect(at(127)?.main).toEqual([{ color: '#FFFFFF', share: 100 }]);
     expect(at(128)?.main).toHaveLength(2);
     const faint = read(10, 10, () => [255, 255, 255, 254]);
-    expect(faint).toEqual({ main: [{ color: '#FFFFFF', share: 100 }] });
+    expect(faint?.main).toEqual([{ color: '#FFFFFF', share: 100 }]);
+    expect(faint?.edge).toBeUndefined();
   });
 
   it('R2: 1% の色は入れ、1% に満たない色は入れない', () => {
@@ -148,15 +149,22 @@ describe('imageColors（image-colors.md）', () => {
     ]);
   });
 
-  it('四辺が透けていないのに 1 色でなければ mixedEdge。四辺の 95% が透けていなければそうみる（editor-logo-colors.md の R6）', () => {
-    // 26×26 の四辺は 100 画素。左の列だけ赤（26 画素）で、上の辺の count 画素を透けさせる
+  it('まわりが 1 色で塗られておらず、絵柄を囲む四角の 65% 以上が見えれば filled（editor-logo-colors.md の R6）', () => {
+    // 余白 5 の中に 10×10 の枠。行ごとに 1 画素ずつ、全部で count 画素が見える
     const at = (count: number) =>
-      read(26, 26, (x, y) => (y === 0 && x > 0 && x <= count ? CLEAR : x === 0 ? RED : WHITE));
-    expect(at(0)).toMatchObject({ mixedEdge: true });
-    expect(at(0)?.edge).toBeUndefined();
-    expect(at(5)?.mixedEdge).toBe(true);
-    expect(at(6)?.mixedEdge).toBeUndefined();
-    expect(read(26, 26, () => WHITE)?.mixedEdge).toBeUndefined();
+      read(20, 20, (x, y) => {
+        const [i, j] = [x - 5, y - 5];
+        if (i < 0 || i > 9 || j < 0 || j > 9) return CLEAR;
+        // 左の列と上の段はいつも見えて、囲む四角を 10×10 に保つ
+        return i === 0 || j === 0 || (j - 1) * 9 + i <= count - 19 ? RED : CLEAR;
+      });
+    expect(at(65)?.filled).toBe(true);
+    expect(at(64)?.filled).toBeUndefined();
+    // 余白なしで切り抜いた、左端だけ赤い白地
+    const cropped = read(26, 26, (x) => (x === 0 ? RED : WHITE));
+    expect(cropped).toMatchObject({ filled: true });
+    expect(cropped?.edge).toBeUndefined();
+    expect(read(26, 26, () => WHITE)?.filled).toBeUndefined();
   });
 
   it('R3: 四辺の 95% が同じ色なら塗られている、それより少なければ塗られていない', () => {
@@ -202,7 +210,7 @@ describe('parseImageColors', () => {
     const colors = { main: Array(12).fill(main[0]), edge: '#FFFFFF' };
     expect(parseImageColors(JSON.stringify(colors))).toEqual(colors);
     expect(parseImageColors(JSON.stringify({ main }))).toEqual({ main });
-    const mixed = { main, mixedEdge: true };
+    const mixed = { main, filled: true };
     expect(parseImageColors(JSON.stringify(mixed))).toEqual(mixed);
   });
 

@@ -3,12 +3,12 @@ import { z } from 'zod';
 /**
  * 画像の主な色（docs/specs/image-colors.md）。main は広い順で、share は透けている所を除いた面積の割合（%）。
  * edge は、四辺を塗りつぶしている色（透けている・いろいろな色なら無い）。
- * mixedEdge は、四辺が透けていないが 1 色でないとき（写真・余白なしで切り抜いたロゴ）
+ * filled は、edge が無く、絵柄が面で埋まっているとき（カード型・丸いバッジ・写真。文字だけのロゴは当たらない）
  */
 export type ImageColors = {
   main: { color: string; share: number }[];
   edge?: string;
-  mixedEdge?: true;
+  filled?: true;
 };
 
 const MAX_COLORS = 12;
@@ -17,6 +17,8 @@ const SAME = 24;
 const MIN_SHARE = 0.01;
 const EDGE_SHARE = 0.95;
 const HALF_OPAQUE = 128;
+/** 絵柄を囲む四角のうち、見える所の割合。丸は 78%、太い文字の並びは 50% ほど */
+const FILLED_SHARE = 0.65;
 
 const Hex = z.string().regex(/^#[0-9A-F]{6}$/);
 export const ImageColorsSchema = z
@@ -26,7 +28,7 @@ export const ImageColorsSchema = z
       .min(1)
       .max(MAX_COLORS),
     edge: Hex.optional(),
-    mixedEdge: z.literal(true).optional(),
+    filled: z.literal(true).optional(),
   })
   .strict();
 
@@ -99,12 +101,17 @@ export function imageColors(
 ): ImageColors | null {
   const seen: Point[] = [];
   const border: Point[] = [];
+  const box = { left: width, right: -1, top: height, bottom: -1 };
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const at = (y * width + x) * 4;
       const [r, g, b, alpha] = [...data.subarray(at, at + 4)] as [number, number, number, number];
       if (alpha < HALF_OPAQUE) continue;
       seen.push([r, g, b]);
+      box.left = Math.min(box.left, x);
+      box.right = Math.max(box.right, x);
+      box.top = Math.min(box.top, y);
+      box.bottom = y;
       if (alpha === 255 && (x === 0 || y === 0 || x === width - 1 || y === height - 1)) {
         border.push([r, g, b]);
       }
@@ -119,7 +126,9 @@ export function imageColors(
   }));
   const around = width * height - Math.max(0, width - 2) * Math.max(0, height - 2);
   const edge = groupColors(border)[0];
-  if (edge === undefined || border.length < around * EDGE_SHARE) return { main };
-  if (edge.count < around * EDGE_SHARE) return { main, mixedEdge: true };
-  return { main, edge: hex(edge.color) };
+  if (edge !== undefined && edge.count >= around * EDGE_SHARE) {
+    return { main, edge: hex(edge.color) };
+  }
+  const area = (box.right - box.left + 1) * (box.bottom - box.top + 1);
+  return seen.length >= area * FILLED_SHARE ? { main, filled: true } : { main };
 }

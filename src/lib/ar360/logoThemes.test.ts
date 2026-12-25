@@ -118,13 +118,33 @@ describe('logoThemes（docs/specs/editor-logo-colors.md）', () => {
     },
   );
 
-  it('不透明でまわりが 1 色でないロゴ: 濃い色は出さず、白がいちばん広ければその色の白地だけ', () => {
-    const mixed = (...main: [string, number][]) =>
-      logoThemes({ ...clear(...main), mixedEdge: true }, lp);
-    const white = mixed(['#FEFEFE', 80], ['#D7263D', 20]);
-    expect(names(white)).toEqual(['白地']);
-    expect(themeColors(white?.[0] as LpTheme)).toEqual(['#FEFEFE']);
-    expect(names(mixed(['#D7263D', 60], ['#FFFFFF', 40]))).toEqual(['白地', '淡い色']);
+  describe('絵柄が面で埋まったロゴ（カード型・丸いバッジ・余白なしで切り抜いたもの）', () => {
+    const filled = (...main: [string, number][]) =>
+      logoThemes({ ...clear(...main), filled: true }, lp);
+
+    it('白がいちばん広ければ、その色の白地だけ（白い面が、色の付いた背景に浮くため）', () => {
+      const white = filled(['#FEFEFE', 80], ['#D7263D', 20]);
+      expect(names(white)).toEqual(['白地']);
+      expect(themeColors(white?.[0] as LpTheme)).toEqual(['#FEFEFE']);
+    });
+
+    it('白抜きのあるバッジは、白を面の中の色とみて、白地・淡い色も出す', () => {
+      expect(names(filled(['#D7263D', 60], ['#FFFFFF', 40]))).toEqual(['白地', '淡い色']);
+    });
+
+    it('濃い色は、白が 30% までなら出し、31% なら出さない', () => {
+      const all = ['白地', '淡い色', '濃い色'];
+      expect(names(filled(['#D7263D', 70], ['#FFFFFF', 30]))).toEqual(all);
+      expect(names(filled(['#D7263D', 69], ['#FFFFFF', 31]))).toEqual(['白地', '淡い色']);
+    });
+
+    it('面の色が溶ける背景は出さない', () => {
+      expect(names(filled(['#14213D', 100]))).toEqual(['白地', '淡い色']);
+    });
+  });
+
+  it('面で埋まっていない白い文字のロゴは、白が見える濃い色だけ', () => {
+    expect(names(logoThemes(clear(['#FFFFFF', 80], ['#D7263D', 20]), lp))).toEqual(['濃い色']);
   });
 
   it('まわりが紺のロゴは、濃い色の代わりにロゴの地を出す', () => {
