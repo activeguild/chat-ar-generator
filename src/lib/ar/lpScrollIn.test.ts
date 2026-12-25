@@ -160,6 +160,17 @@ describe('revealOnScroll（スクロールして見えたときに現れる。lp
     expect(waiting()).toEqual([false, false, false, false]);
   });
 
+  it('よくある質問を開いて押し出された部品は、後から画像が届いても隠さない（R1）', () => {
+    document.querySelector('.intro')?.prepend(document.createElement('img'));
+    parts()[0]?.append(document.createElement('details'));
+    place(0, 200, 400, 600);
+    revealOnScroll();
+    place(0, 700, 900, 1100);
+    document.querySelector('details')?.dispatchEvent(new Event('toggle'));
+    document.querySelector('img')?.dispatchEvent(new Event('load'));
+    expect(waiting()).toEqual([false, false, false, false]);
+  });
+
   it('プログラムが動く前にスクロールしていれば、いまの画面の下にある部品だけを待たせる（R1）', () => {
     scrolled = 300;
     document.querySelector('.intro')?.prepend(document.createElement('img'));
