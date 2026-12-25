@@ -13,6 +13,7 @@ import { createAimGuide } from './aim-guide.js';
 import * as ambientParts from './ambient.js';
 import { createPlayback } from './come-back.js';
 import { createContextGuard } from './context-lost.js';
+import { createFireworks } from './firework-shapes.js';
 import { startLpCountdown } from './lp-countdown.js';
 import { startLpShare } from './lp-share.js';
 import { coverHud, keepStartInView, leaveLp } from './lp-start-button.js';
@@ -94,7 +95,6 @@ const DRAG_PX = 10;
 /** 1 フレームで進める時間の上限（秒）。時計と、粒などの動き */
 const MAX_ELAPSED = 0.5;
 const MAX_STEP = 0.05;
-const FW_COLORS = [0xf2a541, 0x2ec4b6, 0xe85d75, 0xf4d35e, 0xc77dff, 0x7ae0ff, 0xff8c42];
 
 /** 文字を幅に収まるよう 1 文字ずつ折り返す（日本語は単語の区切りが無いため） */
 function wrapText(g, text, width) {
@@ -988,6 +988,7 @@ void main() {
   // 花火の粒（image フレーム）
   const FW_MAX = 1600;
   const FW_SIZE = 0.05;
+  const FW_SPEED = 0.45;
   const PARK = -1000;
   // 画像にぴったり重ねた動画（-5）の後、周囲の演出（ランタンのにじみが -3）とほかの部品の前に描く。
   // 文字やカード、手前の演出を塗りつぶさないようにする
@@ -997,6 +998,8 @@ void main() {
   const fwVel = new Float32Array(FW_MAX * 3);
   const fwLife = new Float32Array(FW_MAX);
   const fwMax = new Float32Array(FW_MAX);
+  const fwFall = new Float32Array(FW_MAX);
+  const nextShape = createFireworks();
   anchor.add(fwPoints.object);
   pointMaterials.push({ material: fwPoints.object.material, base: FW_SIZE, scale: 1 });
   let fwNext = 0;
@@ -1009,22 +1012,17 @@ void main() {
       y: 0.1 + Math.random() * 0.5,
       z: 0.3 + Math.random() * 0.3,
     };
-    fwColor.setHex(FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)]);
-    for (let k = 0; k < 240; k++) {
+    const { color, sparks } = nextShape.next();
+    fwColor.setHex(color);
+    for (const spark of sparks) {
       const i = fwNext;
       fwNext = (fwNext + 1) % FW_MAX;
-      const u = Math.random() * 2 - 1;
-      const a = Math.random() * Math.PI * 2;
-      const r = Math.sqrt(1 - u * u);
-      const sp = 0.45 * (0.75 + Math.random() * 0.25);
-      const j = i * 3;
-      fwVel[j] = r * Math.cos(a) * sp;
-      fwVel[j + 1] = r * Math.sin(a) * sp;
-      fwVel[j + 2] = u * sp;
+      fwVel.set([spark.x * FW_SPEED, spark.y * FW_SPEED, spark.z * FW_SPEED], i * 3);
       // ところどころ白くきらめかせる
       fwPoints.light(i, center, fwColor, Math.random() < 0.15 ? 1 : 0);
-      fwLife[i] = 1.6 * (0.7 + Math.random() * 0.6);
+      fwLife[i] = 1.6 * spark.life;
       fwMax[i] = fwLife[i];
+      fwFall[i] = 0.25 * spark.fall;
     }
   }
   function updateFireworks(dt) {
@@ -1035,7 +1033,7 @@ void main() {
       const j = i * 3;
       fwVel[j] *= drag;
       // 画像の下（-y）へ落ちる
-      fwVel[j + 1] = fwVel[j + 1] * drag - 0.25 * dt;
+      fwVel[j + 1] = fwVel[j + 1] * drag - fwFall[i] * dt;
       fwVel[j + 2] *= drag;
       fwPos[j] += fwVel[j] * dt;
       fwPos[j + 1] += fwVel[j + 1] * dt;

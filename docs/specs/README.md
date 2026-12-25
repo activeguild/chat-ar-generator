@@ -137,6 +137,7 @@
 | [ar360-tap-info.md](./ar360-tap-info.md) | 360 度の体験で、置いた物を押すと説明が出るようにする | 確定 |
 | [ar360-ambient-sound.md](./ar360-ambient-sound.md) | 360 度の体験で、景色に合う環境音（波・雨・風・小鳥・虫の声・水の中）を流す | 確定 |
 | [lp-pattern.md](./lp-pattern.md) | LP（開始画面）の背景に、水玉・青海波などの模様を敷く（360 度・画像トラッキング） | 確定 |
+| [firework-shapes.md](./firework-shapes.md) | 花火を、空へ昇ってから、輪・しだれ・ハート・星も混ぜて開かせる（360 度・画像トラッキング） | 確定 |
 | [firework-on-bright.md](./firework-on-bright.md) | 花火を、明るい背景の上でも色のまま見せる（360 度・画像トラッキング） | 確定 |
 | [part-orbit-heading.md](./part-orbit-heading.md) | 画像の周りを回る車・魚・鳥が、進む向きを向く（画像トラッキング） | 確定 |
 | [part-pick-up.md](./part-pick-up.md) | 画像トラッキングで、押した 3D の形・画像を手に取り、なぞって回しながら大きく見る | 確定 |

@@ -28,6 +28,7 @@ const RUNTIME = [
   'ambient.js',
   'come-back.js',
   'context-lost.js',
+  'firework-shapes.js',
   'found-list.js',
   'shapes.js',
   'spark-points.js',
@@ -73,6 +74,7 @@ beforeEach(async () => {
   await writeFile(join(sources.runtimeDir, 'ambient.js'), 'ambient');
   await writeFile(join(sources.runtimeDir, 'come-back.js'), 'come-back');
   await writeFile(join(sources.runtimeDir, 'context-lost.js'), 'context-lost');
+  await writeFile(join(sources.runtimeDir, 'firework-shapes.js'), 'firework-shapes');
   await writeFile(join(sources.runtimeDir, 'found-list.js'), 'found-list');
   await writeFile(join(sources.runtimeDir, 'shapes.js'), 'shapes');
   await writeFile(join(sources.runtimeDir, 'spark-points.js'), 'spark-points');
@@ -169,6 +171,7 @@ describe('publishAr360', () => {
       'ar360.js',
       'come-back.js',
       'context-lost.js',
+      'firework-shapes.js',
       'found-list.js',
       'frame-pace.js',
       'index.html',
