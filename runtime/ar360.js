@@ -1169,8 +1169,11 @@ export function startAr360(THREE, config) {
     foundList.close();
     photoBusy = true;
     photoWanted = true;
-    // 写真のプレビューの間に裏の景色を回し続けない（キーの見回しも止めている。決定 231）。
-    // 押したままのドラッグ・ピンチも打ち切る（続けて動かした分や、離したときの慣性で裏が動くため）
+    holdView();
+  }
+  /** 写真のプレビュー・一覧の裏で景色を動かし続けないよう、始まっている動きをすべて打ち切る（決定 231） */
+  function holdView() {
+    // 押したままのドラッグ・ピンチも打ち切る（続けて動かした分や、離したときの慣性・タップで裏が動くため）
     stopFling();
     stopTurn();
     tour = null;
@@ -1800,11 +1803,7 @@ export function startAr360(THREE, config) {
   const foundList = startFoundList({
     isFound: (index) => items[index].found,
     canOpen: () => !photoBusy && !editor,
-    // 見回しの勢いと、歩いた分の残りで、裏の景色を動かし続けない
-    onOpen: () => {
-      stopFling();
-      walkTarget.copy(camera.position);
-    },
+    onOpen: holdView,
     heading: () => countText(foundCount, total, null),
     isStray: (changedAt, e) =>
       isStrayTap(changedAt, e.type === 'click' ? pressTime(e, press) : e.timeStamp),
