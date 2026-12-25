@@ -1044,11 +1044,14 @@ export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar
   return kept;
 }
 
-/** 一緒に使えない「全部見つけたときの景色」を書いたために引き継がなかった、景色めぐりを伝える文 */
+/** 引き継がなかった景色めぐりを伝える文。一緒に使えない「全部見つけたときの景色」を書いた・残る景色が無くなった場合 */
 function droppedSceneTour(previous: Ar360Config, next: Ar360Config): string {
   if (next.features.sceneTour !== undefined || tourScenes(previous).length === 0) return '';
-  if (clearSceneOf(next) === null) return '';
-  return '全部見つけたときの景色を書いたので、景色めぐり（features.sceneTour）は引き継ぎませんでした。';
+  if (clearSceneOf(next) !== null) {
+    return '全部見つけたときの景色を書いたので、景色めぐり（features.sceneTour）は引き継ぎませんでした。';
+  }
+  if (hasTourAfter(previous, next)) return '';
+  return '背景が、景色めぐりの景色と同じになったので、景色めぐり（features.sceneTour）は無くなりました。続けるときは features.sceneTour に別の景色を書いてください。';
 }
 
 /** 背景を同じ景色にした・景色めぐりがあるために引き継がなかった、全部見つけたときの景色を伝える文。黙って消すと、Claude もユーザーも気づけない */

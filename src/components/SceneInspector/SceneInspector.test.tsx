@@ -887,6 +887,18 @@ describe('SceneInspector', () => {
       expect(place(3)).toBeNull();
     });
 
+    it('見つけるゲームで「全部見つけたときの景色」も選ぶと、一緒に使えない理由を出す', async () => {
+      const features = { ...cave.features, findGame: true, sceneTour: ['beach-day' as const] };
+      render(<Harness initial={{ ...cave, features }} start={section('features')} />);
+      const reason = /^全部見つけたときの景色（clearScene）とは一緒に使えません/;
+      expect(screen.queryByText(reason)).toBeNull();
+      await userEvent.selectOptions(
+        screen.getByRole('combobox', { name: '全部見つけたときの景色' }),
+        '街の夜景',
+      );
+      expect(screen.getByText(reason)).toBeInTheDocument();
+    });
+
     it('背景と同じ景色になったら、選んだまま理由を出す。背景がアップロードした画像なら、どの景色も選べる', () => {
       const features = { ...cave.features, sceneTour: ['pirate-cave' as const] };
       const { unmount } = render(

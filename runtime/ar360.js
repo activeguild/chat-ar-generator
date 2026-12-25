@@ -31,7 +31,7 @@ import { drawPhotoPaper } from './photo-paper.js';
 import { loadPhotoQr } from './photo-qr-load.js';
 import { bindPhotoButtons, bindPhotoTimer } from './photo-timer.js';
 import { createHand, handGuide } from './pick-up.js';
-import { createSceneTour } from './scenery-tour.js';
+import { createSceneTour, createTourGuide } from './scenery-tour.js';
 import {
   addAccents,
   balloonGeometry,
@@ -762,25 +762,23 @@ export function startAr360(THREE, config) {
       () => {},
     );
   }
-  const BASE_LOST = '360度画像を読み込めませんでした。';
   let baseSettled = false;
   function settleBase(ok) {
     baseSettled = true;
-    loaded(ok ? '' : BASE_LOST);
+    if (tourGuide) tourGuide.settleBase(ok);
+    else loaded(ok ? '' : '360度画像を読み込めませんでした。');
     loadNextScenes('base');
   }
 
   // ---------- 景色めぐり（docs/specs/scene-tour.md） ----------
-  const SCENE_LOST = '景色を読み込めませんでした。';
-  let sceneLostTimer = null;
+  const tourGuide = config.tour ? createTourGuide(loaded) : null;
   const sceneTour = config.tour
     ? createSceneTour({
         ...skyView,
         count: config.tour.length,
-        show(tex) {
+        show(tex, i, fine) {
           skyView.show(tex);
-          // 始めの景色を読めなかった文は、見せられる景色になったら消す（押しただけでは、まだ暗いまま）
-          if (loadGuide === BASE_LOST) loaded('');
+          tourGuide.show(i, fine);
         },
         load(i, kind, done, failed) {
           const files = i === 0 ? config : config.tour[i];
@@ -807,19 +805,13 @@ export function startAr360(THREE, config) {
             },
           );
         },
-        tell(i) {
+        tell(i, noPicture) {
           const [name, count] = $('sceneName').children;
           name.textContent = config.tour[i].name;
           count.textContent = `${i + 1} / ${config.tour.length}`;
-          if (loadGuide === SCENE_LOST) loaded('');
+          tourGuide.choose(noPicture);
         },
-        lost() {
-          loaded(SCENE_LOST);
-          clearTimeout(sceneLostTimer);
-          sceneLostTimer = setTimeout(() => {
-            if (loadGuide === SCENE_LOST) loaded('');
-          }, 6000);
-        },
+        lost: tourGuide.lost,
       })
     : null;
   on('scenePrev', 'click', () => sceneTour.go(-1));

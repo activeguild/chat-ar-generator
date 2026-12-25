@@ -6,8 +6,8 @@ const BRIGHTEN_SECONDS = 0.5;
 
 /**
  * count は景色の数で、0 番が始めの景色。画像は粗いもの（rough。無いこともある）と元のもの（fine）の 2 つがある。
- * load(i, kind, done, failed) で画像を頼み（failed を呼ぶのは、頼んだ後にする）、show は球に貼る画像、light は背景の明るさ（0〜1）、
- * tell は選んでいる景色の番号、lost は読めなくて元の景色に戻ったことを渡して呼ぶ。
+ * load(i, kind, done, failed) で画像を頼み（failed を呼ぶのは、頼んだ後にする）、show は球に貼る画像・景色の番号・元の画像か、
+ * light は背景の明るさ（0〜1）、tell は選んでいる景色の番号と、まだ見せる画像が無いか、lost は読めなくて元の景色に戻ったことを渡して呼ぶ。
  * スマホの描画のメモリに大きな画像を何枚も載せないよう、元の画像は見せている景色のものだけを持つ
  */
 export function createSceneTour({ count, load, show, light, tell, lost, instant }) {
@@ -29,12 +29,12 @@ export function createSceneTour({ count, load, show, light, tell, lost, instant 
     // 選んだだけで、まだ見せていない景色の画像は手放す
     if (chosen !== shown) dropFine(chosen);
     chosen = i;
-    tell(i);
+    tell(i, i !== shown && !pictureOf(i));
   }
   function swap() {
     const before = shown;
     shown = chosen;
-    show(pictureOf(shown));
+    show(pictureOf(shown), shown, places[shown].fine !== null);
     dropFine(before);
     // 粗い画像は小さいので持っておき、描画のメモリからだけ下ろす（もう一度貼れば three.js が載せ直す）
     places[before].rough?.dispose();
@@ -72,7 +72,7 @@ export function createSceneTour({ count, load, show, light, tell, lost, instant 
     }
     place[kind] = tex;
     if (i === shown && pictureOf(i) === tex) {
-      show(tex);
+      show(tex, i, kind === 'fine');
       if (kind === 'fine') place.rough?.dispose();
     }
     settle(i);
@@ -109,6 +109,59 @@ export function createSceneTour({ count, load, show, light, tell, lost, instant 
         brightness = Math.min(1, brightness + dt / BRIGHTEN_SECONDS);
       }
       light(brightness);
+    },
+  };
+}
+
+const LOADING = '景色を読み込んでいます…';
+const BASE_LOST = '360度画像を読み込めませんでした。';
+const SCENE_LOST = '景色を読み込めませんでした。';
+const LOST_MS = 6000;
+
+/**
+ * 景色の読み込みの案内。say に文を渡して呼ぶ（空なら案内なし）。
+ * 文はいつも「いま見えている景色」から決める。押したことや、見えていない景色の失敗で変えると、暗いまま案内が消えたり、
+ * きれいに見えている景色の上に失敗の文が出たりする
+ */
+export function createTourGuide(say) {
+  let base = 'loading'; // 始めの景色の元の画像（loading・ok・lost）
+  let shown = 0;
+  let waiting = false;
+  let timer = null;
+  function tellNow() {
+    if (timer !== null) say(SCENE_LOST);
+    else if (waiting || (shown === 0 && base === 'loading')) say(LOADING);
+    else say(shown === 0 && base === 'lost' ? BASE_LOST : '');
+  }
+  function stopTimer() {
+    clearTimeout(timer);
+    timer = null;
+  }
+  return {
+    /** 始めの景色の元の画像が届いた・読めなかった */
+    settleBase(ok) {
+      base = ok ? 'ok' : 'lost';
+      tellNow();
+    },
+    /** 景色を選んだ。noPicture は、まだ見せる画像が無いか */
+    choose(noPicture) {
+      stopTimer();
+      waiting = noPicture;
+      tellNow();
+    },
+    show(i, fine) {
+      shown = i;
+      waiting = false;
+      if (i === 0 && fine) base = 'ok';
+      tellNow();
+    },
+    lost() {
+      stopTimer();
+      timer = setTimeout(() => {
+        timer = null;
+        tellNow();
+      }, LOST_MS);
+      tellNow();
     },
   };
 }

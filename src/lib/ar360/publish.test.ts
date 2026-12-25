@@ -73,6 +73,8 @@ beforeEach(async () => {
   await writeFile(join(sources.scenesDir, 'beach-day.jpg'), 'beach-day');
   await writeFile(join(sources.scenesDir, 'magic-forest-preview.jpg'), 'rough forest');
   await writeFile(join(sources.scenesDir, 'beach-day-preview.jpg'), 'rough beach');
+  await writeFile(join(sources.scenesDir, 'underwater-reef.jpg'), 'reef');
+  await writeFile(join(sources.scenesDir, 'underwater-reef-preview.jpg'), 'rough reef');
   await mkdir(sources.runtimeDir);
   await mkdir(sources.threeDir);
   await writeFile(join(sources.runtimeDir, 'ar360.js'), RUNTIME);
@@ -175,7 +177,10 @@ describe('publishAr360', () => {
 
   it('景色めぐりの景色の画像も入れる（scene-tour.md の R7）', async () => {
     const outputDir = join(root, 'output', 'tour');
-    const features = { ...scenery.features, sceneTour: ['beach-day' as const] };
+    const features = {
+      ...scenery.features,
+      sceneTour: ['beach-day' as const, 'underwater-reef' as const],
+    };
     const config = { ...scenery, features };
     await publishAr360({ config, outputDir, ...sources, assetPath: noAssets });
     const names = (await readdir(outputDir)).filter((name) => name.startsWith('scene-')).sort();
@@ -184,6 +189,8 @@ describe('publishAr360', () => {
       'scene-beach-day.jpg',
       'scene-magic-forest-preview.jpg',
       'scene-magic-forest.jpg',
+      'scene-underwater-reef-preview.jpg',
+      'scene-underwater-reef.jpg',
     ]);
   });
 

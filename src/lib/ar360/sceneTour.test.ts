@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { createSceneTour } from '../../../runtime/scenery-tour.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createSceneTour, createTourGuide } from '../../../runtime/scenery-tour.js';
 import { editConfig } from '../../../test/editConfig';
 import { type Ar360Config, keepOmitted, keptNotice, parseAr360Config } from './config';
 import { sameConfig } from './editing';
@@ -101,6 +101,15 @@ describe('書き忘れた景色めぐりの引き継ぎ（R10）', () => {
     ]);
   });
 
+  it('背景を替えて 1 つも残らなければ、無くなったことを伝える', () => {
+    const before = make({ sceneTour: ['beach-day'] });
+    const next = make({}, { type: 'scene', scene: 'beach-day' });
+    expect(keepOmitted(before, next).features.sceneTour).toEqual([]);
+    expect(keptNotice(before, next)).toBe(
+      '背景が、景色めぐりの景色と同じになったので、景色めぐり（features.sceneTour）は無くなりました。続けるときは features.sceneTour に別の景色を書いてください。',
+    );
+  });
+
   it('効く「全部見つけたときの景色」を書いた書き出しでは引き継がず、そのことを伝える', () => {
     const dropped =
       '全部見つけたときの景色を書いたので、景色めぐり（features.sceneTour）は引き継ぎませんでした。';
@@ -165,7 +174,10 @@ describe('ページの景色めぐり（R3・R7・R8）', () => {
         panoramaPreview: 'scene-underwater-reef-preview.jpg',
       },
     ]);
-    expect(page.body.textContent).toContain(HOW);
+    const more = [...page.querySelectorAll('details')].find((d) =>
+      d.querySelector('summary')?.textContent?.includes('パソコンでの操作・拡大など'),
+    );
+    expect(more?.textContent).toContain(HOW);
   });
 
   it('始めの景色がアップロードした画像なら「はじめの景色」と出す', () => {
@@ -190,6 +202,7 @@ type Kind = 'rough' | 'fine';
 function start({ instant = false } = {}) {
   const pending = new Map<string, { done: (tex: Texture) => void; failed: () => void }>();
   const asked: string[] = [];
+  const told: [number, boolean][] = [];
   const view = { shown: null as string | null, brightness: 1, chosen: 0 };
   const lost = vi.fn();
   const scenes = createSceneTour({
@@ -204,8 +217,9 @@ function start({ instant = false } = {}) {
     light: (brightness: number) => {
       view.brightness = brightness;
     },
-    tell: (i: number) => {
+    tell: (i: number, noPicture: boolean) => {
       view.chosen = i;
+      told.push([i, noPicture]);
     },
     lost,
     instant,
@@ -226,7 +240,7 @@ function start({ instant = false } = {}) {
     asked.length = 0;
     return base;
   };
-  return { scenes, view, asked, lost, arrive, fail, ready };
+  return { scenes, view, asked, told, lost, arrive, fail, ready };
 }
 
 describe('景色を替える動き（R3〜R5）', () => {
@@ -274,7 +288,7 @@ describe('景色を替える動き（R3〜R5）', () => {
   });
 
   it('最後の次は最初、最初の前は最後。戻った景色の元の画像は読み直す', () => {
-    const { scenes, view, asked, ready } = start();
+    const { scenes, view, asked, told, ready } = start();
     ready();
     scenes.go(-1);
     expect(view.chosen).toBe(2);
@@ -283,6 +297,10 @@ describe('景色を替える動き（R3〜R5）', () => {
     scenes.go(1);
     expect(view.chosen).toBe(0);
     expect(asked).toEqual(['2-fine', '0-fine']);
+    expect(told).toEqual([
+      [2, false],
+      [0, false],
+    ]);
     scenes.update(1);
     expect(view.shown).toBe('0-rough');
   });
@@ -316,10 +334,11 @@ describe('景色を替える動き（R3〜R5）', () => {
   });
 
   it('画像がまだ無ければ、暗くせずに待ち、届いてから替える', () => {
-    const { scenes, view, arrive, asked } = start();
+    const { scenes, view, arrive, asked, told } = start();
     scenes.begin();
     arrive('0-fine');
     scenes.go(1);
+    expect(told).toEqual([[1, true]]);
     expect(asked.slice(2)).toEqual(['1-rough', '1-fine']);
     scenes.update(3);
     expect(view).toEqual({ shown: '0-fine', brightness: 1, chosen: 1 });
@@ -362,5 +381,84 @@ describe('景色を替える動き（R3〜R5）', () => {
     expect(view.shown).toBe('1-fine');
     scenes.update(1);
     expect(view.brightness).toBe(1);
+  });
+});
+
+describe('景色の読み込みの案内（R5）', () => {
+  const LOADING = '景色を読み込んでいます…';
+  const BASE_LOST = '360度画像を読み込めませんでした。';
+  const SCENE_LOST = '景色を読み込めませんでした。';
+  function guide() {
+    vi.useFakeTimers();
+    const said = { text: LOADING };
+    return {
+      said,
+      guide: createTourGuide((text: string) => {
+        said.text = text;
+      }),
+    };
+  }
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('始めの景色の粗い画像が出ても、元の画像が届くまでは読み込み中のまま。届いたら消す', () => {
+    const { guide: g, said } = guide();
+    g.show(0, false);
+    expect(said.text).toBe(LOADING);
+    g.show(0, true);
+    g.settleBase(true);
+    expect(said.text).toBe('');
+  });
+
+  it('始めの景色を読めなかった文は、始めの景色が見えている間だけ出す', () => {
+    const { guide: g, said } = guide();
+    g.choose(false);
+    g.show(1, false);
+    expect(said.text).toBe('');
+    g.settleBase(false);
+    expect(said.text).toBe('');
+    g.choose(false);
+    g.show(0, false);
+    expect(said.text).toBe(BASE_LOST);
+    g.show(0, true);
+    expect(said.text).toBe('');
+  });
+
+  it('次の景色が届く前に戻ると、始めの景色を読めなかった文に戻る', () => {
+    const { guide: g, said } = guide();
+    g.settleBase(false);
+    g.choose(true);
+    expect(said.text).toBe(LOADING);
+    g.choose(false);
+    expect(said.text).toBe(BASE_LOST);
+  });
+
+  it('ほかの景色を読めなかった文は 6 秒で消え、暗いままなら始めの景色を読めなかった文に戻る', () => {
+    const { guide: g, said } = guide();
+    g.settleBase(false);
+    g.choose(true);
+    g.choose(false);
+    g.lost();
+    expect(said.text).toBe(SCENE_LOST);
+    vi.advanceTimersByTime(5999);
+    expect(said.text).toBe(SCENE_LOST);
+    vi.advanceTimersByTime(1);
+    expect(said.text).toBe(BASE_LOST);
+  });
+
+  it('読めなかった文が出ている間に押すと、すぐ消える', () => {
+    const { guide: g, said } = guide();
+    g.settleBase(true);
+    g.lost();
+    g.choose(false);
+    expect(said.text).toBe('');
+    g.lost();
+    vi.advanceTimersByTime(3000);
+    g.lost();
+    vi.advanceTimersByTime(3000);
+    expect(said.text).toBe(SCENE_LOST);
+    vi.advanceTimersByTime(3000);
+    expect(said.text).toBe('');
   });
 });
