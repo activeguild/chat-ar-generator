@@ -1766,7 +1766,8 @@ export function startAr360(THREE, config) {
     if (aimed === null) {
       rayAt(x, y);
       const d = ray.ray.direction;
-      if (features.fireworks && d.y > 0.12) launchFirework(d.clone().normalize());
+      if (features.fireworks && d.y > 0.12)
+        launchFirework(d.clone().normalize(), camera.quaternion);
       return;
     }
     const o = items[aimed];
@@ -2319,8 +2320,8 @@ export function startAr360(THREE, config) {
   const shapes = createFireworks();
   /** 昇っている途中の花火。k は昇った割合（0〜1） */
   const rising = [];
-  function launchFirework(dir) {
-    const axes = burstAxes(THREE, dir, camera.quaternion);
+  function launchFirework(dir, view) {
+    const axes = burstAxes(THREE, dir, view);
     if (reduceMotion) {
       openFirework(dir, axes);
       return;

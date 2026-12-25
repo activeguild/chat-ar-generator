@@ -154,8 +154,8 @@ describe('fireworkSparks（粒の飛ぶ向きと速さ。画面の右・上・�
 });
 
 /** 方角 az 度・高さ el 度を見ているカメラ。roll は画面の傾き（度） */
-const looking = (az: number, el: number, roll = 0) => {
-  const camera = new THREE.PerspectiveCamera(60, 0.55, 0.1, 100);
+const looking = (az: number, el: number, roll = 0, aspect = 0.55) => {
+  const camera = new THREE.PerspectiveCamera(60, aspect, 0.1, 100);
   camera.rotation.set(el * DEG, -az * DEG, roll * DEG, 'YXZ');
   camera.updateMatrixWorld();
   return camera;
@@ -174,50 +174,51 @@ describe('burstAxes（開く向き。R3）', () => {
     new THREE.Vector3().crossVectors(axes.right, axes.up);
 
   it.each([
-    [0, 20],
-    [90, 45],
-    [180, 7],
-    [-120, 64],
-  ])('方角 %i 度・高さ %i 度では、見る人の方を向き、空の上を上にする', (az, el) => {
+    [0, 20, 30],
+    [90, 45, 30],
+    [180, 7, 0],
+    [-120, 64, 64],
+  ])('方角 %i 度・高さ %i 度では、スマホを傾けて持っていても、空の上を上にする', (az, el, gaze) => {
     const dir = direction(az, el);
-    // 画面が傾いていても、空の上に合わせる
-    const { right, up, toward } = burstAxes(THREE, dir, looking(az, 29, 30).quaternion);
-    expect(toward.distanceTo(dir.clone().negate())).toBeCloseTo(0, 6);
-    expect(right.y).toBeCloseTo(0, 6);
-    expect(up.y).toBeGreaterThan(0);
-    // 裏返らない（右 × 上 = 手前）
-    expect(cross({ right, up }).distanceTo(toward)).toBeCloseTo(0, 6);
+    for (const roll of [0, 30, 90, -90]) {
+      const { right, up, toward } = burstAxes(THREE, dir, looking(az, gaze, roll).quaternion);
+      expect(toward.distanceTo(dir.clone().negate())).toBeCloseTo(0, 6);
+      expect(right.y).toBeCloseTo(0, 6);
+      expect(up.y).toBeGreaterThan(0);
+      // 裏返らない（右 × 上 = 手前）
+      expect(cross({ right, up }).distanceTo(toward)).toBeCloseTo(0, 6);
+    }
   });
 
   // 画面の端では、見上げていても押した所の高さは 60 度ほどまで下がる
-  it.each([
-    [90, 0, 0],
-    [90, 0, 0.95],
-    [90, 0, -0.95],
-    [90, 0.9, 0],
-    [80, 0.9, 0.9],
-    [60, -0.9, 0.5],
-    [31, 0.9, 0.9],
-  ])(
-    '高さ %i 度を見上げて画面の（%f・%f）を押すと、画面の上を上にして、画面の下から昇る',
-    (el, x, y) => {
-      const camera = looking(40, el);
-      const dir = pointed(camera, x, y);
-      const { right, up, toward } = burstAxes(THREE, dir, camera.quaternion);
-      const at = onScreen(camera, dir);
-      // とがった方（−up）が、画面の真下から 30 度以内を向く
-      const tip = onScreen(camera, dir.clone().addScaledVector(up, -0.05).normalize());
-      expect(at.y - tip.y).toBeGreaterThan(Math.abs(at.x - tip.x) * Math.sqrt(3));
-      const rising = onScreen(camera, riseDirection(dir, up, 0.7));
-      expect(rising.y).toBeLessThan(at.y);
-      expect(cross({ right, up }).distanceTo(toward)).toBeCloseTo(0, 6);
-      for (const axis of [right, up, toward]) expect(axis.length()).toBeCloseTo(1, 6);
+  it.each(
+    [90, 80, 66, 64, 45, 31, 10].flatMap((el) =>
+      [0.55, 1.8, 3.15].map((aspect) => [el, aspect] as const),
+    ),
+  )(
+    '高さ %i 度を見て画面のどこを押しても、画面の上を上にして、下から昇る（縦横比 %f）',
+    (el, aspect) => {
+      const camera = looking(40, el, 0, aspect);
+      for (const [x, y] of [-0.95, 0, 0.95].flatMap((x) => [-0.95, 0, 0.95].map((y) => [x, y]))) {
+        const dir = pointed(camera, x as number, y as number);
+        // 花火は低い空と地面では上がらない
+        if (dir.y <= 0.12) continue;
+        const { right, up, toward } = burstAxes(THREE, dir, camera.quaternion);
+        const at = onScreen(camera, dir);
+        // とがった方（−up）が、画面の真下を向く
+        const tip = onScreen(camera, dir.clone().addScaledVector(up, -0.05).normalize());
+        expect(Math.abs(at.x - tip.x)).toBeLessThan((at.y - tip.y) * 0.1);
+        expect(onScreen(camera, riseDirection(dir, up, 0.7)).y).toBeLessThan(at.y);
+        expect(cross({ right, up }).distanceTo(toward)).toBeCloseTo(0, 6);
+        for (const axis of [right, up, toward]) expect(axis.length()).toBeCloseTo(1, 6);
+      }
     },
   );
 
-  it('見上げていても、画面の外で開く花火（締めの連発）は、空の上を上にする', () => {
-    const { up } = burstAxes(THREE, direction(180, 20), looking(0, 80).quaternion);
+  it('カメラの向きを渡さない花火（締めの連発）は、空の上を上にする', () => {
+    const { right, up } = burstAxes(THREE, direction(180, 20));
     expect(up.distanceTo(direction(0, 70))).toBeCloseTo(0, 6);
+    expect(right.y).toBeCloseTo(0, 6);
   });
 
   it('渡した向きを書き換えない', () => {
