@@ -50,7 +50,10 @@ export function startFoundList({ isFound, canOpen, onOpen, heading, isStray }) {
     else list.removeAttribute('tabindex');
   }
   function close() {
-    if (dialog.open) dialog.close();
+    if (!dialog.open) return;
+    // close イベントは後から届くので、詰まっている端末では続けて押した 2 回目に間に合わない
+    closedAt = performance.now();
+    dialog.close();
   }
 
   button.addEventListener('click', open);

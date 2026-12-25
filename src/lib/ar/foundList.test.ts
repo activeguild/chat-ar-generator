@@ -6,6 +6,7 @@ const dialog = () => get('foundList') as HTMLDialogElement;
 const found = new Set<number>();
 let stray: string | null = null;
 let ready = true;
+let tellsClose = true;
 const onOpen = vi.fn();
 let list: ReturnType<typeof startFoundList>;
 
@@ -13,6 +14,7 @@ beforeEach(() => {
   found.clear();
   stray = null;
   ready = true;
+  tellsClose = true;
   onOpen.mockClear();
   document.body.innerHTML = `
     <button id="count" type="button">見つけた 0 / 2</button><button id="other" type="button">音あり</button>
@@ -27,7 +29,7 @@ beforeEach(() => {
     },
     close() {
       dialog().removeAttribute('open');
-      dialog().dispatchEvent(new Event('close'));
+      if (tellsClose) dialog().dispatchEvent(new Event('close'));
     },
   });
   get('count').getBoundingClientRect = () => new DOMRect(100, 50, 120, 30);
@@ -207,6 +209,24 @@ describe('見つけた物の一覧を開く（find-game-list.md）', () => {
     get('count').click();
     expect(key({ key: 'Enter', repeat: true }, get('foundClose')).defaultPrevented).toBe(true);
     expect(key({ key: 'Enter' }, get('foundClose')).defaultPrevented).toBe(false);
+  });
+
+  it('close イベントが届く前でも、閉じた直後と分かる', () => {
+    tellsClose = false;
+    stray = 'closed';
+    get('count').click();
+    expect(list.justClosed({})).toBe(false);
+    list.close();
+    expect(list.justClosed({})).toBe(true);
+  });
+
+  it('Android の「戻る」でブラウザが閉じたときも、閉じた直後と分かる', () => {
+    get('count').click();
+    dialog().removeAttribute('open');
+    stray = 'closed';
+    expect(list.justClosed({})).toBe(false);
+    dialog().dispatchEvent(new Event('close'));
+    expect(list.justClosed({})).toBe(true);
   });
 
   it('閉じているときに close を呼んでも何も起きない', () => {
