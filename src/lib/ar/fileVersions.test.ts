@@ -63,11 +63,23 @@ describe('addFileVersions（docs/specs/ar-page-file-versions.md）', () => {
     expect(await late()).not.toBe(old);
   });
 
-  it('フォルダに無いファイルを指していたら失敗にする', async () => {
-    await rm(join(root, 'b.js'));
+  it('フォルダに無い CSS を指していたら失敗にする', async () => {
+    await rm(join(root, 'a.css'));
     await expect(addFileVersions(root, [])).rejects.toThrow(
-      'b.js が書き出したフォルダにありません',
+      'a.css が書き出したフォルダにありません',
     );
+  });
+
+  // 開発サーバーを動かしたまま、import の減ったランタイムを取り込むと、先読みの一覧だけが前のまま残る
+  it('フォルダに無い JavaScript の先読みは外し、残りはそのまま書き出す', async () => {
+    await rm(join(root, 'b.js'));
+    await addFileVersions(root, []);
+    const html = await page();
+    expect(html).not.toContain('modulepreload');
+    expect(html).toMatch(
+      /<link rel="stylesheet" href="\.\/a\.css\?v=[0-9a-f]{10}">\n<\/head><p>\.\/a\.css<\/p>$/,
+    );
+    expect(Object.keys(importMap(html))).toEqual(['./late.js', './xr.js']);
   });
 });
 

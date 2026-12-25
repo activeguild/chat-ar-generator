@@ -23,6 +23,34 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   };
 });
 
+// 写すファイルは、入口の ar360.js の import からたどって決まる
+const RUNTIME = [
+  'ambient.js',
+  'come-back.js',
+  'context-lost.js',
+  'found-list.js',
+  'shapes.js',
+  'spark-points.js',
+  'wake-lock.js',
+  'lp-countdown.js',
+  'lp-share.js',
+  'lp-start-button.js',
+  'open-on-phone.js',
+  'tap-burst.js',
+  'photo-timer.js',
+  'photo-frame.js',
+  'photo-paper.js',
+  'photo-qr-load.js',
+  'photo-qr.js',
+  'part-info.js',
+  'pick-up.js',
+  'ambient-sound.js',
+  'frame-pace.js',
+  'look-hint.js',
+]
+  .map((name) => `import './${name}';`)
+  .join('\n');
+
 let root: string;
 let sources: { runtimeDir: string; threeDir: string; scenesDir: string };
 
@@ -40,7 +68,7 @@ beforeEach(async () => {
   await writeFile(join(sources.scenesDir, 'beach-day-preview.jpg'), 'rough beach');
   await mkdir(sources.runtimeDir);
   await mkdir(sources.threeDir);
-  await writeFile(join(sources.runtimeDir, 'ar360.js'), 'runtime');
+  await writeFile(join(sources.runtimeDir, 'ar360.js'), RUNTIME);
   await writeFile(join(sources.runtimeDir, 'ar360.css'), 'css');
   await writeFile(join(sources.runtimeDir, 'ambient.js'), 'ambient');
   await writeFile(join(sources.runtimeDir, 'come-back.js'), 'come-back');
@@ -166,7 +194,7 @@ describe('publishAr360', () => {
       'three.module.js',
       'wake-lock.js',
     ]);
-    expect(await readFile(join(outputDir, 'ar360.js'), 'utf8')).toBe('runtime');
+    expect(await readFile(join(outputDir, 'ar360.js'), 'utf8')).toBe(RUNTIME);
     // ar360.js が同じフォルダから読む、平たい形（ハート・星）を作る処理（決定 146）
     expect(await readFile(join(outputDir, 'shapes.js'), 'utf8')).toBe('shapes');
     // ar360.js が同じフォルダから読む、画面を点けたままにする処理
@@ -187,6 +215,20 @@ describe('publishAr360', () => {
     expect(preloaded).toContain('three.core.js');
     expect(await readdir(outputDir)).toEqual(expect.arrayContaining(preloaded));
     expect(await readFile(join(outputDir, 'index.html'), 'utf8')).toContain('<title>t</title>');
+  });
+
+  // 開発サーバーを動かしたまま新しいコードを取り込むと、サーバーのコードは前のまま、ランタイムだけが新しくなる
+  it('このコードが知らないファイルを読み、知っているファイルを読まなくなったランタイムでも書き出せる', async () => {
+    const entry = join(sources.runtimeDir, 'ar360.js');
+    await writeFile(entry, RUNTIME.replace('wake-lock.js', 'brand-new.js'));
+    await writeFile(join(sources.runtimeDir, 'brand-new.js'), 'brand-new');
+    const outputDir = join(root, 'out');
+    await publishAr360({ config: scenery, outputDir, ...sources, assetPath: () => '' });
+    expect(await readFile(join(outputDir, 'brand-new.js'), 'utf8')).toBe('brand-new');
+    expect(await readdir(outputDir)).not.toContain('wake-lock.js');
+    const html = await readFile(join(outputDir, 'index.html'), 'utf8');
+    expect(html).toMatch(/"\.\/brand-new\.js":"\.\/brand-new\.js\?v=\w{10}"/);
+    expect(html).not.toMatch(/href="\.\/wake-lock\.js/);
   });
 
   it('設定が指す画像（背景・LP）を、アップロードした場所から設定のファイル名で置く', async () => {
