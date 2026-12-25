@@ -309,6 +309,8 @@ function blockHtml(
           return `<li><img src="./${file}" alt="${plain ? `写真 ${i + 1}` : ''}" loading="lazy">${plain ? '' : `<span>${escapeHtml(caption)}</span>`}</li>`;
         })
         .join('')}</ul>`;
+    case 'callout':
+      return `<div class="lp-callout lp-callout-${block.look}"><strong>${escapeHtml(block.title)}</strong>${block.text.trim() === '' ? '' : `<p>${escapeHtml(block.text)}</p>`}</div>`;
     // 残りの数は lp-countdown.js が入れる
     case 'countdown':
       return `<div class="lp-countdown" data-at="${escapeHtml(block.at)}+09:00" data-done="${escapeHtml(block.done)}"><p>${escapeHtml(block.label)}</p><div role="timer">${['日', '時間', '分', '秒'].map((unit) => `<span><b>-</b>${unit}</span>`).join('')}</div></div>`;

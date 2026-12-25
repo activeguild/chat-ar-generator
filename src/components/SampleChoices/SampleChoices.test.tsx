@@ -2,9 +2,12 @@ import { A2uiSurface } from '@a2ui/react';
 import { MessageProcessor } from '@a2ui/web_core';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildQuestionMessages, surfaceIdFor } from '../../lib/chat/a2ui';
+import { playSoundSample, stopSoundSample } from '../../lib/ui/soundSample';
 import { SampleChoices, sampleChoicesCatalog } from './SampleChoices';
+
+vi.mock('../../lib/ui/soundSample', () => ({ playSoundSample: vi.fn(), stopSoundSample: vi.fn() }));
 
 const options = [
   { label: '昼の海辺', value: 'beach-day', image: '/scenes/beach-day.jpg' },
@@ -157,6 +160,86 @@ describe('SampleChoices', () => {
     expect(setValue).toHaveBeenLastCalledWith([]);
   });
 
+  describe('環境音を聞く（sound-choice-samples.md）', () => {
+    const sounds = [
+      { label: '波', value: 'sound-waves', sound: 'waves' },
+      { label: '風鈴', value: 'sound-windchime', sound: 'windchime' },
+      { label: 'おまかせ', value: 'any' },
+    ];
+    const button = (name: string) => screen.getByRole('button', { name });
+
+    beforeEach(() => {
+      vi.mocked(playSoundSample).mockReset().mockReturnValue(true);
+      vi.mocked(stopSoundSample).mockReset();
+    });
+
+    it('音のある選択肢にだけ「聞く」を出し、押しても選んだことにはしない', async () => {
+      const setValue = vi.fn();
+      render(<SampleChoices options={sounds} multiple={false} value={[]} setValue={setValue} />);
+      expect(
+        screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent),
+      ).toEqual(['波', '「波」を聞く', '風鈴', '「風鈴」を聞く', 'おまかせ']);
+      await userEvent.click(button('「風鈴」を聞く'));
+      expect(playSoundSample).toHaveBeenCalledExactlyOnceWith('windchime', expect.any(Function));
+      expect(setValue).not.toHaveBeenCalled();
+      await userEvent.click(button('風鈴'));
+      expect(setValue).toHaveBeenCalledWith(['sound-windchime']);
+    });
+
+    it('鳴っている間は「止める」になり、押すと止める。止まったら「聞く」に戻る', async () => {
+      render(<SampleChoices options={sounds} multiple={false} value={[]} setValue={vi.fn()} />);
+      await userEvent.click(button('「波」を聞く'));
+      const onStop = vi.mocked(playSoundSample).mock.calls[0]?.[1] as () => void;
+      vi.mocked(stopSoundSample).mockImplementation(() => onStop());
+      await userEvent.click(button('「波」を止める'));
+      expect(stopSoundSample).toHaveBeenCalledTimes(1);
+      expect(button('「波」を聞く')).toBeEnabled();
+    });
+
+    it('別の音を聞くと、前の音は「聞く」に戻る。次の音を鳴らせなくても同じ', async () => {
+      const play = vi.mocked(playSoundSample);
+      const stopPrevious = () => play.mock.calls.at(-2)?.[1]();
+      render(<SampleChoices options={sounds} multiple={false} value={[]} setValue={vi.fn()} />);
+      await userEvent.click(button('「波」を聞く'));
+      play.mockImplementation(() => {
+        stopPrevious();
+        return true;
+      });
+      await userEvent.click(button('「風鈴」を聞く'));
+      expect(button('「波」を聞く')).toBeEnabled();
+      expect(button('「風鈴」を止める')).toBeEnabled();
+      play.mockImplementation(() => {
+        stopPrevious();
+        return false;
+      });
+      await userEvent.click(button('「波」を聞く'));
+      expect(button('「風鈴」を聞く')).toBeEnabled();
+      expect(button('この端末では「波」を鳴らせません')).toBeDisabled();
+    });
+
+    it('鳴っているときだけ、質問が消えたら止める', async () => {
+      const list = (
+        <SampleChoices options={sounds} multiple={false} value={[]} setValue={vi.fn()} />
+      );
+      render(list).unmount();
+      expect(stopSoundSample).not.toHaveBeenCalled();
+      const { unmount } = render(list);
+      await userEvent.click(button('「波」を聞く'));
+      unmount();
+      expect(stopSoundSample).toHaveBeenCalledTimes(1);
+    });
+
+    it('鳴らせない端末では、そのことを名前で伝えて押せなくする。選ぶことはできる', async () => {
+      vi.mocked(playSoundSample).mockReturnValue(false);
+      const setValue = vi.fn();
+      render(<SampleChoices options={sounds} multiple={false} value={[]} setValue={setValue} />);
+      await userEvent.click(button('「波」を聞く'));
+      expect(button('この端末では「波」を鳴らせません')).toBeDisabled();
+      await userEvent.click(button('波'));
+      expect(setValue).toHaveBeenCalledWith(['sound-waves']);
+    });
+  });
+
   it('質問のメッセージから作った A2UI のサーフェスの中で、押した選択肢がデータに入る', async () => {
     const question = {
       id: 'toolu_1',
@@ -165,6 +248,7 @@ describe('SampleChoices', () => {
         ...options.map(({ label, value }) => ({ label, value })),
         { label: '紺と金', value: 'navy', colors: ['#14213D', '#FCA311'] },
         { label: '和', value: 'look-japanese' },
+        { label: '波の音', value: 'sound-waves' },
       ],
       multiple: false,
       allowText: false,
@@ -182,6 +266,7 @@ describe('SampleChoices', () => {
     expect(surface.dataModel.get('/choices')).toEqual(['underwater-reef']);
     expect(screen.getByRole('button', { name: '紺と金' }).querySelector('.colors')).not.toBeNull();
     expect(screen.getByRole('button', { name: '和' }).firstElementChild).toHaveClass('font-mincho');
+    expect(screen.getByRole('button', { name: '「波の音」を聞く' })).toBeEnabled();
     expect(pressed()).toEqual(['海の中']);
   });
 });

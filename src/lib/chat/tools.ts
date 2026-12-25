@@ -5,6 +5,7 @@ import { samplePattern } from '../ar/patternSamples';
 import { samplePhotoFrame } from '../ar/photoFrameSamples';
 import { samplePreset } from '../ar/presetSamples';
 import { sampleShape } from '../ar/shapeSamples';
+import { sampleSound } from '../ar/soundSamples';
 import {
   AMBIENT_AMOUNTS,
   AMBIENT_SOUNDS,
@@ -163,7 +164,7 @@ const LP_SCHEMA = {
       items: {
         type: 'object',
         description:
-          '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）/ note（text 1〜200 文字。小さな文字の注意書き。改行できる。注意事項・権利の表記・問い合わせ先・期間など、ユーザーが話したことだけを書き、会社名・連絡先・URL・日付を作らない。「周りに気をつけて体験してください」のような安全の注意は提案してよい）/ divider（項目なし。部品の間を分ける細い横線。体験の説明と応募の条件・注意書きなど、内容のまとまりを分けたいときに使う） / share（text 1〜20 文字。ページの URL を友だちに送るボタン。押すとスマホの共有シートが開く。開始ボタンより控えめな枠だけのボタンになる。送り先のサービスと送る文は選べない）/ faq（questions 1〜6 組、各 { question 1〜60 文字・answer 1〜200 文字 }。よくある質問。質問だけが並び、押すと答えが開く。答えは改行できる）/ overview（rows 1〜8 行、各 { label 1〜12 文字・value 1〜100 文字 }。開催概要。左に項目（期間・場所・参加費など）、右に内容を並べた表。内容は改行できる。リンクにはならない）/ steps（steps 2〜6 個、各 { title 1〜20 文字・detail 0〜100 文字 }。流れ。応募・参加・来店などの手順を、1 から始まる番号つきで上から順に見せる。番号は自動で付くので title に書かない。detail は補足で、改行でき、要らなければ空の文字にする。リンクにはならない）/ photos（photos 2〜8 枚、各 { file・caption 0〜40 文字 }。写真の並び。写真を正方形に切って横 1 列に並べ、横になぞってめくって見せる。caption は写真の下の短い説明で、要らなければ空の文字にする）/ countdown（label 1〜20 文字・at・done 1〜40 文字。カウントダウン。label（「開催まで」など）の下に、at までの残りを日・時間・分・秒で出す。at は日本時間の 2026-12-31T18:00 の形。過ぎると残りの代わりに done の文（「開催中です」など）だけが出る）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
+          '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）/ note（text 1〜200 文字。小さな文字の注意書き。改行できる。注意事項・権利の表記・問い合わせ先・期間など、ユーザーが話したことだけを書き、会社名・連絡先・URL・日付を作らない。「周りに気をつけて体験してください」のような安全の注意は提案してよい）/ divider（項目なし。部品の間を分ける細い横線。体験の説明と応募の条件・注意書きなど、内容のまとまりを分けたいときに使う） / share（text 1〜20 文字。ページの URL を友だちに送るボタン。押すとスマホの共有シートが開く。開始ボタンより控えめな枠だけのボタンになる。送り先のサービスと送る文は選べない）/ faq（questions 1〜6 組、各 { question 1〜60 文字・answer 1〜200 文字 }。よくある質問。質問だけが並び、押すと答えが開く。答えは改行できる）/ overview（rows 1〜8 行、各 { label 1〜12 文字・value 1〜100 文字 }。開催概要。左に項目（期間・場所・参加費など）、右に内容を並べた表。内容は改行できる。リンクにはならない）/ steps（steps 2〜6 個、各 { title 1〜20 文字・detail 0〜100 文字 }。流れ。応募・参加・来店などの手順を、1 から始まる番号つきで上から順に見せる。番号は自動で付くので title に書かない。detail は補足で、改行でき、要らなければ空の文字にする。リンクにはならない）/ photos（photos 2〜8 枚、各 { file・caption 0〜40 文字 }。写真の並び。写真を正方形に切って横 1 列に並べ、横になぞってめくって見せる。caption は写真の下の短い説明で、要らなければ空の文字にする）/ countdown（label 1〜20 文字・at・done 1〜40 文字。カウントダウン。label（「開催まで」など）の下に、at までの残りを日・時間・分・秒で出す。at は日本時間の 2026-12-31T18:00 の形。過ぎると残りの代わりに done の文（「開催中です」など）だけが出る）/ callout（title 1〜20 文字・text 0〜100 文字・look line / coupon / filled。お知らせの枠。特典・割引・お知らせなど、いちばん見てほしい一言を枠で囲んで目立たせる。line は枠線、coupon はクーポン券のような破線、filled はボタンの色で塗りつぶす。text は改行でき、要らなければ空の文字にする。押せず、リンクにもならない）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
         properties: {
           type: {
             type: 'string',
@@ -184,6 +185,7 @@ const LP_SCHEMA = {
               'steps',
               'photos',
               'countdown',
+              'callout',
             ],
           },
           text: { type: 'string' },
@@ -224,6 +226,8 @@ const LP_SCHEMA = {
           label: { type: 'string' },
           at: { type: 'string' },
           done: { type: 'string' },
+          title: { type: 'string' },
+          look: { type: 'string', enum: ['line', 'coupon', 'filled'] },
           file: { type: 'string' },
           width: { type: 'string', enum: ['small', 'medium', 'full'] },
           rounded: { type: 'boolean', description: '角を丸くするか' },
@@ -293,7 +297,7 @@ const AMBIENT_SCHEMA = {
 export const ASK_USER = 'ask_user';
 /** ask_user の入力が parseQuestion を通らなかったときに Claude へ返す文（2 つの経路で同じ） */
 export const BAD_QUESTION =
-  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。';
+  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。';
 export const SET_AR_CONFIG = 'set_ar_config';
 export const SET_IMAGE_TRACKING_CONFIG = 'set_image_tracking_config';
 
@@ -819,6 +823,15 @@ const mixesPhotoFrames = (options: QuestionOption[], multiple: boolean) =>
     (o) => samplePhotoFrame(o.value) !== undefined && (multiple || o.colors !== undefined),
   );
 
+/** 聞いて選ぶ環境音の質問の文に、音の値の前置きがあるか。同じ理由で断る（docs/specs/sound-choice-samples.md の R4） */
+const showsSoundValue = (text: string, options: QuestionOption[]) =>
+  options.some((o) => sampleSound(o.value) !== undefined) &&
+  [text, ...options.map((o) => o.label)].some((t) => t.includes('sound-'));
+
+/** 聞いて選ぶ環境音を、複数選べる質問か、色の見本と一緒に出そうとしているか。流せる音は 1 つで、音に色は無い（同 R4） */
+const mixesSounds = (options: QuestionOption[], multiple: boolean) =>
+  options.some((o) => sampleSound(o.value) !== undefined && (multiple || o.colors !== undefined));
+
 /** 見た目の見本が付く質問の文に、セットの値の前置きか色コードがあるか。同じ理由で断る（docs/specs/look-choice-samples.md の R2） */
 const showsLookValue = (text: string, options: QuestionOption[]) =>
   options.some((o) => sampleTheme(o.value) !== undefined) &&
@@ -870,13 +883,15 @@ export function parseQuestion(id: string, input: unknown): Question | null {
       showsAmbientValue,
       showsPatternValue,
       showsPhotoFrameValue,
+      showsSoundValue,
       showsLookValue,
       showsPresetValue,
     ].some((shows) => shows(text, options)) ||
     mixesLooks(options, multiple) ||
     mixesAmbients(options, multiple) ||
     mixesPatterns(options, multiple) ||
-    mixesPhotoFrames(options, multiple)
+    mixesPhotoFrames(options, multiple) ||
+    mixesSounds(options, multiple)
   ) {
     return null;
   }

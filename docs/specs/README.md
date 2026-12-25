@@ -163,3 +163,5 @@
 | [ar360-look-hint.md](./ar360-look-hint.md) | 360 度の体験を始めた直後に、スマホを動かして見回せることを案内する | 確定 |
 | [ar-page-look.md](./ar-page-look.md) | AR ページの見た目を、AR ページ用のデザインルール（`design-ar.md`）にそろえる（360 度・画像トラッキング） | 実装済み |
 | [ambient-sound-kinds.md](./ambient-sound-kinds.md) | 環境音に、川のせせらぎ・たき火・セミの声・風鈴を足す（360 度） | 確定 |
+| [lp-callout.md](./lp-callout.md) | LP（開始画面）に、特典やお知らせを目立たせる「お知らせの枠」を置く（360 度・画像トラッキング） | 確定 |
+| [sound-choice-samples.md](./sound-choice-samples.md) | チャットで環境音を選ぶとき、その場で聞いて選ぶ（360 度） | 確定 |

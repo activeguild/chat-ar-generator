@@ -109,6 +109,9 @@ export const MAX_STEPS = 6;
 export const MIN_PHOTOS = 2;
 export const MAX_PHOTOS = 8;
 
+/** お知らせの枠の見た目（docs/specs/lp-callout.md の R2） */
+export const CALLOUT_LOOKS = ['line', 'coupon', 'filled'] as const;
+
 /** 日本時間の日時（分まで）。日時の入力欄（datetime-local）の値と同じ形 */
 const JstDateTime = z.string().refine((at) => {
   // 無い日（2/29 など）を Date は次の月に繰り越すので、元の文字に戻るかで確かめる
@@ -194,6 +197,15 @@ const LpBlock = z.discriminatedUnion('type', [
       label: z.string().min(1).max(20),
       at: JstDateTime,
       done: z.string().min(1).max(40),
+    })
+    .strict(),
+  // お知らせの枠。特典などの一言を囲んで目立たせる（docs/specs/lp-callout.md）
+  z
+    .object({
+      type: z.literal('callout'),
+      title: z.string().min(1).max(20),
+      text: z.string().max(100),
+      look: z.enum(CALLOUT_LOOKS),
     })
     .strict(),
 ]);
