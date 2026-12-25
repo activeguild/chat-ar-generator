@@ -86,6 +86,17 @@ describe('imageColors（image-colors.md）', () => {
     expect(main.at(-1)).toEqual({ color: '#D7263D', share: 4 });
   });
 
+  it('R1: 色のグラデーションで 8 色を超えても、いちばん広い白・黒・灰色は残す', () => {
+    // 10 色の帯（1 色 9〜10%）と、4% の黒い文字
+    const at = (x: number, y: number): Rgba => {
+      if (x >= 40 && x < 60 && y >= 40 && y < 60) return [0, 0, 0, 255];
+      return [255 - Math.floor(x / 10) * 28, Math.floor(x / 10) * 28, 200, 255];
+    };
+    const main = read(100, 100, at)?.main ?? [];
+    expect(main).toHaveLength(8);
+    expect(main.at(-1)).toEqual({ color: '#000000', share: 4 });
+  });
+
   it('R1: 灰色とみなすのは、成分の差が 24 まで', () => {
     // 灰色 8 段と、2% の色みのある帯
     const at = (diff: number) =>

@@ -68,12 +68,14 @@ function groupColors(points: Point[]): Group[] {
 }
 
 /**
- * 伝える色を選ぶ。灰色のグラデーションの地が 8 色を埋めて会社の色が落ちないよう、あふれるときは白・黒・灰色から外す
+ * 伝える色を広い順に選ぶ。灰色か色のグラデーションが 8 色を埋めても、会社の色と、文字や地の白・黒が落ちないよう、
+ * 白・黒・灰色とそうでない色の、それぞれいちばん広い色は必ず入れる
  */
 function pick(groups: Group[]): Group[] {
   const isGray = ({ color }: Group) => Math.max(...color) - Math.min(...color) <= GRAY;
-  const vivid = groups.filter((group) => !isGray(group));
-  return [...vivid, ...groups.filter(isGray)]
+  const kept = [groups.find(isGray), groups.find((group) => !isGray(group))];
+  const first = groups.filter((group) => kept.includes(group));
+  return [...first, ...groups.filter((group) => !kept.includes(group))]
     .slice(0, MAX_COLORS)
     .sort((a, b) => b.count - a.count);
 }
