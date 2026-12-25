@@ -2691,7 +2691,10 @@ export function startAr360(THREE, config) {
       lookByKeys(dt);
       updateTurn(dt);
       updateTour(dt);
-      if (autoLook) ({ yaw, pitch } = autoLook.step(dt, { yaw, pitch }, holdsLook()));
+      if (autoLook) {
+        ({ yaw, pitch } = autoLook.step(dt, { yaw, pitch }, holdsLook()));
+        rebaseDrag();
+      }
       camera.rotation.set(pitch, -yaw, 0);
     }
     updateWalk(dt);

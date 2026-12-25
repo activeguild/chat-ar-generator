@@ -117,6 +117,7 @@ describe('createAutoLook（R2・R3・R4）', () => {
 
   it('触るとその場で止まり、6 秒たつと、そのとき向いている所からまた回る', () => {
     for (const type of [
+      'pointerdown',
       'pointerup',
       'pointermove',
       'wheel',
@@ -132,7 +133,8 @@ describe('createAutoLook（R2・R3・R4）', () => {
       expect(turned.yaw, type).toBeGreaterThan(from.yaw);
       target.dispatchEvent(new Event(type));
       expect(wait(look, turned, 5.9), type).toEqual(turned);
-      expect(wait(look, turned, 1).yaw, type).toBeGreaterThan(turned.yaw);
+      target.dispatchEvent(new Event('pointerup'));
+      expect(wait(look, turned, 7).yaw, type).toBeGreaterThan(turned.yaw);
     }
   });
 
@@ -147,9 +149,9 @@ describe('createAutoLook（R2・R3・R4）', () => {
       target.dispatchEvent(pointer('pointerdown', 1));
       target.dispatchEvent(pointer('pointerdown', 2));
       target.dispatchEvent(pointer('pointermove', 1));
-      expect(wait(look, from, 30)).toEqual(from);
+      expect(wait(look, from, 12)).toEqual(from);
       target.dispatchEvent(pointer(release, 2));
-      expect(wait(look, from, 30)).toEqual(from);
+      expect(wait(look, from, 12)).toEqual(from);
       target.dispatchEvent(pointer(release, 1));
       expect(wait(look, from, 5.9)).toEqual(from);
       expect(wait(look, from, 1).yaw).toBeGreaterThan(from.yaw);
@@ -164,9 +166,31 @@ describe('createAutoLook（R2・R3・R4）', () => {
     target.dispatchEvent(pointer('pointerdown', 2, touch));
     target.dispatchEvent(pointer('pointerdown', 1, mouse));
     target.dispatchEvent(pointer('pointerup', 1, mouse));
-    expect(wait(look, from, 30)).toEqual(from);
+    expect(wait(look, from, 12)).toEqual(from);
     target.dispatchEvent(pointer('pointerup', 2, touch));
     expect(wait(look, from, 7).yaw).toBeGreaterThan(from.yaw);
+  });
+
+  it('離した知らせが届かない指は、最後の操作から 30 秒であきらめ、また回る', () => {
+    const target = new EventTarget();
+    const look = createAutoLook(target);
+    target.dispatchEvent(pointer('pointerdown', 2, { isPrimary: true, pointerType: 'touch' }));
+    expect(wait(look, from, 20)).toEqual(from);
+    // 動かしたら、そこから数え直す
+    target.dispatchEvent(pointer('pointermove', 2, { isPrimary: true, pointerType: 'touch' }));
+    expect(wait(look, from, 35.9)).toEqual(from);
+    expect(wait(look, from, 1).yaw).toBeGreaterThan(from.yaw);
+  });
+
+  it('操作を途中で止めるボタンを押したときも、触ったと数える', () => {
+    const button = document.createElement('button');
+    button.addEventListener('keydown', (e) => e.stopPropagation());
+    document.body.append(button);
+    const look = createAutoLook(window);
+    const turned = wait(look, from, 12);
+    button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(wait(look, turned, 5.9)).toEqual(turned);
+    button.remove();
   });
 
   it('離した知らせが届かなくても、次に触れたとき・ボタンを押さずに動かしたときに、離したとみなす', () => {

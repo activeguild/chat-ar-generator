@@ -546,6 +546,12 @@ describe('changeSummary（画像トラッキング）', () => {
     expect(changeSummary(target(false), target())).toEqual([]);
   });
 
+  it('自動で見回す設定をやめると「自動で見回す」と出す（ar360-auto-look.md の R8）', () => {
+    expect(changeSummary(features({ autoLook: true }), features({ autoLook: false }))).toEqual([
+      '自動で見回す',
+    ]);
+  });
+
   it('手に取って見る設定を変えると「手に取って見る」と出し、false と省略は同じとみなす（part-pick-up.md の R12）', () => {
     const make = (pickUp?: boolean): ImageTrackingConfig => ({
       ...itConfig,

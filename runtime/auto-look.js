@@ -4,6 +4,8 @@ const EASE = 2;
 const SPEED = (6 * Math.PI) / 180;
 /** 見上げた・見下ろした向きが 1 秒でここまで減る（回りながら水平に戻る） */
 const LEVEL = 0.8;
+/** 押したままの指をあきらめるまでの秒数。離した知らせが届かない端末で、二度と回らなくならないようにする */
+const HOLD_MAX = 30;
 
 /** 触ったとみなす操作。macOS の Safari は、トラックパッドのピンチをホイールではなく gesture イベントで送る */
 const TOUCHES = [
@@ -27,9 +29,11 @@ const TOUCHES = [
  */
 export function createAutoLook(target) {
   let idle = 0;
+  let held = 0; // 最後の操作からの秒数
   const pressed = new Map(); // pointerId → pointerType
   function touch(e) {
     idle = 0;
+    held = 0;
     if (e.type === 'pointerdown') {
       // 最初の指なら、ほかに触れている指は無い（離した知らせが届かなかった指を残さない）。isPrimary は指・マウス・ペンごとに付く
       if (e.isPrimary) {
@@ -43,6 +47,8 @@ export function createAutoLook(target) {
     target.addEventListener(type, touch, { capture: true, passive: true });
   return {
     step(dt, view, busy) {
+      held += dt;
+      if (held > HOLD_MAX) pressed.clear();
       idle = busy || pressed.size > 0 ? 0 : idle + dt;
       if (idle <= WAIT) return view;
       const k = Math.min(1, (idle - WAIT) / EASE);
