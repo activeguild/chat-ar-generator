@@ -9,7 +9,7 @@ const STYLE = `<style>
 .load-trouble-bare { top: 0; right: 0; bottom: 0; left: 0; max-width: none; padding: 30vh 24px 0; border-radius: 0; }
 .load-trouble-bare p { max-width: 384px; margin: 0 auto 10px; }
 .load-bare body { visibility: hidden; }
-.load-failed #start { padding-bottom: 14rem; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 13rem); }
+.load-failed #start { padding-bottom: 17.5rem; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16.5rem); }
 </style>
 `;
 

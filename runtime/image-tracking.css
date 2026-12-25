@@ -146,8 +146,21 @@ body.desk canvas#xr {
     max-height: none;
   }
   .aim-panel {
-    width: min(45%, 320px);
+    width: min(55%, 320px);
     padding: 12px 16px;
+  }
+  /* 幅 568px・高さ 320px でも、コツまで画面に収める */
+  .aim-what {
+    gap: 12px;
+    font-size: var(--text-sm);
+  }
+  .aim-what img {
+    max-width: 56px;
+  }
+  #aimTips {
+    margin-top: 8px;
+    padding-top: 8px;
+    line-height: 1.5;
   }
 }
 /* 体験できないときは、無地の上に、理由と次にすることのカードを出す（start-trouble.js） */

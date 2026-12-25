@@ -22,6 +22,7 @@ describe('check-ar-design（design-ar.md）', () => {
     // LP の部品と一緒に書いても、AR の部品の分は見る
     ['.lp-list, .note { font-size: 13px; }', 'font-size: 13px'],
     [':root { font-size: 13px; }', 'font-size: 13px'],
+    ['body:not(.by-pointer) .note { color: #fff; }', 'color: #fff'],
     ['#photoCount { color: #fff; }', 'color: #fff'],
   ])('%s を落とす', (css, text) => {
     expect(found(css)).toEqual([`1 ${text}`]);
@@ -39,6 +40,7 @@ describe('check-ar-design（design-ar.md）', () => {
     '#photoCount { font-size: 32vmin; }',
     '.lp-list { font-size: 0.95rem; }',
     '#lpImage::after { background: rgba(0, 0, 0, 0.5); }',
+    'body:not(.by-pointer) .lp-share button { color: #fff; }',
     '.target-screen { background: #ffffff; }',
     // コメントと絵の中身は見ない
     '.note { /* color: #fff; */ color: var(--ink); }',

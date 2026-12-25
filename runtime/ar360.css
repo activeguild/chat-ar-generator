@@ -233,10 +233,10 @@ body:not(.pano) #mCam .icon-camera {
     gap: 2px;
   }
 }
-/* カードを読んでいる間は、体験中の操作をしまう。大きさを保つのは、隠れている間に画面の幅が変わっても目盛りを描き直せるように */
+/* カードを読んでいる間は、体験中の操作をしまう。撮影までの秒を数えている間は、「中止」を押せるよう残す。大きさを保つのは、隠れている間に画面の幅が変わっても目盛りを描き直せるように */
 body.done-open .status,
-body.done-open .dock,
-body.info-open .dock {
+body.done-open:not(.photo-counting) .dock,
+body.info-open:not(.photo-counting) .dock {
   position: absolute;
   visibility: hidden;
 }
@@ -400,14 +400,13 @@ button {
   touch-action: manipulation;
 }
 /* どの色の上でも見えるよう、白と黒の 2 重の枠にする */
-:focus-visible {
+:where(body:not(.by-pointer)) :focus-visible {
   outline: 2px solid var(--card);
   outline-offset: 2px;
   box-shadow: 0 0 0 6px var(--ink);
 }
 .by-pointer button:focus-visible {
   outline: none;
-  box-shadow: none;
 }
 .btn {
   min-height: 48px;
@@ -545,7 +544,8 @@ button {
 /* 無地の裏に、読み上げソフトやキーで届く部品を残さない */
 body.photo-open .hud,
 body.photo-open .part-info-arrow,
-body.photo-open #reticle {
+body.photo-open #reticle,
+body.info-open #reticle {
   visibility: hidden;
 }
 /* display: flex が hidden 属性より強いので、隠すときを書く */
@@ -893,6 +893,11 @@ body.pano video {
   .lp-start-stuck #go {
     box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4);
   }
+  body:not(.by-pointer) .lp-start-stuck #go:focus-visible {
+    box-shadow:
+      0 0 0 6px var(--ink),
+      0 4px 18px rgba(0, 0, 0, 0.4);
+  }
   /* 半透明にすると、下の文字が透けて読めなくなる */
   .lp-start-stuck #go:disabled {
     opacity: 1;
@@ -902,12 +907,14 @@ body.pano video {
      下の端のボタンだけ、後の部品に重なるのは上の端のボタンだけなので、その側だけを空ける
      （両側を空けると、文字を大きくした低い画面で収まらず、かえって隠れる） */
   .lp-start-keep .lp-faq summary,
+  .lp-start-keep .lp-how summary,
   .lp-start-keep .lp-share button,
   .lp-start-keep .lp-photos,
   .lp-start-keep .intro .lp-share p {
     scroll-margin-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--lp-go-height) + 28px);
   }
   .lp-start-keep #go ~ .lp-faq summary,
+  .lp-start-keep #go ~ .lp-how summary,
   .lp-start-keep #go ~ .lp-share button,
   .lp-start-keep #go ~ .lp-photos,
   .lp-start-keep .intro #go ~ .lp-share p {
@@ -942,6 +949,11 @@ body.pano video {
   background: transparent;
   color: var(--lp-text);
   box-shadow: inset 0 0 0 2px var(--lp-text);
+}
+body:not(.by-pointer) .lp-share button:focus-visible {
+  box-shadow:
+    inset 0 0 0 2px var(--lp-text),
+    0 0 0 6px var(--ink);
 }
 .lp-share button:disabled {
   opacity: 0.5;
@@ -1640,6 +1652,12 @@ body.photo-open #done.dialog {
 
 .editing-selected [contenteditable]:focus {
   outline: none;
+}
+
+/* 選んだ枠があるので、キーの操作の枠は重ねない */
+.editing-selected[contenteditable]:focus,
+.editing-selected [contenteditable]:focus {
+  box-shadow: none;
 }
 
 .editing-grip {

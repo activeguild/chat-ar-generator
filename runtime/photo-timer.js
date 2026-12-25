@@ -78,6 +78,7 @@ export function bindPhotoTimer({ shutter, choice, count, isBusy, shoot, onCancel
 
   function show() {
     shutter.classList.toggle('counting', counting !== null);
+    document.body.classList.toggle('photo-counting', counting !== null);
     shutter.setAttribute('aria-label', counting ? '中止' : '撮影');
     choice.disabled = counting !== null;
     count.textContent = counting ? String(counting.left) : '';

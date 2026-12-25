@@ -95,6 +95,18 @@ describe('bindPhotoTimer（セルフタイマー。photo-timer.md）', () => {
     expect(shoot).toHaveBeenCalledTimes(1);
   });
 
+  it('数えている間だけページに印を付ける（カードが開いても、中止のボタンのある帯をしまわないように）', () => {
+    const marked = () => document.body.classList.contains('photo-counting');
+    choose(3);
+    expect(marked()).toBe(false);
+    shutter().click();
+    expect(marked()).toBe(true);
+    vi.advanceTimersByTime(1000);
+    shutter().click();
+    expect(nameOf(shutter())).toBe('撮影');
+    expect(marked()).toBe(false);
+  });
+
   it('中止すると撮らず、もう一度押すと初めから数える', () => {
     choose(10);
     shutter().click();

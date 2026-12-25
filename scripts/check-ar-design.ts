@@ -10,7 +10,7 @@ const RADIUS = /^(?:0|50%|999px|inherit|var\(--radius-[\w-]+\))$/;
 
 // 利用者が選ぶ LP の部品と、AR の画面ではないもの（机のプレビュー・PC で画像を見せる画面・編集画面の印）
 const OUT_OF_SCOPE =
-  /^(?:\.lp-|#lp[A-Z]|\.intro\b|\.ring\b|#start\b|#go\b|\.editing|\.target-|#bg\b|body\.nocam\b|body\.desk\b|body\.image-tracking$)/;
+  /^(?:body:not\(\.by-pointer\) )?(?:\.lp-|#lp[A-Z]|\.intro\b|\.ring\b|#start\b|#go\b|\.editing|\.target-|#bg\b|body\.nocam\b|body\.desk\b|body\.image-tracking$)/;
 // 「使い方」は LP の中にあるが、中身の見た目は design-ar.md で決めている
 const IN_SCOPE = /\.lp-how\b/;
 // 残りの秒数は離れて読むので、文字の段階によらず画面いっぱいに出す
