@@ -412,7 +412,7 @@ const SOUNDS = new Map([
   ['underwater', [() => bed(17, 0.26, 111, rumble), () => events(13, 0.12, 121, bubbles)]],
   ['stream', [() => bed(13, 0.24, 131, flow), () => events(17, 0.12, 141, gurgles)]],
   ['fire', [() => bed(11, 0.18, 151, flame), () => events(17, 0.26, 161, crackles)]],
-  ['cicadas', [() => bed(13, 0.1, 171, cicadaChorus), () => events(19, 0.12, 181, cicadaSong)]],
+  ['cicadas', [() => bed(13, 0.11, 171, cicadaChorus), () => events(19, 0.13, 181, cicadaSong)]],
   [
     'windchime',
     [() => bed(13, 0.1, 191, blow(260, 300, 0.9)), () => events(23, 0.16, 201, windchimes)],

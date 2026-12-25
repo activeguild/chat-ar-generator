@@ -133,7 +133,10 @@ describe('環境音の波形（ar360-ambient-sound.md の R2・R3）', () => {
     const top = loud.indexOf(Math.max(...loud));
     const after = (seconds: number) => loud[(top + seconds * 20) % loud.length] as number;
     expect(after(0.5)).toBeGreaterThan((loud[top] as number) * 0.1);
-    expect(Math.min(...loud)).toBeLessThan((loud[top] as number) * 0.05);
+    // どの風のまとまりも、次が鳴るまでに消える
+    const silent = loud.map((v) => v < (loud[top] as number) * 0.05);
+    const starts = silent.filter((quiet, i) => !quiet && silent.at(i - 1));
+    expect(starts).toHaveLength(4);
     // 鳴った直後の 0.5 秒は、澄んだ高い音（低い所で鳴ると鐘に聞こえる）
     const from = Math.round(top * 0.05 * SOUND_RATE);
     const ring = crossings(chimes[0].slice(from, from + SOUND_RATE / 2));
