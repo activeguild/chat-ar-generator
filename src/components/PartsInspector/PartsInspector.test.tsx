@@ -954,6 +954,26 @@ describe('PartsInspector', () => {
     expect(screen.queryByLabelText(name)).toBeNull();
   });
 
+  it('出た後の動きを、動く見本からも選べる。「動かない」は項目を消す（editor-motion-picker.md の R2・R3）', async () => {
+    const spec: ImageTrackingPart = { type: 'text', text: 'あ', color: '#000000', ...at };
+    render(<Harness initial={withParts(spec)} selection={part0} />);
+    await userEvent.click(screen.getByRole('button', { name: '見本から選ぶ' }));
+    const samples = within(screen.getByRole('list', { name: '出た後の動きの見本' }));
+    expect(samples.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      '動かない',
+      'ふわふわ浮く',
+      '弾む',
+      '左右に揺れる',
+      '脈打つ',
+    ]);
+    expect(samples.getByRole('button', { pressed: true })).toHaveTextContent('動かない');
+    await userEvent.click(samples.getByRole('button', { name: '左右に揺れる' }));
+    expect(part()).toEqual({ ...spec, motion: 'sway' });
+    await userEvent.click(samples.getByRole('button', { name: '動かない' }));
+    expect(part()).toEqual(spec);
+    expect(Object.keys(part())).not.toContain('motion');
+  });
+
   it('機能: 手に取って見るを選べ、編集画面では動かないことを添える（part-pick-up.md の R10）', async () => {
     render(<Harness initial={itConfig} selection={{ kind: 'section', section: 'features' }} />);
     const check = screen.getByRole('checkbox', { name: '手に取って見る' });

@@ -765,6 +765,33 @@ describe('SceneInspector', () => {
     expect(screen.queryByText(note)).toBeNull();
   });
 
+  it('揺れ方を動く見本からも選べ、「ふわふわ浮く」は項目ごと消える。案内は見本の下に出る（editor-motion-picker.md の R2・R3）', async () => {
+    render(<Harness start={object(1)} />);
+    const group = screen
+      .getByRole('combobox', { name: '揺れ方' })
+      .closest('fieldset') as HTMLElement;
+    const toggle = screen
+      .getAllByRole('button', { name: '見本から選ぶ' })
+      .find((b) => b.querySelector('[data-motion="float"]')) as HTMLElement;
+    await userEvent.click(toggle);
+    const list = screen.getByRole('list', { name: '揺れ方の見本' });
+    const samples = within(list);
+    expect(group).toContainElement(list);
+    expect(samples.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'ふわふわ浮く',
+      '弾む',
+      '左右に揺れる',
+      '脈打つ',
+      '揺れない',
+    ]);
+    await userEvent.click(samples.getByRole('button', { name: '脈打つ' }));
+    expect(latest.objects[1]).toMatchObject({ motion: 'pulse', color: '#00FF00', scale: 2 });
+    const note = screen.getByText('「体験の視点」に切り替えると動きを確かめられます');
+    expect(list.compareDocumentPosition(note)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    await userEvent.click(samples.getByRole('button', { name: 'ふわふわ浮く' }));
+    expect(latest.objects[1]).not.toHaveProperty('motion');
+  });
+
   it('大きさが無いオブジェクトは 1 を出す。範囲外の番号なら何も出さない', () => {
     const { unmount } = render(<Harness start={object(0)} />);
     expect(screen.getByLabelText('大きさ（0.2〜3 倍）')).toHaveValue(1);

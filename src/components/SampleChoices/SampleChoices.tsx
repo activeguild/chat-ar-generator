@@ -71,7 +71,7 @@ function Look({ look }: { look: LookSample }) {
 }
 
 /** 物の揺れ方の見本。左右の傾きが分かるように、丸くない印を動かす */
-function Motion({ motion }: { motion: string }) {
+export function Motion({ motion }: { motion: string }) {
   return (
     <span className={styles.motion} aria-hidden="true">
       <Gift data-motion={motion} />
@@ -114,7 +114,7 @@ function Listen({ sound, name }: { sound: string; name: string }) {
 
 /**
  * 型・景色・形・周囲の演出の画像（docs/specs/preset-choice-samples.md など）や色の帯（docs/specs/color-choice-samples.md）・LP の見た目（docs/specs/look-choice-samples.md）の見本・物の揺れ方の動く見本（docs/specs/motion-choice-samples.md）を見て、環境音は聞いて（docs/specs/sound-choice-samples.md）選ぶ選択肢。
- * 選び方は A2UI のチップと同じ。編集画面の形・並べ方の見本（SamplePicker）と環境音（docs/specs/editor-sound-samples.md）でも使う
+ * 選び方は A2UI のチップと同じ。編集画面の形・並べ方・揺れ方の見本（SamplePicker）と環境音（docs/specs/editor-sound-samples.md）でも使う
  */
 export function SampleChoices({
   options,
