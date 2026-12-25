@@ -1148,6 +1148,7 @@ describe('projectService', () => {
       'image-1.png',
       'index.html',
       'look-hint.js',
+      'lp-compare.js',
       'lp-countdown.js',
       'lp-scenery.js',
       'lp-scroll-in.js',
@@ -1202,6 +1203,7 @@ describe('projectService', () => {
       'frame-pace.js',
       'index.html',
       'look-hint.js',
+      'lp-compare.js',
       'lp-countdown.js',
       'lp-scenery.js',
       'lp-scroll-in.js',
@@ -1927,6 +1929,7 @@ describe('projectService（画像トラッキング）', () => {
     for (const name of [
       'index.html',
       'aim-guide.js',
+      'lp-compare.js',
       'lp-countdown.js',
       'lp-scroll-in.js',
       'lp-share.js',

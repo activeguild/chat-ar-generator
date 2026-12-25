@@ -1378,7 +1378,7 @@ describe('TOOLS', () => {
                   items: {
                     type: 'object',
                     description:
-                      '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）/ note（text 1〜200 文字。小さな文字の注意書き。改行できる。注意事項・権利の表記・問い合わせ先・期間など、ユーザーが話したことだけを書き、会社名・連絡先・URL・日付を作らない。「周りに気をつけて体験してください」のような安全の注意は提案してよい）/ divider（項目なし。部品の間を分ける細い横線。体験の説明と応募の条件・注意書きなど、内容のまとまりを分けたいときに使う） / share（text 1〜20 文字。ページの URL を友だちに送るボタン。押すとスマホの共有シートが開く。開始ボタンより控えめな枠だけのボタンになる。送り先のサービスと送る文は選べない）/ faq（questions 1〜6 組、各 { question 1〜60 文字・answer 1〜200 文字 }。よくある質問。質問だけが並び、押すと答えが開く。答えは改行できる）/ overview（rows 1〜8 行、各 { label 1〜12 文字・value 1〜100 文字 }。開催概要。左に項目（期間・場所・参加費など）、右に内容を並べた表。内容は改行できる。リンクにはならない）/ steps（steps 2〜6 個、各 { title 1〜20 文字・detail 0〜100 文字・icon（省略できる） }。流れ。応募・参加・来店などの手順を、1 から始まる番号つきで上から順に見せる。番号は自動で付くので title に書かない。detail は補足で、改行でき、要らなければ空の文字にする。リンクにはならない。icon は丸の中に出す絵で、phone スマホ / scan 読み取る / camera 撮る / search 探す / store お店 / pin 場所 / ticket チケット・クーポン / gift プレゼント / stamp スタンプ / pencil 書く・申し込む / mail メール / calendar 日にち / bag 買い物 / share 広める / check 完了。none は絵なし。絵が無ければ丸の中は番号になり、絵を付けると番号は見出しの前に出る。一度でも絵を付けたら、書き出し直すときはすべての手順に書く）/ photos（photos 2〜8 枚、各 { file・caption 0〜40 文字 }。写真の並び。写真を正方形に切って横 1 列に並べ、横になぞってめくって見せる。caption は写真の下の短い説明で、要らなければ空の文字にする）/ countdown（label 1〜20 文字・at・done 1〜40 文字。カウントダウン。label（「開催まで」など）の下に、at までの残りを日・時間・分・秒で出す。at は日本時間の 2026-12-31T18:00 の形。過ぎると残りの代わりに done の文（「開催中です」など）だけが出る）/ callout（title 1〜20 文字・text 0〜100 文字・look line / coupon / filled。お知らせの枠。特典・割引・お知らせなど、いちばん見てほしい一言を枠で囲んで目立たせる。line は枠線、coupon はクーポン券のような破線、filled はボタンの色で塗りつぶす。text は改行でき、要らなければ空の文字にする。押せず、リンクにもならない） / lineup（entries 1〜6 個、各 { file・name 1〜30 文字・sub 0〜30 文字・detail 0〜100 文字・badge（省略できる） }。紹介の一覧。商品・メニュー・景品・出演者などを、左に正方形の写真、右に名前・値段や肩書き（sub）・説明（detail）の組で、上から並べて見せる。detail は改行できる。file・sub・detail は、写真が無い・要らないなら空の文字にする。書き出し直すときは、変える依頼が無ければ前の file をそのまま書く。badge は名前の上に出す「数量限定」などの印で、{ text 1〜10 文字・look filled / line }。filled はボタンの色で塗りつぶし、line は枠線だけ。要らなければ省く。一度でも印を付けたら、書き出し直すときはすべての組に書く（印の無い組は null）。押せず、リンクにもならない）/ stats（figures 1〜4 個、各 { value 1〜10 文字・label 1〜16 文字 }。数字。来場者数・創業からの年数・店舗の数などの実績を、大きな数字（value。単位も含めて「120 万人」のように書く）と、その下の小さな文（label。何の数字か）で、2 列に並べて見せる）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
+                      '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）/ note（text 1〜200 文字。小さな文字の注意書き。改行できる。注意事項・権利の表記・問い合わせ先・期間など、ユーザーが話したことだけを書き、会社名・連絡先・URL・日付を作らない。「周りに気をつけて体験してください」のような安全の注意は提案してよい）/ divider（項目なし。部品の間を分ける細い横線。体験の説明と応募の条件・注意書きなど、内容のまとまりを分けたいときに使う） / share（text 1〜20 文字。ページの URL を友だちに送るボタン。押すとスマホの共有シートが開く。開始ボタンより控えめな枠だけのボタンになる。送り先のサービスと送る文は選べない）/ faq（questions 1〜6 組、各 { question 1〜60 文字・answer 1〜200 文字 }。よくある質問。質問だけが並び、押すと答えが開く。答えは改行できる）/ overview（rows 1〜8 行、各 { label 1〜12 文字・value 1〜100 文字 }。開催概要。左に項目（期間・場所・参加費など）、右に内容を並べた表。内容は改行できる。リンクにはならない）/ steps（steps 2〜6 個、各 { title 1〜20 文字・detail 0〜100 文字・icon（省略できる） }。流れ。応募・参加・来店などの手順を、1 から始まる番号つきで上から順に見せる。番号は自動で付くので title に書かない。detail は補足で、改行でき、要らなければ空の文字にする。リンクにはならない。icon は丸の中に出す絵で、phone スマホ / scan 読み取る / camera 撮る / search 探す / store お店 / pin 場所 / ticket チケット・クーポン / gift プレゼント / stamp スタンプ / pencil 書く・申し込む / mail メール / calendar 日にち / bag 買い物 / share 広める / check 完了。none は絵なし。絵が無ければ丸の中は番号になり、絵を付けると番号は見出しの前に出る。一度でも絵を付けたら、書き出し直すときはすべての手順に書く）/ photos（photos 2〜8 枚、各 { file・caption 0〜40 文字 }。写真の並び。写真を正方形に切って横 1 列に並べ、横になぞってめくって見せる。caption は写真の下の短い説明で、要らなければ空の文字にする）/ countdown（label 1〜20 文字・at・done 1〜40 文字。カウントダウン。label（「開催まで」など）の下に、at までの残りを日・時間・分・秒で出す。at は日本時間の 2026-12-31T18:00 の形。過ぎると残りの代わりに done の文（「開催中です」など）だけが出る）/ callout（title 1〜20 文字・text 0〜100 文字・look line / coupon / filled。お知らせの枠。特典・割引・お知らせなど、いちばん見てほしい一言を枠で囲んで目立たせる。line は枠線、coupon はクーポン券のような破線、filled はボタンの色で塗りつぶす。text は改行でき、要らなければ空の文字にする。押せず、リンクにもならない） / lineup（entries 1〜6 個、各 { file・name 1〜30 文字・sub 0〜30 文字・detail 0〜100 文字・badge（省略できる） }。紹介の一覧。商品・メニュー・景品・出演者などを、左に正方形の写真、右に名前・値段や肩書き（sub）・説明（detail）の組で、上から並べて見せる。detail は改行できる。file・sub・detail は、写真が無い・要らないなら空の文字にする。書き出し直すときは、変える依頼が無ければ前の file をそのまま書く。badge は名前の上に出す「数量限定」などの印で、{ text 1〜10 文字・look filled / line }。filled はボタンの色で塗りつぶし、line は枠線だけ。要らなければ省く。一度でも印を付けたら、書き出し直すときはすべての組に書く（印の無い組は null）。押せず、リンクにもならない）/ stats（figures 1〜4 個、各 { value 1〜10 文字・label 1〜16 文字 }。数字。来場者数・創業からの年数・店舗の数などの実績を、大きな数字（value。単位も含めて「120 万人」のように書く）と、その下の小さな文（label。何の数字か）で、2 列に並べて見せる）/ compare（before・beforeLabel 0〜10 文字・after・afterLabel 0〜10 文字・shape wide / square / tall・caption 0〜40 文字。見比べる写真。before を左、after を右にして 2 枚を同じ枠に重ね、見る人が境目を左右になぞって見比べる。beforeLabel・afterLabel は写真の上に出す短い名前（「昔」「今」など）、caption は写真の下の説明で、要らなければ空の文字にする。shape は枠の形で、横長の写真なら wide（4:3）、正方形なら square、縦長なら tall（3:4）。はみ出す端は切れる）。file・before・after はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
                     properties: {
                       type: {
                         type: 'string',
@@ -1402,6 +1402,7 @@ describe('TOOLS', () => {
                           'callout',
                           'lineup',
                           'stats',
+                          'compare',
                         ],
                       },
                       text: { type: 'string' },
@@ -1492,6 +1493,12 @@ describe('TOOLS', () => {
                           required: ['value', 'label'],
                         },
                       },
+                      before: { type: 'string' },
+                      beforeLabel: { type: 'string' },
+                      after: { type: 'string' },
+                      afterLabel: { type: 'string' },
+                      shape: { type: 'string', enum: ['wide', 'square', 'tall'] },
+                      caption: { type: 'string' },
                       label: { type: 'string' },
                       at: { type: 'string' },
                       done: { type: 'string' },
@@ -2155,7 +2162,7 @@ describe('prompt の LP と画像', () => {
 
   it('LP は部品を並べて組み、画像が要るときは画像のカードで頼ませる', () => {
     expect(SYSTEM_PROMPT).toContain(
-      'LP は部品（画像・ロゴ・見出し・文・箇条書き・開始ボタン・操作説明・余白・注意書き・区切り線・共有ボタン・よくある質問・開催概要・流れ・写真の並び・カウントダウン・お知らせの枠・紹介の一覧・数字）を好きな順に並べて組みます',
+      'LP は部品（画像・ロゴ・見出し・文・箇条書き・開始ボタン・操作説明・余白・注意書き・区切り線・共有ボタン・よくある質問・開催概要・流れ・写真の並び・カウントダウン・お知らせの枠・紹介の一覧・数字・見比べる写真）を好きな順に並べて組みます',
     );
     // 開催概要を出す場面と、書いてよいこと（lp-overview.md の R5）
     expect(SYSTEM_PROMPT).toContain(

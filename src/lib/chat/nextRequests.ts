@@ -173,6 +173,7 @@ const CONTENT_BLOCKS = [
   'callout',
   'lineup',
   'stats',
+  'compare',
 ] as const;
 
 /** 画像や模様を選んで敷いた LP には、それをやめる案になるので勧めない */

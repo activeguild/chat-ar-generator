@@ -1168,6 +1168,7 @@ body.pano video {
   .lp-start-keep .lp-how summary,
   .lp-start-keep .lp-share button,
   .lp-start-keep .lp-photos,
+  .lp-start-keep .lp-compare input,
   .lp-start-keep .intro .lp-share p {
     scroll-margin-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--lp-go-height) + 28px);
   }
@@ -1175,6 +1176,7 @@ body.pano video {
   .lp-start-keep #go ~ .lp-how summary,
   .lp-start-keep #go ~ .lp-share button,
   .lp-start-keep #go ~ .lp-photos,
+  .lp-start-keep #go ~ .lp-compare input,
   .lp-start-keep .intro #go ~ .lp-share p {
     scroll-margin-top: calc(env(safe-area-inset-top, 0px) + var(--lp-go-height) + 28px);
     scroll-margin-bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
@@ -1791,6 +1793,131 @@ body:not(.by-pointer) .lp-share button:focus-visible {
   .lp-photos > li {
     width: 40%;
   }
+}
+/* 見比べる写真（docs/specs/lp-compare.md）。2 枚を同じ枠に重ね、左の写真を境目（--at。lp-compare.js が動かす）で切る。
+   線・つまみ・名前は写真の上に出るので、LP の色を使わない */
+.lp-compare {
+  align-self: stretch;
+  margin: 0 0 0.9em;
+  color: var(--lp-text);
+}
+.intro #go + .lp-compare {
+  margin-top: 0.9em;
+}
+.lp-compare-frame {
+  --at: 50%;
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  cursor: ew-resize;
+  /* 縦のスクロールと拡大はブラウザに任せ、横になぞる動きだけを受ける */
+  touch-action: pan-y pinch-zoom;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.lp-compare-wide .lp-compare-frame {
+  aspect-ratio: 4 / 3;
+}
+.lp-compare-square .lp-compare-frame {
+  aspect-ratio: 1;
+}
+.lp-compare-tall .lp-compare-frame {
+  aspect-ratio: 3 / 4;
+}
+.lp-compare-frame > * {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.lp-compare-frame > :first-child {
+  -webkit-clip-path: inset(0 calc(100% - var(--at)) 0 0);
+  clip-path: inset(0 calc(100% - var(--at)) 0 0);
+}
+.lp-compare-frame > :nth-child(2) {
+  -webkit-clip-path: inset(0 0 0 var(--at));
+  clip-path: inset(0 0 0 var(--at));
+}
+.lp-compare img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.lp-compare b {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  box-sizing: border-box;
+  max-width: calc(50% - 12px);
+  padding: 4px 10px;
+  border-radius: var(--radius-item);
+  background: var(--veil);
+  color: var(--on-veil);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.lp-compare-frame > :nth-child(2) b {
+  right: 8px;
+  left: auto;
+}
+/* 見た目は線とつまみで出す。消すと、キーと読み上げで選べなくなる */
+.lp-compare input {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+}
+.lp-compare i {
+  right: auto;
+  left: var(--at);
+  width: 3px;
+  margin-left: -1.5px;
+  background: var(--card);
+  box-shadow: 0 0 6px var(--veil);
+}
+.lp-compare i::before,
+.lp-compare i::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border-radius: 50%;
+}
+.lp-compare i::before {
+  background: var(--card);
+  box-shadow: 0 2px 10px var(--veil);
+}
+.lp-compare i::after {
+  --lp-compare-arrows: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 7-5 5 5 5'/%3E%3Cpath d='m15 7 5 5-5 5'/%3E%3C/svg%3E");
+  background: var(--ink);
+  -webkit-mask: var(--lp-compare-arrows) center / 24px no-repeat;
+  mask: var(--lp-compare-arrows) center / 24px no-repeat;
+}
+.lp-compare input:focus-visible + i::before {
+  box-shadow:
+    0 0 0 3px var(--ink),
+    0 0 0 6px var(--card);
+  /* ハイコントラストの表示では影が消える。ふだんは見えない */
+  outline: 3px solid transparent;
+  outline-offset: 3px;
+}
+@media (forced-colors: active) {
+  .lp-compare i::after {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+}
+.lp-compare figcaption {
+  margin-top: 6px;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 .lp-btn-square #go,
 .lp-btn-square .lp-share button {

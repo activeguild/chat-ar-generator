@@ -33,6 +33,7 @@ beforeEach(async () => {
   await writeFile(join(root, 'runtime', 'wake-lock.js'), '// wake-lock');
   await writeFile(join(root, 'runtime', 'aim-guide.js'), '// aim guide');
   await writeFile(join(root, 'runtime', 'lp-editor.js'), '// lp editor');
+  await writeFile(join(root, 'runtime', 'lp-compare.js'), '// lp compare');
   await writeFile(join(root, 'runtime', 'lp-countdown.js'), '// lp countdown');
   await writeFile(join(root, 'runtime', 'lp-scenery.js'), '// lp scenery');
   await writeFile(join(root, 'runtime', 'lp-scroll-in.js'), '// lp scroll in');
@@ -86,6 +87,7 @@ describe('GET /editor/<ファイル>', () => {
       ['wake-lock.js', '// wake-lock'],
       ['aim-guide.js', '// aim guide'],
       ['lp-editor.js', '// lp editor'],
+      ['lp-compare.js', '// lp compare'],
       ['lp-countdown.js', '// lp countdown'],
       ['lp-scenery.js', '// lp scenery'],
       ['lp-scroll-in.js', '// lp scroll in'],
