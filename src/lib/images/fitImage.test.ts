@@ -274,20 +274,22 @@ describe('fitImage の軽くする指定（light-photos.md）', () => {
     expect(logo.type).toBe('image/png');
   });
 
-  it('R3: 透過の無い PNG も PNG のまま画素数だけを減らし、5 MB に収まらないときだけ JPEG にする', async () => {
-    stubBitmap(3000, 3000);
-    bytes = [5 * MB];
-    const logo = await light(image(9 * MB, 'image/png'));
+  it('R3: 透過の無い PNG は、5 MB までなら PNG のまま画素数だけを減らし、5 MB を超えていれば JPEG にする', async () => {
+    stubBitmap(5000, 5000);
+    const logo = await light(image(5 * MB, 'image/png'));
     expect(logo.type).toBe('image/png');
     expect(made).toEqual([[2048, 2048, 'image/png', undefined]]);
     made = [];
-    bytes = [5 * MB + 1, MB];
-    const photo = await light(image(9 * MB, 'image/png'));
+    const photo = await light(image(5 * MB + 1, 'image/png'));
     expect(photo.type).toBe('image/jpeg');
-    expect(made).toEqual([
-      [2048, 2048, 'image/png', undefined],
-      [2048, 2048, 'image/jpeg', 0.85],
-    ]);
+    expect(made).toEqual([[2048, 2048, 'image/jpeg', 0.85]]);
+  });
+
+  it('R6: 画素数だけが上限を超える PNG が、減らしても 5 MB を超えるなら JPEG にする', async () => {
+    stubBitmap(5000, 5000);
+    bytes = [5 * MB + 1, MB];
+    const reduced = await light(image(4 * MB, 'image/png'));
+    expect(reduced.type).toBe('image/jpeg');
   });
 
   it('R3: 上限に収まっていた PNG は、作り直すと 5 MB を超えて重くなるなら、JPEG にせず元のまま返す', async () => {

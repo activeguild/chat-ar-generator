@@ -13,7 +13,7 @@ const LIGHT_SIDE = 2048;
 /** 縦に長い画像は、横いっぱいに出してもぼやけないよう、幅をこれより小さくしない */
 const LIGHT_WIDTH = 1300;
 const LIGHT_JPEG_TRIES = [['image/jpeg', 0.85], ...JPEG_TRIES.slice(1)] as const;
-/** ロゴ・図の縁をにじませないよう、PNG は収まる限り PNG のまま使う */
+/** 5 MB までの PNG はロゴ・図が多いので、縁をにじませないよう、収まる限り PNG のまま使う。それより重い PNG は写真が多く、JPEG にする */
 const LIGHT_PNG_TRIES = [...PNG_TRIES, ...LIGHT_JPEG_TRIES] as const;
 /** これより重い画像だけを軽くする */
 const LIGHT_FROM_BYTES = 500 * 1024;
@@ -26,6 +26,8 @@ const STEP = 0.8;
 const ROWS = 256;
 /** 種類と向き（EXIF）を読むための、先頭の長さ。EXIF は画像の本体より前にあり、1 つ 64KB まで */
 const HEAD_BYTES = 256 * 1024;
+
+type Tries = readonly (readonly [string, number | undefined])[];
 
 const startsWith = (data: Uint8Array, bytes: number[]) => bytes.every((b, i) => data[i] === b);
 
@@ -51,7 +53,10 @@ export async function fitImage(file: File, limits: ImageLimits, light = false): 
       // 上限に収まっていた画像は、重くなれば元のまま使うので、収めるために画質や画素数をさらに下げない
       const bytes = fitting ? Number.POSITIVE_INFINITY : bounds.bytes;
       const size = lighten ? lightSize(bitmap) : limits;
-      const blob = await shrink(bitmap, { ...size, bytes }, jpeg, lighten);
+      const photo = jpeg || file.size > LP_IMAGE_LIMITS.bytes;
+      const lightTries = photo ? LIGHT_JPEG_TRIES : LIGHT_PNG_TRIES;
+      const opaqueTries = lighten ? lightTries : JPEG_TRIES;
+      const blob = await shrink(bitmap, { ...size, bytes }, jpeg, opaqueTries);
       if (fitting && blob.size > file.size * LIGHT_WORTH) return file;
       return new File([blob], file.name, { type: blob.type });
     } finally {
@@ -91,7 +96,8 @@ async function shrink(
   bitmap: ImageBitmap,
   limits: ImageLimits,
   jpeg: boolean,
-  light: boolean,
+  /** 透過の無い画像の書き出し方 */
+  opaqueTries: Tries,
 ): Promise<Blob> {
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d');
@@ -110,8 +116,6 @@ async function shrink(
   let scale = Math.min(1, limits.width / bitmap.width, limits.height / bitmap.height);
   draw(scale);
   const opaque = jpeg || isOpaque(canvas, context);
-  const lightTries = jpeg ? LIGHT_JPEG_TRIES : LIGHT_PNG_TRIES;
-  const opaqueTries = light ? lightTries : JPEG_TRIES;
   const tries = opaque ? opaqueTries : PNG_TRIES;
   while (true) {
     for (const [type, quality] of tries) {
