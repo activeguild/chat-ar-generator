@@ -3,6 +3,7 @@ import { downloadZip } from '../../lib/api/projects';
 import type { ArConfig } from '../../lib/ar/config';
 import type { PosterStyle } from '../../lib/publish/printPoster';
 import { useZipDownload } from '../../lib/ui/useZipDownload';
+import { AnnounceText } from '../AnnounceText/AnnounceText';
 import { Button } from '../Button/Button';
 import { EmbedCode } from '../EmbedCode/EmbedCode';
 import { PageTexts } from '../PageTexts/PageTexts';
@@ -16,7 +17,7 @@ type Props = {
   version: number;
   /** ポスターとカードの見た目。設定を読めないプロジェクトでは渡さず、使う欄を出さない */
   poster?: PosterStyle;
-  /** 書き出した設定。読めないプロジェクトでは null にして、文を確かめる欄を出さない */
+  /** 書き出した設定。読めないプロジェクトでは null にして、文を確かめる欄と告知の文の欄を出さない */
   config: ArConfig | null;
   /** 返答を待っている */
   updating: boolean;
@@ -51,6 +52,7 @@ export function PublishPanel({ projectId, version, poster, config, updating }: P
       <PrintQr projectId={projectId} poster={poster} />
       <EmbedCode title={poster?.title ?? 'AR'} />
       {poster !== undefined && <ShareCard projectId={projectId} version={version} style={poster} />}
+      {config !== null && <AnnounceText config={config} updating={updating} />}
     </>
   );
 }

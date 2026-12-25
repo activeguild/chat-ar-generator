@@ -253,12 +253,13 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | `PastedImage` | チャットの入力欄の上の、貼り付けた画像の確認。見本（`$size-thumbnail-width` × `$size-thumbnail-height`・全体を入れる）の右に「この画像を送る」（塗り）と「やめる」（枠線）。枠線 `$color-gray-200`・角丸 `$radius-card`。ファイルをドラッグしている間の案内は ChatScreen が画面全体に重ね、中央に `$color-primary` の点線の枠で出す（`docs/specs/chat-drop-paste-image.md`） |
 | `NextRequests` | チャットの入力欄の上の「次に頼めること」（見出しは読み上げだけ）。案の丸いボタン（`$font-size-sm`・枠線 `$color-gray-200`・背景 `$color-white`・間隔 `$spacing-sm`、hover は背景 `$color-gray-100`・枠線 `$color-primary`）を 4 つまでと、続けて「ほかの案」のアイコン（`docs/specs/next-requests.md`）。プレビューの物を押すと、その物の頼み方に替わり、いちばん上に「「りんご」を直す」の見出し（`$font-weight-bold`）と、右に「閉じる」のアイコン（`ghost`）が付く（`docs/specs/chat-point-object.md`） |
 | `PreviewPanel` | 生成ページの iframe（枠線なし・`$radius-composer`）を 2 つまで並べ、右上に編集の鉛筆（`$size-touch` 角・`$shadow-raised`）。上の行の左に切り替え（`$color-tint` の帯の中で、選んだものだけ白い地・`$color-primary`）、右に「スマホで開く」のアイコンと、塗りの丸い「公開する」。モバイルは 1 つずつ（`docs/specs/create-screen-look.md`） |
-| `PublishPanel` | 横の欄の「公開する」の中身。いちばん上に PageTexts、次に塗りの「ZIP でダウンロード」と注意の文、その下に PrintQr・EmbedCode・ShareCard |
+| `PublishPanel` | 横の欄の「公開する」の中身。いちばん上に PageTexts、次に塗りの「ZIP でダウンロード」と注意の文、その下に PrintQr・EmbedCode・ShareCard・AnnounceText |
 | `PageTexts` | 「公開する」の欄のいちばん上の「公開の前に、文を確かめる」（PublishFold）。`compact` の「全部の文をコピー」と、まとまりごとの文の一覧。仮の文かもしれない文は `$color-error-text` の枠と「仮の文かもしれません」、見出しの横に数（PublishFold の `badge`）（`docs/specs/publish-text-check.md`） |
 | `PrintQr` | 「公開する」の欄の「印刷用の QR コードを作る」（PublishFold）。URL の入力・QR コード・PNG と SVG の保存（`compact`） |
 | `PrintPoster` | PrintQr で QR コードを作った後、同じ欄の下に出す「ポスター・カード・卓上 POP・SNS の画像」。区切り線 `$color-gray-200` の下に見出し・案内の文の入力、絵を入れるチェック、塗りの「ポスターを作る」「配るカードを作る」「卓上 POP を作る」「SNS の画像を作る」（同格）、作った物ごとに見本（幅 240px）と PNG の保存。SNS の画像は、投稿用（4:5）・ストーリーズ用（9:16）・横長の画面用（16:9）が一緒に出る（`docs/specs/print-poster.md`・`docs/specs/print-poster-picture.md`・`docs/specs/print-cards.md`・`docs/specs/print-pop.md`・`docs/specs/sns-post-image.md`・`docs/specs/sns-story-image.md`・`docs/specs/wide-screen-image.md`） |
 | `EmbedCode` | 「公開する」の欄の、PrintQr の次の「サイトに埋め込むコードを作る」。PublishFold に URL の入力・高さの選択、作ったコード（読み取り専用・等幅）、`compact` の「コードをコピー」、使い方（`docs/specs/embed-code.md`） |
 | `ShareCard` | 「公開する」の欄の、EmbedCode の次の「リンクを送ったときのカードを付ける」。PublishFold に URL の入力、絵を入れるチェック、カードの見本（幅いっぱい、最大 360px）、`compact` の「カードを付けて ZIP でダウンロード」、使い方（`docs/specs/share-card.md`・`docs/specs/share-card-picture.md`） |
+| `AnnounceText` | 「公開する」の欄の、ShareCard の次の「告知の文を作る」。PublishFold に URL の入力、短い文とくわしい文の直せる欄（`$radius-button`・枠線 `$color-gray-200`）、短い文の下に X の数え方の数（超えたら `$color-error-text`）、それぞれに `compact` のコピー（`docs/specs/announce-text.md`） |
 | `PhonePanel` | 横の欄の「スマホで開く」の中身。中央に QR コード・URL・「URL をコピー」のアイコン（押すと 2 秒、チェックの印と「コピーしました」） |
 | `UsageSummary` | 横の欄の「設定」の中身。Claude の使用量の金額（`$font-size-xl`・太字）と、トークン数の内訳 |
 | `VersionHistory` | 横の欄の「前の内容に戻す」の中身。書き出した版の一覧（`$color-gray-100` の地・`$radius-control`）と「戻す」（`compact`）、戻している間の文・戻せなかった理由（`docs/specs/restore-version.md`） |
