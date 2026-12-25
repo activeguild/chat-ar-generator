@@ -99,6 +99,13 @@ describe('見出しの飾りの色（R3・R4）', () => {
       { background: { type: 'gradient', from: '#14213D', to: '#F2A541' }, textColor: '#FFFFFF' },
       '#FFFFFF',
     ],
+    [
+      'グラデーションの上の色に溶ける',
+      { background: { type: 'gradient', from: '#F2A541', to: '#14213D' }, textColor: '#FFFFFF' },
+      '#FFFFFF',
+    ],
+    // 白とは 0.196 離れているが、模様の所の色とは 0.176 しか離れていない
+    ['模様の所に溶ける', { buttonColor: '#FFFFCD', pattern: 'dots' }, '#222222'],
     ['画像の背景では、ボタンの色を使う', { background: { type: 'blurredPanorama' } }, '#F2A541'],
   ] as [string, Partial<Lp>, string][])('線: %s', (_, patch, expected) => {
     expect(headingMarkColor(colors(patch))).toBe(expected);
@@ -108,6 +115,8 @@ describe('見出しの飾りの色（R3・R4）', () => {
     ['読める', {}, '#F2A54180'],
     // 白地の #595959 に黒を重ねる。比は 50% で 1.8、40% で 2.6、30% で 3.5、20% で 4.4
     ['どれでも足りない', { textColor: '#595959', buttonColor: '#000000' }, '#00000033'],
+    // 白地の #222222 に黒を重ねる。比は 50% で 4.0、40% で 5.6
+    ['少しうすくすれば読める', { textColor: '#222222', buttonColor: '#000000' }, '#00000066'],
     // 白地の #333333 に黒を重ねる。比は 50% で 3.4、40% で 4.4、30% で 5.8
     ['うすくすれば読める', { textColor: '#333333', buttonColor: '#000000' }, '#0000004d'],
     [
