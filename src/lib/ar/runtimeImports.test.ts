@@ -58,6 +58,8 @@ describe('ランタイムが読むファイル', () => {
     // PC で開いたときだけ読む（docs/specs/lp-open-on-phone.md）
     const lazy = await importsOf('open-on-phone.js', /QR_SCRIPT = '\.\/([\w-]+\.js)'/g);
     expect(lazy).toEqual(['qrcode.js']);
+    // 写真に QR コードを入れるときだけ読む（docs/specs/photo-qr.md）
+    expect(await importsOf('photo-qr-load.js', /QR_SCRIPT = '\.\/([\w-]+\.js)'/g)).toEqual(lazy);
     expect(await readdir(outputDir)).toEqual(expect.arrayContaining([...imports, ...lazy]));
   });
 

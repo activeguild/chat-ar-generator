@@ -36,6 +36,8 @@ beforeEach(async () => {
   await writeFile(join(root, 'runtime', 'photo-timer.js'), '// photo timer');
   await writeFile(join(root, 'runtime', 'photo-frame.js'), '// photo frame');
   await writeFile(join(root, 'runtime', 'photo-paper.js'), '// photo paper');
+  await writeFile(join(root, 'runtime', 'photo-qr.js'), '// photo qr');
+  await writeFile(join(root, 'runtime', 'photo-qr-load.js'), '// photo qr load');
   await writeFile(join(root, 'runtime', 'pick-up.js'), '// pick up');
   await writeFile(join(root, 'runtime', 'ambient-sound.js'), '// ambient sound');
   await writeFile(join(root, 'runtime', 'frame-pace.js'), '// frame pace');
@@ -75,6 +77,8 @@ describe('GET /editor/<ファイル>', () => {
       ['photo-timer.js', '// photo timer'],
       ['photo-frame.js', '// photo frame'],
       ['photo-paper.js', '// photo paper'],
+      ['photo-qr.js', '// photo qr'],
+      ['photo-qr-load.js', '// photo qr load'],
       ['pick-up.js', '// pick up'],
       ['ambient-sound.js', '// ambient sound'],
       ['frame-pace.js', '// frame pace'],

@@ -44,7 +44,11 @@ export function PhotoSample({ config, background }: Props) {
         role="img"
         aria-label="撮った写真の見本"
       />
-      <figcaption className={styles.note}>撮った写真の見本（置いた物は写りません）</figcaption>
+      <figcaption className={styles.note}>
+        {ui.photoQr
+          ? '撮った写真の見本（置いた物は写りません。QR コードは、https:// で公開したページで撮ると入ります）'
+          : '撮った写真の見本（置いた物は写りません）'}
+      </figcaption>
     </figure>
   );
 }
