@@ -1816,6 +1816,12 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       press(sample, CTRL_Z);
       expect(shown().lp.blocks).toHaveLength(length);
       expect(sample).toHaveFocus();
+      await userEvent.click(sample);
+      const toggle = screen.getByRole('button', { name: '見本から選ぶ' });
+      expect(toggle).toHaveFocus();
+      press(toggle, { key: 'Backspace' });
+      press(toggle, { key: 'd', ctrlKey: true });
+      expect(shown().lp.blocks).toHaveLength(length);
     });
 
     it('LP: キャンバスで選んだ文字の部品は、カーソルの有無にかかわらず消さず、複製はできる（R2・R3）', () => {

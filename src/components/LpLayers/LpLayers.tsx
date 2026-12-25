@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Copy, PanelsTopLeft, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ArConfig } from '../../lib/ar/config';
 import type { LpBlock } from '../../lib/ar360/config';
 import {
@@ -111,6 +111,8 @@ export function LpLayers({
   onUpload,
 }: Props) {
   const [newType, setNewType] = useState<NewBlockType>('text');
+  /** 見本を押した後、まだ「部品を足す」を押していないか */
+  const justPicked = useRef(false);
   const blocks = config.lp.blocks;
 
   const add = (made: LpBlock) => {
@@ -204,7 +206,10 @@ export function LpLayers({
           value={newType}
           options={PARTS}
           note="見本の文・写真・色は例です。足した後に直せます"
-          onChange={(type) => setNewType(type)}
+          onChange={(type) => {
+            justPicked.current = true;
+            setNewType(type);
+          }}
         />
         {addable === null && blocks.length < MAX_BLOCKS ? (
           <ImagePicker
@@ -228,7 +233,12 @@ export function LpLayers({
             variant="soft"
             // 12 個のときは、画像の部品でも足せない（アップロードの欄も出さない）
             disabled={addable === null || blocks.length >= MAX_BLOCKS}
-            onClick={() => add(addable as LpBlock)}
+            onClick={({ detail }) => {
+              // 見本のダブルクリックの 2 回目は、格子が閉じて上がってきたこのボタンに当たる
+              if (justPicked.current && detail > 1) return;
+              justPicked.current = false;
+              add(addable as LpBlock);
+            }}
           >
             <Plus size={16} aria-hidden="true" />
             部品を足す

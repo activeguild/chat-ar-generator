@@ -57,7 +57,19 @@ export function SamplePicker<T extends string>({
         onKeyDown={ignoreHeldEnter}
         onClick={() => setOpen(!open)}
       >
-        {'image' in current && <img className={styles.current} src={current.image} alt="" />}
+        {'image' in current && (
+          <img
+            // 読めずに隠した後で別の絵に替わったら、また出す
+            key={current.image}
+            className={styles.current}
+            src={current.image}
+            alt=""
+            // alt が空でも、読めない画像には壊れた印が出る
+            onError={({ currentTarget }) => {
+              currentTarget.hidden = true;
+            }}
+          />
+        )}
         {'motion' in current && (
           <span className={`${styles.current} ${styles.moving}`}>
             <Motion motion={current.motion} />

@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createEvent, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -173,6 +173,10 @@ describe('LpLayers', () => {
     render(<Harness initial={twelve} uploads={[editUploads[0] as UploadedImage]} />);
     await userEvent.selectOptions(screen.getByLabelText('足す部品'), 'logo');
     expect(screen.queryByLabelText('足す画像をアップロード')).toBeNull();
+    expect(screen.getByRole('button', { name: '部品を足す' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: '見本から選ぶ' }));
+    await userEvent.click(screen.getByRole('button', { name: '流れ' }));
+    expect(screen.getByLabelText('足す部品')).toHaveValue('steps');
     expect(screen.getByRole('button', { name: '部品を足す' })).toBeDisabled();
   });
 
@@ -617,6 +621,54 @@ describe('足す部品を見本から選ぶ（editor-part-picker.md）', () => {
     expect(screen.getByLabelText('足す画像をアップロード')).toBeInTheDocument();
   });
 
+  it('見本をダブルクリックして 2 回目が「部品を足す」に当たっても足さず、次に押すと足す（R3）', async () => {
+    render(<Harness />);
+    await open();
+    await userEvent.click(samples().getByRole('button', { name: '流れ' }));
+    const add = screen.getByRole('button', { name: '部品を足す' });
+    fireEvent.click(add, { detail: 2 });
+    expect(latest).toBe(editConfig);
+    fireEvent.click(add, { detail: 1 });
+    expect(names()).toHaveLength(editConfig.lp.blocks.length + 1);
+    // 続けて足すダブルクリックは、いままでどおり 2 つ足す
+    fireEvent.click(add, { detail: 2 });
+    expect(names()).toHaveLength(editConfig.lp.blocks.length + 2);
+  });
+
+  it.each(['{Enter}', ' '])(
+    '見本はキー（%j）でも選べ、続けて Tab で「部品を足す」に移れる（R7）',
+    async (key) => {
+      render(<Harness />);
+      await open();
+      act(() => samples().getByRole('button', { name: '流れ' }).focus());
+      await userEvent.keyboard(key);
+      expect(kind()).toHaveValue('steps');
+      expect(screen.queryByRole('list', { name: '足す部品の見本' })).toBeNull();
+      await userEvent.tab();
+      expect(screen.getByRole('button', { name: '部品を足す' })).toHaveFocus();
+    },
+  );
+
+  it('別の部品を選んでも開いたままで、開き直すと閉じている（R6）', async () => {
+    const { unmount } = render(<Harness />);
+    await open();
+    await userEvent.click(screen.getByRole('button', { name: '見出し: 夜の森' }));
+    expect(screen.getByRole('list', { name: '足す部品の見本' })).toBeInTheDocument();
+    unmount();
+    render(<Harness />);
+    expect(screen.queryByRole('list', { name: '足す部品の見本' })).toBeNull();
+  });
+
+  it('ボタンの絵が読めないときは、壊れた印を出さずに隠し、別の部品にしたらまた出す（R2）', async () => {
+    render(<Harness />);
+    const picture = () =>
+      screen.getByRole('button', { name: '見本から選ぶ' }).querySelector('img') as HTMLElement;
+    fireEvent.error(picture());
+    expect(picture()).not.toBeVisible();
+    await userEvent.selectOptions(kind(), '流れ');
+    expect(picture()).toBeVisible();
+  });
+
   it('足せる部品と見本の画像が過不足なくそろい、どれも 320×160（足し方は仕様書の「見本の画像の作り方」）', () => {
     render(<Harness />);
     const types = (within(kind()).getAllByRole('option') as HTMLOptionElement[]).map(
@@ -631,6 +683,7 @@ describe('足す部品を見本から選ぶ（editor-part-picker.md）', () => {
     expect(readdirSync(dir).sort()).toEqual(types.map((type) => `${type}.jpg`).sort());
     for (const type of types) {
       const bytes = readFileSync(join(dir, `${type}.jpg`));
+      expect(bytes.length).toBeLessThanOrEqual(30 * 1024);
       expect({ part: type, ...imageInfo(bytes) }).toMatchObject({
         part: type,
         width: 320,
