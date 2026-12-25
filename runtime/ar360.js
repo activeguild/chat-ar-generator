@@ -21,6 +21,7 @@ import { startFoundList } from './found-list.js';
 import { createFramePace } from './frame-pace.js';
 import { createLookHint } from './look-hint.js';
 import { startLpCountdown } from './lp-countdown.js';
+import { keepStill, startLpScenery } from './lp-scenery.js';
 import { revealOnScroll } from './lp-scroll-in.js';
 import { startLpShare } from './lp-share.js';
 import { coverHud, keepStartInView, leaveLp, lpHasFocus } from './lp-start-button.js';
@@ -667,6 +668,13 @@ export function startAr360(THREE, config) {
       window.origin,
     );
   }
+  /** LP の後ろに敷く景色に、元の画像を使う。粗い景色があれば HTML に敷いてある */
+  function showLpPanorama() {
+    const lpPano = $('lpPano');
+    // LP の編集画面で、前に描いた絵を見せているときは替えない
+    if (lpPano && !lpPano.classList.contains('lp-pano-still'))
+      lpPano.style.backgroundImage = `url("${config.panorama}")`;
+  }
   // ---------- 3D の基本 ----------
   let renderer;
   try {
@@ -675,6 +683,7 @@ export function startAr360(THREE, config) {
     // 3D（WebGL）を使えない端末では例外になる。受け取らないと、開始ボタンが押せないまま何も出ない
     console.error(err);
     showUnsupported($('go'));
+    if (!config.panoramaPreview) showLpPanorama();
     return;
   }
   if (!editor) createContextGuard().watch($('gl'));
@@ -736,6 +745,7 @@ export function startAr360(THREE, config) {
       () => {},
     );
   }
+  let baseSettled = false;
   loadPanorama(
     loadTexture,
     config,
@@ -745,15 +755,34 @@ export function startAr360(THREE, config) {
       sceneChange.arrive('base', tex);
     },
     (ok) => {
+      baseSettled = true;
       loaded(ok ? '' : '360度画像を読み込めませんでした。');
       loadClearScene('base');
     },
-    // LP の「360 度背景をぼかす」。粗い景色は HTML に敷いてある
-    () => {
-      const lpPano = $('lpPano');
-      if (lpPano) lpPano.style.backgroundImage = `url("${config.panorama}")`;
-    },
+    showLpPanorama,
   );
+
+  // ---------- 開始画面の後ろの景色（docs/specs/lp-turning-scenery.md） ----------
+  // 置いた物は体験が始まってから見せるので、背景の球だけを別のシーンに置く
+  const lpScene = new THREE.Scene();
+  const lpSky = new THREE.Mesh(skyGeo, skyMat);
+  lpScene.add(lpSky);
+  let stopScenery = () => {};
+  function showScenery(turning) {
+    resize();
+    stopScenery = startLpScenery({
+      canvas: $('gl'),
+      // 編集画面では、粗い景色を挟まずに元の画像を待つ（直すたびに粗い景色へ戻ってちらつくため）
+      image: () => (editor && !baseSettled ? null : skyMat.map),
+      draw(angle) {
+        lpSky.rotation.y = sky.rotation.y;
+        camera.rotation.set(0, -angle, 0);
+        renderer.render(lpScene, camera);
+        if (editor) keepStill($('gl'), $('lpPano'));
+      },
+      turning,
+    });
+  }
 
   let camOk = false;
   function setBg(m) {
@@ -2983,6 +3012,8 @@ export function startAr360(THREE, config) {
     setBg('pano');
     void offerCamera();
     leaveLp(hadFocus);
+    stopScenery();
+    camera.rotation.set(0, 0, 0);
     startedAt = performance.now();
     // センサーの値が届くのを待つ間も、なぞって見回せるようにする。届けば onOrientation がセンサーに切り替える
     mode = 'drag';
@@ -3001,6 +3032,8 @@ export function startAr360(THREE, config) {
   buildObjects();
 
   if (editor?.mode === 'lp') {
+    // 直すたびにページを組み直すので、回すとそのたびに正面へ戻って落ち着かない
+    showScenery(false);
     // LP の編集は編集画面のプレビューでしか使わないので、書き出したページでは読み込まない
     import('./lp-editor.js')
       .then(({ startLpEditor }) => startLpEditor(editor))
@@ -3051,4 +3084,5 @@ export function startAr360(THREE, config) {
   // ページの HTML では押せない状態で出し、three.js とこのスクリプトを読み終えてから押せるようにする
   $('go').disabled = false;
   keepStartInView();
+  showScenery(!reduceMotion);
 }

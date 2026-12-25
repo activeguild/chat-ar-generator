@@ -194,4 +194,5 @@
 | [light-photos.md](./light-photos.md) | LP・部品に使う写真を送るとき、自動で軽くする（360 度・画像トラッキング） | 確定 |
 | [chat-wait-note.md](./chat-wait-note.md) | チャットで返答を待つ間に、かかる時間の目安と、離れていてよいことを伝える | 確定 |
 | [ar360-auto-look.md](./ar360-auto-look.md) | 360 度の体験で、しばらく触らないと、景色がゆっくり回って周りを見せる | 確定 |
+| [lp-turning-scenery.md](./lp-turning-scenery.md) | LP（開始画面）の後ろで、体験の景色をゆっくり回して見せる（360 度） | 確定 |
 | [editor-part-picker.md](./editor-part-picker.md) | LP の編集画面で、足す部品を見本の絵から選ぶ（360 度・画像トラッキング） | 確定 |

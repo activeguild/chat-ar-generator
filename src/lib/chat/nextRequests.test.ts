@@ -95,6 +95,10 @@ describe('nextRequests（360 度）', () => {
         '開始画面に載せるものを足す',
         '開始画面に、流れやお知らせなどの部品を足したいです。合う部品の候補を見せてください。',
       ],
+      [
+        '開始画面で景色を見せる',
+        '開始画面の後ろで、体験の景色をゆっくり回して見せてください。文字は読みやすくしてください。',
+      ],
       ['物を光らせる', '置いた物を光らせてください。'],
       [
         '登場のしかたを選ぶ',
@@ -402,6 +406,7 @@ describe('nextRequests（360 度）', () => {
     const make = (lp: Partial<Ar360Config['lp']>) => labels({ ...full, lp: { ...full.lp, ...lp } });
     expect(make({ pattern: undefined })).toEqual([
       PATTERN,
+      '開始画面で景色を見せる',
       '背景の景色を選び直す',
       '色や雰囲気を変える',
     ]);
@@ -428,6 +433,18 @@ describe('nextRequests（360 度）', () => {
     expect(make({ pattern: 'waves', background: { type: 'blurredPanorama' } })).not.toContain(
       PATTERN,
     );
+  });
+
+  it('開始画面で景色を見せる案は、画像・模様を選んでいない LP だけに返す（lp-turning-scenery.md の R7）', () => {
+    const SCENERY = '開始画面で景色を見せる';
+    const make = (background: Ar360Config['lp']['background'], pattern?: 'waves') =>
+      labels({ ...full, lp: { ...full.lp, background, pattern } });
+    const solid = { type: 'solid', color: '#FFFFFF' } as const;
+    expect(make(solid)).toContain(SCENERY);
+    expect(make({ type: 'blurredPanorama' })).toContain(SCENERY);
+    expect(make(solid, 'waves')).not.toContain(SCENERY);
+    expect(make({ type: 'image', file: 'image-1.jpg', dim: 0.3 })).not.toContain(SCENERY);
+    expect(make({ type: 'turningPanorama', dim: 0.5 })).not.toContain(SCENERY);
   });
 
   it('開始画面の部品が上限（12 個）なら、部品を足す案を出さない', () => {

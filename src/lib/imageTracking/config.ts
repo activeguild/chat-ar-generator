@@ -320,6 +320,11 @@ const SINGLE_PARTS = [
 /** 項目をまたいだ決まり（スキーマの形だけでは表せないもの） */
 function crossCheck(config: ImageTrackingConfig): string[] {
   const errors: string[] = [...lpErrors(config.lp)];
+  if (config.lp.background.type === 'turningPanorama') {
+    errors.push(
+      'lp.background.type: turningPanorama は 360 度 AR だけで使えます。画像トラッキングでは blurredPanorama（かざす画像をぼかして敷く）など、ほかの背景にしてください',
+    );
+  }
   const { parts } = config;
   const videos = parts.filter((p) => p.type === 'video');
   if (videos.length > 1) errors.push('parts: 動画の部品は 1 つまでです');

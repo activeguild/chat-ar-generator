@@ -277,7 +277,7 @@ describe('TOOLS', () => {
     expect(line).toContain('2〜4 個、いまの LP と 6 つの項目が全部同じセットを除いて');
     expect(line).toContain('questions は使わず、multiple は false・allowText は true');
     expect(line).toContain(
-      '背景が画像かぼかしなら、選ぶとセットの色の背景に替わることを質問の文で伝える',
+      '背景が画像・ぼかし・ゆっくり回す景色なら、選ぶとセットの色の背景に替わることを質問の文で伝える',
     );
     expect(line).toContain('セットに無い色を望んでいるときは、次の配色の選択肢を使う');
     expect(line).toContain('見た目を選ぶ質問以外では、value を look- で始めない');
@@ -337,7 +337,7 @@ describe('TOOLS', () => {
     expect(line).toContain('ボタンの色で、見本よりうすく敷かれることを質問の文で伝える');
     expect(line).toContain('模様を選ぶ質問以外では、value を pattern- で始めない');
     expect(line).toContain(
-      'ただし、いまの LP の背景が画像かぼかしなら模様は出ないので、背景を替えることを頼まれても同意されてもいなければ、書き出す前にも選択肢を出す前にも、単色かグラデーションの背景に替えてよいかを聞く。同意の無いまま残りを任されたら、背景も模様も変えない',
+      'ただし、いまの LP の背景が画像・ぼかし・ゆっくり回す景色なら模様は出ないので、背景を替えることを頼まれても同意されてもいなければ、書き出す前にも選択肢を出す前にも、単色かグラデーションの背景に替えてよいかを聞く。同意の無いまま残りを任されたら、背景も模様も変えない',
     );
     expect(line).toContain('合うものが 1 つに決まるときは、聞かずに書き出す');
   });
@@ -1247,11 +1247,11 @@ describe('TOOLS', () => {
                 background: {
                   type: 'object',
                   description:
-                    '背景。solid（color 1 色）/ gradient（from から to への 2 色）/ blurredPanorama（360 度背景、画像トラッキングではかざす画像をぼかして敷く）/ image（アップロードした画像 file を敷き、dim で暗くする。file と dim は必須）',
+                    '背景。solid（color 1 色）/ gradient（from から to への 2 色）/ blurredPanorama（360 度背景、画像トラッキングではかざす画像をぼかして敷く）/ turningPanorama（360 度 AR だけ。体験の 360 度背景を、ぼかさずにゆっくり回して見せ、dim で暗くする。dim は必須で、0.5 くらいが読みやすい。文字の色は白などの明るい色にする。景色が見どころの体験や、開いた人の目を引きたい LP に合う）/ image（アップロードした画像 file を敷き、dim で暗くする。file と dim は必須）',
                   properties: {
                     type: {
                       type: 'string',
-                      enum: ['solid', 'gradient', 'blurredPanorama', 'image'],
+                      enum: ['solid', 'gradient', 'blurredPanorama', 'turningPanorama', 'image'],
                     },
                     color: { type: 'string', description: '#RRGGBB' },
                     from: { type: 'string', description: '#RRGGBB' },
@@ -2028,7 +2028,7 @@ describe('prompt の LP と画像', () => {
       '高さは置いた順に 5 段階で自動で変わり（太鼓は同じ高さ）',
       '物ごとに別の音・音の大きさ・音声ファイル（録音した声や曲）は選べない',
       '「押したときの音を聞いて選ぶ」で 1 つずつ聞いて選べるが、3D ビューでは鳴らない',
-      '押したときの演出・押したときの音・登場のしかた・自動で見回す・環境音・360 度だけの体験中の画面',
+      '押したときの演出・押したときの音・登場のしかた・自動で見回す・環境音・LP の後ろでゆっくり回す景色・360 度だけの体験中の画面',
     ]) {
       expect(SYSTEM_PROMPT).toContain(text);
     }
@@ -2121,7 +2121,7 @@ describe('prompt の LP と画像', () => {
       'dots（水玉）・stripes（しま）・check（市松）・waves（青海波）・asanoha（麻の葉）・stars（星）・hearts（ハート）・confetti（紙吹雪）。やめるときは none を書く',
     );
     expect(SYSTEM_PROMPT).toContain(
-      '模様の色はボタンの色で決まり、色・濃さ・大きさ・向きは選べない。画像・ぼかしの背景では出ない',
+      '模様の色はボタンの色で決まり、色・濃さ・大きさ・向きは選べない。画像・ぼかし・ゆっくり回す景色の背景では出ない',
     );
     // 開始ボタンの動きを勧める場面と、できないこと（lp-button-motion.md の R7）
     expect(SYSTEM_PROMPT).toContain(

@@ -30,6 +30,7 @@ import {
   STEP_ICONS,
   TAP_BURSTS,
   TAP_SOUNDS,
+  TURNING_PANORAMA_DESCRIPTION,
 } from '../ar360/config';
 import { sampleTheme } from '../ar360/lpThemes';
 import { SCENE_IDS } from '../ar360/scenes';
@@ -116,10 +117,12 @@ const LP_SCHEMA = {
     },
     background: {
       type: 'object',
-      description:
-        '背景。solid（color 1 色）/ gradient（from から to への 2 色）/ blurredPanorama（360 度背景、画像トラッキングではかざす画像をぼかして敷く）/ image（アップロードした画像 file を敷き、dim で暗くする。file と dim は必須）',
+      description: `背景。solid（color 1 色）/ gradient（from から to への 2 色）/ blurredPanorama（360 度背景、画像トラッキングではかざす画像をぼかして敷く）/ turningPanorama（${TURNING_PANORAMA_DESCRIPTION}）/ image（アップロードした画像 file を敷き、dim で暗くする。file と dim は必須）`,
       properties: {
-        type: { type: 'string', enum: ['solid', 'gradient', 'blurredPanorama', 'image'] },
+        type: {
+          type: 'string',
+          enum: ['solid', 'gradient', 'blurredPanorama', 'turningPanorama', 'image'],
+        },
         color: { type: 'string', description: '#RRGGBB' },
         from: { type: 'string', description: '#RRGGBB' },
         to: { type: 'string', description: '#RRGGBB' },

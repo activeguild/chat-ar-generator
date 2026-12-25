@@ -87,6 +87,10 @@ const LP_PART = {
   label: '開始画面に載せるものを足す',
   text: '開始画面に、流れやお知らせなどの部品を足したいです。合う部品の候補を見せてください。',
 };
+const LP_SCENERY = {
+  label: '開始画面で景色を見せる',
+  text: '開始画面の後ろで、体験の景色をゆっくり回して見せてください。文字は読みやすくしてください。',
+};
 const PHOTO = {
   label: '記念写真を撮れるようにする',
   text: '体験中に記念写真を撮れるように、撮影ボタンを付けてください。',
@@ -161,6 +165,12 @@ const CONTENT_BLOCKS = [
   'lineup',
 ] as const;
 
+/** 画像や模様を選んで敷いた LP には、それをやめる案になるので勧めない */
+const wantsScenery = (lp: Lp) =>
+  lp.background.type !== 'turningPanorama' &&
+  lp.background.type !== 'image' &&
+  shownLpPattern(lp) === null;
+
 const lacksBlock = (lp: Lp, type: Lp['blocks'][number]['type']) =>
   lp.blocks.length < MAX_BLOCKS && !lp.blocks.some((b) => b.type === type);
 
@@ -214,6 +224,7 @@ function ar360Rules(config: Ar360Config): Rule[] {
     [wantsHeadingMark(lp), LP_HEADING_MARK],
     [wantsPattern(lp), LP_PATTERN],
     [wantsPart(lp), LP_PART],
+    [wantsScenery(lp), LP_SCENERY],
     [!objects.some((o) => o.glow), GLOW],
     [(features.entrance ?? 'pop') === 'pop', ENTRANCE],
     [objects.every((o) => (o.motion ?? 'float') === 'float'), MOTION],

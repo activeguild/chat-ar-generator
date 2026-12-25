@@ -100,8 +100,22 @@ export function lpGrounds(lp: Lp): string[] {
   ];
 }
 
-/** LP の文字が背景（模様を含む）に対して読みにくいか */
-export const textProblem = (lp: Lp) => hardToRead(lp.textColor, lpGrounds(lp), LP_TEXT_OPACITY);
+/**
+ * LP の文字が背景（模様を含む）に対して読みにくいか。
+ * 景色を回す背景は下地の色が決まらないので、いちばん明るい景色（白を幕で暗くした色）の上でも、いちばん暗い景色（黒）の
+ * 上でも読めないときだけ、読みにくいとみなす（docs/specs/lp-turning-scenery.md の R9）
+ */
+export function textProblem(lp: Lp): HardToRead | null {
+  const { background, textColor } = lp;
+  if (background.type !== 'turningPanorama') {
+    return hardToRead(textColor, lpGrounds(lp), LP_TEXT_OPACITY);
+  }
+  const brightest = mixColors('#FFFFFF', '#000000', background.dim);
+  return (
+    hardToRead(textColor, [brightest], LP_TEXT_OPACITY) &&
+    hardToRead(textColor, ['#000000'], LP_TEXT_OPACITY)
+  );
+}
 
 /** 文字が読みにくいのが模様のせいか（模様をやめれば、いまの文字の色で読める） */
 export function patternHurts(lp: Lp): boolean {

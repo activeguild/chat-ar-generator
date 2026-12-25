@@ -1043,6 +1043,19 @@ describe('LpInspector', () => {
     expect(latest).toMatchObject({ arType: 'imageTracking', target: itConfig.target });
   });
 
+  it('背景: 360 度背景をゆっくり回すを選び、暗さを直す（lp-turning-scenery.md の R1）', async () => {
+    render(<Harness />);
+    const look = within(screen.getByRole('group', { name: '全体の見た目' }));
+    const note = 'この画面では、景色は止めて見せます';
+    expect(look.queryByText(note)).toBeNull();
+    await userEvent.selectOptions(look.getByLabelText('背景'), 'turningPanorama');
+    expect(latest.lp.background).toEqual({ type: 'turningPanorama', dim: 0.5 });
+    expect(look.getByText(note)).toBeInTheDocument();
+    expect(look.queryByText('背景の画像')).toBeNull();
+    fireEvent.change(look.getByLabelText('暗さ（0〜0.8）'), { target: { value: '0.7' } });
+    expect(latest.lp.background).toEqual({ type: 'turningPanorama', dim: 0.7 });
+  });
+
   it('背景: 単色・グラデーション・ぼかし・画像を切り替えて、それぞれの項目を直す', async () => {
     render(<Harness />);
     const look = screen.getByRole('group', { name: '全体の見た目' });
@@ -1051,6 +1064,7 @@ describe('LpInspector', () => {
       '単色',
       'グラデーション',
       '360 度背景をぼかす',
+      '360 度背景をゆっくり回す',
       '画像',
     ]);
     fireEvent.change(within(look).getByLabelText('背景の色'), { target: { value: '#000000' } });
