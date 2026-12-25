@@ -137,6 +137,9 @@ export const STEP_ICONS = [
 export const MIN_PHOTOS = 2;
 export const MAX_PHOTOS = 8;
 
+/** 紹介の一覧の組の数の上限（docs/specs/lp-lineup.md） */
+export const MAX_LINEUP = 6;
+
 /** お知らせの枠の見た目（docs/specs/lp-callout.md の R2） */
 export const CALLOUT_LOOKS = ['line', 'coupon', 'filled'] as const;
 
@@ -243,6 +246,29 @@ const LpBlock = z.discriminatedUnion('type', [
       title: z.string().min(1).max(20),
       text: z.string().max(100),
       look: z.enum(CALLOUT_LOOKS),
+    })
+    .strict(),
+  // 紹介の一覧。商品・メニュー・景品・出演者を、写真・名前・値段などの組で並べる（docs/specs/lp-lineup.md）
+  z
+    .object({
+      type: z.literal('lineup'),
+      entries: z
+        .array(
+          z
+            .object({
+              // 写真が無ければ空の文字。省けるようにすると、会話で書き出し直したときの書き忘れで写真が黙って消える
+              file: z.string().refine((file) => file === '' || IMAGE_FILE.test(file), {
+                message:
+                  'アップロードした画像の名前（例 image-1.jpg）か、写真が無ければ空の文字にしてください',
+              }),
+              name: z.string().min(1).max(30),
+              sub: z.string().max(30),
+              detail: z.string().max(100),
+            })
+            .strict(),
+        )
+        .min(1)
+        .max(MAX_LINEUP),
     })
     .strict(),
 ]);
