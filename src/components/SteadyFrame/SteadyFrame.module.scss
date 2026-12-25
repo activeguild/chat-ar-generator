@@ -20,3 +20,7 @@
 .stale {
   z-index: $z-local;
 }
+
+.waiting {
+  pointer-events: none;
+}

@@ -52,7 +52,8 @@ describe('SteadyFrame', () => {
     expect(before.className).toMatch(/stale/);
     expect(newest()).not.toHaveAttribute('inert');
     expect(newest()).not.toHaveAttribute('aria-hidden');
-    expect(newest().className).not.toMatch(/stale/);
+    // 前のページを押した操作は、まだ見えていない新しいページにも届かせない
+    expect(newest()).toHaveClass('frame waiting', { exact: true });
     // やりとりの相手は新しいページ
     expect(frameRef.current).toBe(newest());
 
@@ -61,6 +62,7 @@ describe('SteadyFrame', () => {
     expect(docs()).toEqual(['B']);
     expect(newest()).toBe(next);
     expect(frameRef.current).toBe(next);
+    expect(next).toHaveClass('frame', { exact: true });
   });
 
   it('描き終える前に続けて変わったら、途中のページを捨て、最後に描き終えたページを残す', () => {

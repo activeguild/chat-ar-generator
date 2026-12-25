@@ -61,7 +61,14 @@ export function SteadyFrame({ title, doc, replay = null, frameRef }: Props) {
           <iframe
             key={shown.id}
             ref={isNewest ? frameRef : undefined}
-            className={isNewest ? styles.frame : `${styles.frame} ${styles.stale}`}
+            className={[
+              styles.frame,
+              !isNewest && styles.stale,
+              // 前のページは押せず、下のページに届く。見えていない物を選んだり動かしたりさせない
+              isNewest && stale && styles.waiting,
+            ]
+              .filter(Boolean)
+              .join(' ')}
             title={isNewest ? title : undefined}
             inert={!isNewest}
             aria-hidden={isNewest ? undefined : true}

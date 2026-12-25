@@ -226,6 +226,11 @@ export function startImageTracking(THREE, config) {
 
   // ---------- 音・動画 ----------
   let soundOn = true;
+  // three.js の読み込み（TextureLoader）を通らない画像・動画も、読み終わるまで編集画面への知らせ（drawn）を待たせる
+  function countLoading(name, done) {
+    THREE.DefaultLoadingManager.itemStart(name);
+    done.finally(() => THREE.DefaultLoadingManager.itemEnd(name));
+  }
   function makeVideo(file, loop) {
     const video = document.createElement('video');
     video.src = file;
@@ -234,6 +239,15 @@ export function startImageTracking(THREE, config) {
     video.setAttribute('playsinline', '');
     video.preload = 'auto';
     video.muted = preview;
+    if (partsEditor) {
+      const firstFrame = new Promise((resolve) => {
+        // THREE.VideoTexture は、使えるブラウザではこの知らせで絵を貼る。loadeddata では、まだ貼られていないことがある
+        if ('requestVideoFrameCallback' in video) video.requestVideoFrameCallback(resolve);
+        else video.addEventListener('loadeddata', resolve, { once: true });
+        video.addEventListener('error', resolve, { once: true });
+      });
+      countLoading(file, firstFrame);
+    }
     media.push(video);
     playback.watch(video);
     return video;
@@ -475,13 +489,6 @@ export function startImageTracking(THREE, config) {
 
   function buildVideo(spec, part, place, aspectOfImage) {
     const video = makeVideo(spec.file, preview || spec.loop);
-    if (partsEditor) {
-      const { DefaultLoadingManager: manager } = THREE;
-      manager.itemStart(spec.file);
-      const settle = () => manager.itemEnd(spec.file);
-      video.addEventListener('loadeddata', settle, { once: true });
-      video.addEventListener('error', settle, { once: true });
-    }
     const tex = new THREE.VideoTexture(video);
     tex.colorSpace = THREE.SRGBColorSpace;
     const material = track(part, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
@@ -1483,11 +1490,17 @@ void main() {
         else if (spec.type === 'shape') buildShape(spec, part, place);
         else if (spec.type === 'text') buildText(spec, part, place);
         else if (spec.type === 'card')
-          buildCard(spec, part, place).catch((err) => console.warn(err));
+          countLoading(
+            'card',
+            buildCard(spec, part, place).catch((err) => console.warn(err)),
+          );
         else if (spec.type === 'character') buildCharacter(spec, part, place);
         else if (spec.type === 'link') buildLink(spec, part, place);
         else if (spec.type === 'slides')
-          buildSlides(spec, part, place).catch((err) => console.warn(err));
+          countLoading(
+            'slides',
+            buildSlides(spec, part, place).catch((err) => console.warn(err)),
+          );
         else if (spec.type === 'narration') buildNarration(spec, part);
       });
       if (spec.info) infos.add(added, spec.type === 'shape');
