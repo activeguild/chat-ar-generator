@@ -455,6 +455,7 @@ const NESTED_SCRIPTS = [
   'three.core.js',
   'ambient.js',
   'ambient-sound.js',
+  'auto-look.js',
   'come-back.js',
   'context-lost.js',
   'firework-shapes.js',

@@ -3,6 +3,7 @@
 // ページの DOM（開始画面・HUD・ボタン）は index.html 側にあり、ここでは id で参照する。
 import { createAmbient } from './ambient.js';
 import { createSoundGate, playAmbientSound } from './ambient-sound.js';
+import { createAutoLook } from './auto-look.js';
 import {
   cameraOnReturn,
   canSound,
@@ -1679,6 +1680,25 @@ export function startAr360(THREE, config) {
     rebaseDrag();
   }
 
+  // しばらく触らないと、景色がゆっくり回る（docs/specs/ar360-auto-look.md）
+  const autoLook =
+    features.autoLook === true && !features.findGame && !reduceMotion && !editor
+      ? createAutoLook(window)
+      : null;
+  /** 操作の途中・読んでいる・撮っている間。カメラの映像の上では、物だけが流れて見えるので回さない */
+  const holdsLook = () =>
+    !sky.visible ||
+    // 押したままのキーは、別のキーを押すとくり返しが届かなくなる
+    heldLook.size > 0 ||
+    heldMove.size > 0 ||
+    // 持って歩いた歩数でも進む。1 歩ごとに数え直させる（回ると、進む向きが曲がる）
+    performance.now() - lastStep < 200 ||
+    hand.item !== null ||
+    tour !== null ||
+    infos.isOpen() ||
+    photoBusy ||
+    document.body.classList.contains('photo-counting');
+
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   function rayAt(x, y) {
@@ -2675,6 +2695,10 @@ export function startAr360(THREE, config) {
       lookByKeys(dt);
       updateTurn(dt);
       updateTour(dt);
+      if (autoLook) {
+        ({ yaw, pitch } = autoLook.step(dt, { yaw, pitch }, holdsLook()));
+        rebaseDrag();
+      }
       camera.rotation.set(pitch, -yaw, 0);
     }
     updateWalk(dt);

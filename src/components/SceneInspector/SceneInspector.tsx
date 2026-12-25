@@ -400,6 +400,12 @@ export function SceneInspector({
                       onChange({ ...config, features: { ...config.features, pickUp } })
                     }
                   />
+                  <AutoLookField
+                    config={config}
+                    onChange={(autoLook) =>
+                      onChange({ ...config, features: { ...config.features, autoLook } })
+                    }
+                  />
                   <ClearSceneField
                     config={config}
                     errors={errorsAt('features.clearScene')}
@@ -645,6 +651,30 @@ function PickUpField({
           {findGame
             ? '見つけるゲームが ON の間は、手に取れません'
             : '編集画面では動きません。書き出したページで物を押すと、目の前に来て、なぞって回せます'}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** 自動で見回す（docs/specs/ar360-auto-look.md）。見つけるゲームが ON なら、すでに ON の設定を外すためだけに出す */
+function AutoLookField({
+  config,
+  onChange,
+}: {
+  config: Ar360Config;
+  onChange: (autoLook: boolean) => void;
+}) {
+  const { findGame, autoLook = false } = config.features;
+  if (findGame && !autoLook) return null;
+  return (
+    <>
+      <CheckField label="触らないと自動で見回す" checked={autoLook} onChange={onChange} />
+      {autoLook && (
+        <p className={styles.note}>
+          {findGame
+            ? '見つけるゲームが ON の間は、自動で回りません'
+            : '編集画面では動きません。書き出したページを PC などで開き、6 秒触らないでいると、景色がゆっくり回ります'}
         </p>
       )}
     </>
