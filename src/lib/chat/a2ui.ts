@@ -390,7 +390,11 @@ function entranceNote(choices: string[]): string {
   const { field, entrance } = picked;
   const others =
     field === 'parts[].appear'
-      ? '質問で登場の仕方を選ぶ相手にした部品だけに付け、ほかの部品の appear と、どの部品の delay・afterVideo も変えない（1 つの AR で 3 種類になってもよい）。'
+      ? `質問で登場の仕方を選ぶ相手にした部品だけに付け、ほかの部品の appear と、部品の delay・afterVideo は変えない（1 つの AR で 3 種類になってもよい）。${
+          entrance === 'stand'
+            ? 'stand を付けた部品が前後に近く並ぶときだけは、手前から順に出るように、その部品の delay を直す。'
+            : ''
+        }`
       : '';
   return `\n（選んだ見本の登場のしかたの ${field}: ${entrance}。ユーザーはこの登場の見本が動くのを見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。${others}見本の形・色・動く高さ・速さは例なので、物の形・色・大きさ・場所・出た後の動きは変えない。${field} の値はユーザーに見せない）`;
 }

@@ -165,7 +165,10 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .entrance > svg {
-    animation: 3s ease-out infinite;
+    // 名前の無い animation の一括指定は、ビルドで animation: none に縮められて長さが 0 になるので、分けて書く
+    animation-duration: 3s;
+    animation-timing-function: ease-out;
+    animation-iteration-count: infinite;
 
     &[data-entrance="entrance-pop"],
     &[data-entrance="appear-pop"] {
