@@ -76,7 +76,7 @@ function keyedOut(video, uv) {
  * 部品（part）は image-tracking.js のもの（360 度は ar360.js が同じ形で渡す）で、settled（登場し終えたか）と
  * place（holder・body・height）を読む。isShown が false の間は印と案内を隠す。
  * hintsBehind なら、印がカメラの後ろにあっても案内を出す。
- * steps が false なら、説明のある部品が 2 つ以上でも「前へ」「次へ」と番号を出さない。onClose は、説明が閉じるたびに呼ぶ。
+ * steps が false なら、説明のある部品が 2 つ以上でも「前へ」「次へ」と番号を出さない。
  * onStep は「前へ」「次へ」で開いた部品を受け取る。pointAt は、毎コマ、説明の出ている部品とカードの上の端の位置（px）を
  * 受け取る（説明が出ていない・説明のある部品が 1 つだけのときは、部品の代わりに null）。
  * isStray は click を受け取り、ほかの画面を閉じたときの続きなど、カードのボタンを押したつもりのない押し方かを返す
@@ -94,7 +94,6 @@ export function createPartInfo(
     hintsBehind = false,
     steps = true,
     onStep = (_part) => {},
-    onClose = () => {},
     pointAt = (_part, _cardTop) => {},
     isStray = (_click) => false,
   },
@@ -160,7 +159,6 @@ export function createPartInfo(
     closedAt = performance.now();
     card.hidden = true;
     document.body.classList.remove('info-open');
-    onClose();
   }
 
   /** 開いていれば閉じて true を返す。出た直後は、続けて押した 2 回目とみなして閉じない（true は返す） */

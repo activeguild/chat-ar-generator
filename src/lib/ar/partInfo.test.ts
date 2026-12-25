@@ -56,7 +56,6 @@ type Options = {
   pointAt?: (part: unknown, cardTop: number) => void;
   isStray?: (click: Event) => boolean;
   steps?: boolean;
-  onClose?: () => void;
 };
 function scene({ distance = 2, showHint = true, ...options }: Options = {}) {
   const camera = new THREE.PerspectiveCamera(60, WIDTH / HEIGHT, 0.01, 1000);
@@ -124,23 +123,6 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
     expect([button('前へ'), button('次へ')]).toEqual([undefined, undefined]);
     expect((document.querySelector('.part-info-where') as HTMLElement).hidden).toBe(true);
     expect(pointAt).not.toHaveBeenCalled();
-  });
-
-  it('閉じるたびに 1 回だけ onClose を呼ぶ。続けて押した 2 回目では呼ばない（find-game-info.md の R6）', () => {
-    const onClose = vi.fn(() => expect(shownCard()).toBeNull());
-    const { infos, add } = scene({ onClose });
-    const { part } = add({ info: APPLE });
-    infos.close();
-    infos.open(part);
-    infos.close();
-    expect(onClose).not.toHaveBeenCalled();
-    later(400);
-    infos.close();
-    infos.close();
-    expect(onClose).toHaveBeenCalledTimes(1);
-    infos.open(part);
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    expect(onClose).toHaveBeenCalledTimes(2);
   });
 
   it('hide は、出た直後でも閉じる（クリアのカードに重ねない。find-game-info.md の R7）', () => {

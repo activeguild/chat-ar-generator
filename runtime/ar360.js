@@ -991,9 +991,6 @@ export function startAr360(THREE, config) {
     hintsBehind: true,
     // 見つけるゲームでは、まだ見つけていない物の説明を読ませない
     steps: !features.findGame,
-    onClose: () => {
-      if (clearWaits) celebrate();
-    },
     onStep: ({ index }) => startTour(items[index]),
     pointAt: (part, cardTop) => pointArrow(part && items[part.index], cardTop),
     // 写真の「閉じる」を続けて押した 2 回目が、裏のカードのボタンに当たる
@@ -1307,7 +1304,8 @@ export function startAr360(THREE, config) {
     if (!backToDone) return;
     backToDone = false;
     // 数えている間に、見つけた物の説明を開いていることがある
-    infos.hide();
+    // iOS 16.3 以前では、前に開いたときの part-info.js（hide が無い）が残っていることがある（ar-page-file-versions.md）
+    infos.hide?.();
     openDoneCard();
   }
   let countAndShoot = null;
@@ -2029,7 +2027,7 @@ export function startAr360(THREE, config) {
     infos.open(o.explained, pressed || document.hasFocus());
     return true;
   }
-  // 全部見つけたお祝い。最後の物の説明を読み終える（閉じる）まで待つ
+  // 全部見つけたお祝い。最後の物の説明が閉じるまで待つ（描画のたびに見る）
   let clearWaits = false;
   function celebrate() {
     clearWaits = false;
@@ -2253,7 +2251,7 @@ export function startAr360(THREE, config) {
       // 押し続けた分は、タイマーを止める・プレビューを閉じるつもりで押したもの（その後にカードへ戻る）
       if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || doneCard.hidden) return;
       if (document.body.classList.contains('photo-open')) return;
-      // 最後の物の説明を閉じた Esc で、続けて開いたカードまで閉じない
+      // 最後の物の説明を閉じた Esc の続けて押した 2 回目で、開いたばかりのカードまで閉じない
       if (isStrayTap(doneOpenedAt, e.timeStamp)) return;
       // 撮影を止めた・プレビューを閉じた Esc の続けて押した 2 回目で、カードまで閉じない
       if (isStrayTap(photoEndedAt, e.timeStamp)) return;
@@ -2854,17 +2852,19 @@ export function startAr360(THREE, config) {
       if (features.walking) {
         const next = nextItem();
         for (const o of items) {
-          // 同じコマで 2 つに近づいたとき、説明を読む前に次の物で入れ替えない
-          if (infos.isOpen()) break;
           if (o.found || !o.holder.visible) continue;
           const at = o.mesh.getWorldPosition(tmpV);
           const wasNear = o.near;
           o.near = hasWalkedUp(at, camera.position, o.startDist);
-          if (walkFinds({ near: o.near, wasNear, ordered, isNext: o === next })) markFound(o);
+          // 同じコマで 2 つに近づいたとき、説明を読む前に次の物で入れ替えない。
+          // 近くにいることは覚えておく（順番があるとき、閉じたとたんに次の物が見つからないように）
+          const finds = walkFinds({ near: o.near, wasNear, ordered, isNext: o === next });
+          if (finds && !infos.isOpen()) markFound(o);
         }
       }
       if (!infos.isOpen()) updateGaze(dt);
     }
+    if (clearWaits && !infos.isOpen()) celebrate();
     updateHint(dt);
     sceneChange.update(dt);
     ambient?.update(dt, camera.position);
