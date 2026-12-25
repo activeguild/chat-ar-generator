@@ -130,7 +130,14 @@ describe('objectRequests（chat-point-object.md）', () => {
     }
     expect(pointsByOrder('3番目の物を赤く')).toBe(true);
     expect(pointsByOrder('３番目の物を赤く')).toBe(true);
-    for (const text of ['', '背景を海に', '物を 3 個に', '2 番目の案で', 'ページの 2 番目の見出しを赤く']) expect(pointsByOrder(text)).toBe(false);
+    for (const text of [
+      '',
+      '背景を海に',
+      '物を 3 個に',
+      '2 番目の案で',
+      'ページの 2 番目の見出しを赤く',
+    ])
+      expect(pointsByOrder(text)).toBe(false);
   });
 
   it('Claude への指示に、文と同じ書き方の例と、何番目かの数え方がある（R9）', () => {
