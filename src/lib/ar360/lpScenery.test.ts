@@ -3,6 +3,7 @@ import { startLpScenery } from '../../../runtime/lp-scenery.js';
 import { editConfig } from '../../../test/editConfig';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { lpNotice } from '../chat/lpNotice';
+import { SYSTEM_PROMPT } from '../chat/prompt';
 import { SET_AR_CONFIG, TOOLS } from '../chat/tools';
 import { parseImageTrackingConfig } from '../imageTracking/config';
 import { renderImageTrackingPage } from '../imageTracking/page';
@@ -118,6 +119,21 @@ describe('文字の読みやすさ（R9）', () => {
     expect(lpNotice({ ...dark, background: { type: 'blurredPanorama' } }, dark)).toContain(text);
     expect(lpNotice(dark, { ...dark, align: 'left' })).toBe('');
     expect(lpNotice(null, lp('#FFFFFF', 0.5))).toBe('');
+  });
+});
+
+describe('Claude への指示（R7）', () => {
+  it('選べる背景として書き、種類を替えると使えないことと、断らずに別の背景へ替えないことを伝える', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      '360 度背景をぼかす・360 度背景をゆっくり回す・アップロードした画像',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '環境音・LP の後ろでゆっくり回す景色・360 度だけの体験中の画面',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '背景が画像・ぼかし・ゆっくり回す景色なら、選ぶとセットの色の背景に替わる',
+    );
+    expect(SYSTEM_PROMPT).not.toMatch(/画像かぼかし|画像やぼかし|画像・ぼかしの/);
   });
 });
 
