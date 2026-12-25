@@ -743,7 +743,7 @@ describe('sampleAnswerNote', () => {
 
   it('選んだ見本の並べ方の値を、Claude にだけ伝える文にする（layout-choice-samples.md の R4）', () => {
     expect(sampleAnswerNote([], ['layout-spiral', 'any'])).toBe(
-      '\n（選んだ見本の並べ方の layout.type: spiral。ユーザーはこの並べ方の見本の絵を見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の物の数・形・色・高さは例なので、この絵に合わせて置く物・景色・LP を変えない。いまの並べ方が manual でも、位置が変わることに同意しているので、もう一度聞かない。layout.type の値はユーザーに見せない）',
+      '\n（選んだ見本の並べ方の layout.type: spiral。ユーザーはこの並べ方の見本の絵を見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の物の数・形・色・高さは例なので、この絵に合わせて置く物・景色・LP を変えない。いまの並べ方が manual なら、手で置いた位置が変わることを質問の文で伝えていたときだけ同意とみなして書き出し、伝えていなければ、書き出す前に確かめる。layout.type の値はユーザーに見せない）',
     );
     expect(sampleAnswerNote([], ['spiral', 'layout-shelf', 'layout-manual', 'any'])).toBe('');
   });
