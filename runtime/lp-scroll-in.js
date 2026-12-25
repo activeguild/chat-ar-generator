@@ -6,7 +6,6 @@
 export function revealOnScroll() {
   if (!window.IntersectionObserver) return;
   const start = document.getElementById('start');
-  const { bottom } = start.getBoundingClientRect();
   const observer = new IntersectionObserver(
     (entries) => {
       const { top } = start.getBoundingClientRect();
@@ -22,9 +21,18 @@ export function revealOnScroll() {
     // 一気に動かすと、画面に 1 度も入らずに通り過ぎる部品がある。上に広げて、それも入ったことにする
     { root: start, rootMargin: '1000000px 0px 0px 0px' },
   );
-  for (const part of start.querySelectorAll('[data-lp-enter]')) {
-    if (part.getBoundingClientRect().top < bottom) continue;
-    part.classList.add('lp-wait');
-    observer.observe(part);
-  }
+  const intro = start.querySelector('.intro');
+  const hideBelow = () => {
+    const { bottom } = start.getBoundingClientRect();
+    const { top } = intro.getBoundingClientRect();
+    for (const part of intro.querySelectorAll('[data-lp-enter]')) {
+      // 「下から浮かび上がる」部品は、現れるまで本来より下に描かれている。並びの場所（offsetTop）で比べる
+      if (top + part.offsetTop < bottom) continue;
+      part.classList.add('lp-wait');
+      observer.observe(part);
+    }
+  };
+  hideBelow();
+  // 画像の場所は届くまで空かないので、届くと後ろの部品が画面の下へ押し出される。読み進めた後は、もう見た部品を隠さない
+  start.addEventListener('load', () => start.scrollTop === 0 && hideBelow(), true);
 }

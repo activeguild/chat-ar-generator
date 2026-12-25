@@ -27,17 +27,27 @@ const place = (...at: number[]) => {
   tops = new Map(parts().map((part, i) => [part, at[i] as number]));
 };
 
+let scrolled: number;
+
 beforeEach(() => {
   watched = new Set();
+  scrolled = 0;
   options = undefined;
   document.body.innerHTML = `<div id="start"><div class="intro">${[0, 1, 2, 3]
     .map((i) => `<p data-lp-enter style="--lp-order: ${i}">${i}</p>`)
     .join('')}<button id="go">始める</button></div></div>`;
+  // 現れる前の「下から」の部品は 16px 下に描かれている
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     if (this.id === 'start') return rect(TOP, BOTTOM);
-    const top = tops.get(this) ?? 0;
+    if (this.className === 'intro') return rect(-scrolled, 2000 - scrolled);
+    const top = (tops.get(this) ?? 0) + 16;
     return rect(top, top + HEIGHT);
   });
+  // offsetTop は、描かれている場所ではなく .intro の中での並びの場所
+  vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: Element) {
+    return (tops.get(this) ?? 0) + scrolled;
+  });
+  vi.spyOn(Element.prototype, 'scrollTop', 'get').mockImplementation(() => scrolled);
   vi.stubGlobal(
     'IntersectionObserver',
     class {
@@ -92,7 +102,7 @@ describe('revealOnScroll（スクロールして見えたときに現れる。lp
     place(0, 900, 1100, 1300);
     revealOnScroll();
     // 2 番目は、画面の上に出ていった
-    place(-1000, TOP - HEIGHT, 200, 400);
+    place(-1000, TOP - HEIGHT - 16, 200, 400);
     notify(parts().slice(1));
     expect(waiting()).toEqual([false, false, false, false]);
     expect(orders()).toEqual(['0', '0', '0', '1']);
@@ -106,6 +116,34 @@ describe('revealOnScroll（スクロールして見えたときに現れる。lp
     const [top, ...rest] = (options?.rootMargin ?? '').split(' ');
     expect(Number.parseInt(top as string, 10)).toBeGreaterThanOrEqual(100_000);
     expect(rest).toEqual(['0px', '0px', '0px']);
+  });
+
+  it('遅れて届いた画像に押されて画面の下に隠れた部品も待たせる（R1）', () => {
+    document.querySelector('.intro')?.prepend(document.createElement('img'));
+    place(0, 200, 400, 600);
+    revealOnScroll();
+    expect(waiting()).toEqual([false, false, false, false]);
+    place(500, 700, 900, 1100);
+    document.querySelector('img')?.dispatchEvent(new Event('load'));
+    expect(waiting()).toEqual([false, false, true, true]);
+    expect([...watched]).toEqual(parts().slice(2));
+  });
+
+  it('読み進めた後に画像が届いても、もう見た部品を隠さない（R1）', () => {
+    document.querySelector('.intro')?.prepend(document.createElement('img'));
+    place(0, 200, 400, 600);
+    revealOnScroll();
+    scrolled = 300;
+    place(-300, 700, 900, 1100);
+    document.querySelector('img')?.dispatchEvent(new Event('load'));
+    expect(waiting()).toEqual([false, false, false, false]);
+  });
+
+  it('プログラムが動く前にスクロールしていれば、いまの画面の下にある部品だけを待たせる（R1）', () => {
+    scrolled = 300;
+    place(-300, 200, BOTTOM - 1, BOTTOM);
+    revealOnScroll();
+    expect(waiting()).toEqual([false, false, false, true]);
   });
 
   it('画面に入ったことを知る機能の無いブラウザでは、部品を隠さない（R4）', () => {
