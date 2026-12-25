@@ -348,6 +348,21 @@ describe('PrintPoster', () => {
     expect(screen.getByRole('img', { name: '配るカードを並べた紙の見本' })).toBeInTheDocument();
   });
 
+  it('背景の正面の向きを絵に渡し、向きが変わったら前のポスターを消す（background-front.md の R5）', async () => {
+    const turned = (turn: number) => ({ ...scene, picture: { ...scene.picture, turn } });
+    const { update, create } = setup();
+    update(URL, turned(90));
+    await create();
+    expect(createPoster).toHaveBeenLastCalledWith(expect.anything(), {
+      kind: 'scene',
+      image,
+      turn: 90,
+    });
+    expect(screen.getByRole('img', { name: 'A4 のポスターの見本' })).toBeInTheDocument();
+    update(URL, turned(-90));
+    expect(screen.queryByRole('img', { name: 'A4 のポスターの見本' })).toBeNull();
+  });
+
   it('絵を読む間はボタンを押せず、その間に文を変えたら、できたポスターを出さない', async () => {
     let finish = (_: HTMLImageElement) => {};
     vi.mocked(loadPicture).mockReturnValueOnce(

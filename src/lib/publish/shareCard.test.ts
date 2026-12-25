@@ -64,6 +64,12 @@ describe('絵の入ったカード', () => {
     ]);
   });
 
+  it('選んだ正面の向きを中央にする（background-front.md の R5）', () => {
+    const { images } = stubCanvas();
+    createShareCard(style, { ...scene, turn: -90 });
+    expect(images()[0]?.from.slice(0, 1)).toEqual([512]);
+  });
+
   it.each([
     ['縦長', 900, 1200],
     ['横長', 1200, 900],

@@ -73,7 +73,7 @@ export function createSnsPost(post: Poster, picture: LoadedPicture | null): stri
     g.imageSmoothingQuality = 'high';
     const scene = picture?.kind === 'scene';
     if (scene) {
-      drawScene(g, picture.image, { x: 0, y: 0, width: POST.width, height: PICTURE_HEIGHT });
+      drawScene(g, picture, { x: 0, y: 0, width: POST.width, height: PICTURE_HEIGHT });
     }
     const colorTop = scene ? PICTURE_HEIGHT : 0;
     g.fillStyle = post.color;

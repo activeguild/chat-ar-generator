@@ -7,7 +7,7 @@ import { type ArFile, fileResponse, readArFile, SCENE_CACHE } from '../../../../
 export const dynamic = 'force-dynamic';
 
 const UPLOADED_ASSET =
-  /^\/ar\/([^/]+)\/((?:image-[1-9][0-9]*\.(jpg|png))|(?:video-[1-9][0-9]*\.(mp4))|(?:audio-[1-9][0-9]*\.(mp3)))$/;
+  /^\/ar\/([^/]+)\/((?:image-[1-9][0-9]*(?:-preview)?\.(jpg|png))|(?:video-[1-9][0-9]*\.(mp4))|(?:audio-[1-9][0-9]*\.(mp3)))$/;
 
 const SCENE_IMAGE = /^\/ar\/([^/]+)\/(scene-[^/]+)$/;
 
