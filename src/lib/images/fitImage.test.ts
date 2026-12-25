@@ -274,11 +274,33 @@ describe('fitImage の軽くする指定（light-photos.md）', () => {
     expect(logo.type).toBe('image/png');
   });
 
-  it('R3: 透過の無い PNG は JPEG にする', async () => {
-    stubBitmap(1500, 1500);
-    const flyer = await light(image(3 * MB, 'image/png'));
-    expect(made).toEqual([[1500, 1500, 'image/jpeg', 0.85]]);
+  it('R3: 透過の無い PNG は、写真のように細かければ（1 画素 0.5 バイト以上）JPEG にし、ロゴのように色の少ないものは PNG のまま残す', async () => {
+    stubBitmap(2000, 2000);
+    const flyer = await light(image(2_000_000, 'image/png'));
     expect(flyer.type).toBe('image/jpeg');
+    const logo = await light(image(1_999_999, 'image/png'));
+    expect(logo.type).toBe('image/png');
+    expect(made).toEqual([
+      [2000, 2000, 'image/jpeg', 0.85],
+      [2000, 2000, 'image/png', undefined],
+    ]);
+  });
+
+  it('R3: 向きを EXIF に持つ写真は、見たままの向きの大きさで縮める', async () => {
+    // createImageBitmap は向きを当てた大きさを返す
+    stubBitmap(3024, 4032);
+    await light(image(3 * MB, 'image/jpeg', TURNED));
+    expect(made).toEqual([[1536, 2048, 'image/jpeg', 0.85]]);
+  });
+
+  it.each([
+    [4096, 4096, 5 * MB, 2048, 2048],
+    [1300, 4000, 2 * MB, 1300, 4000],
+    [1301, 4000, 2 * MB, 1300, 3997],
+  ])('R1: 境界の %i×%i・%i バイトは %i×%i にする', async (w, h, size, ow, oh) => {
+    stubBitmap(w, h);
+    await light(image(size));
+    expect(made).toEqual([[ow, oh, 'image/jpeg', 0.85]]);
   });
 
   it('R4: 横が縦の 1.8 倍以上の画像（360 度写真かもしれない）は、いままでどおり上限にだけ合わせる', async () => {
@@ -330,6 +352,19 @@ describe('fitImage の軽くする指定（light-photos.md）', () => {
     bytes = [5 * MB];
     const file = image(5 * MB + 1, 'image/png');
     await expect(fitImage(file, chat, true)).resolves.not.toBe(file);
+  });
+
+  it('決定 5: チャット欄から送る画像は、LP の画素数の上限（4096）を超えていれば、軽くても・2 割軽くならなくても収める', async () => {
+    const chat = { bytes: 10 * MB, width: 8192, height: 4096 };
+    stubBitmap(5000, 3500);
+    bytes = [590 * KB];
+    const heavy = image(600 * KB);
+    await expect(fitImage(heavy, chat, true)).resolves.not.toBe(heavy);
+    await fitImage(image(400 * KB), chat, true);
+    expect(made).toEqual([
+      [2048, 1434, 'image/jpeg', 0.85],
+      [4096, 2867, 'image/jpeg', 0.92],
+    ]);
   });
 
   it('R6: 作り直せなければ、ログに残して元の画像を返す', async () => {

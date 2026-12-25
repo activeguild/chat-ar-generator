@@ -207,13 +207,17 @@ export async function uploadImage(
   return body.project;
 }
 
-/** 編集画面から画像を足す（Claude には送らない）。purpose で上限が変わる（lp = LP の画像、background = 360 度背景） */
+/**
+ * 編集画面から画像を足す（Claude には送らない）。purpose で上限が変わる（lp = LP の画像、background = 360 度背景）。
+ * light が false なら、LP の画像も軽くせず、上限を超えるときだけ縮める
+ */
 export async function addImage(
   id: string,
   file: File,
   purpose: ImagePurpose,
+  light = purpose === 'lp',
 ): Promise<ImageResponse> {
-  const form = await imageForm(file, purpose, purpose === 'lp');
+  const form = await imageForm(file, purpose, light);
   form.append('purpose', purpose);
   return request<ImageResponse>(
     `/api/projects/${id}/images`,

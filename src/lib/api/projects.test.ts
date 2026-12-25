@@ -237,6 +237,10 @@ describe('projects API', () => {
       await run();
     }
     expect(fit.mock.calls.map((call) => call[2])).toEqual([false, false, false]);
+    // 透明にした画像は、画素数を変えずに保存する（image-cutout.md の R2）
+    stubFetch(Response.json({ project }));
+    await addImage('p1', file, 'lp', false);
+    expect(fit).toHaveBeenLastCalledWith(file, expect.anything(), false);
   });
 
   it('縮められずに上限のバイト数を超えたままの画像は、送らずに断る（upload-auto-fit.md の R6）', async () => {

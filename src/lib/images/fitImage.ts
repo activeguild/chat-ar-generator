@@ -19,6 +19,8 @@ const LIGHT_FROM_BYTES = 500 * 1024;
 const LIGHT_WORTH = 0.8;
 /** 横が縦のこの倍以上の画像は、360 度背景に使うかもしれないので軽くしない */
 const WIDE = 1.8;
+/** 1 画素あたりのバイト数がこれより少ない PNG は、ロゴ・図とみなす。JPEG にすると縁がにじみ、背景を透明にしにくくなる */
+const FLAT_PNG = 0.5;
 const STEP = 0.8;
 /** 透過を調べるときに一度に読む行の数（全部を一度に読むと、大きな画像で 100MB を超える） */
 const ROWS = 256;
@@ -42,14 +44,17 @@ export async function fitImage(file: File, limits: ImageLimits, light = false): 
     if (!jpeg && !startsWith(head, [0x89, 0x50, 0x4e, 0x47])) return file;
     const bitmap = await createImageBitmap(file);
     try {
-      const fitting = file.size <= limits.bytes && fits(bitmap, jpegOrientation(head), limits);
-      const lighten = light && file.size > LIGHT_FROM_BYTES && bitmap.width < bitmap.height * WIDE;
+      const narrow = light && bitmap.width < bitmap.height * WIDE;
+      // チャット欄の上限（10 MB・8192 画素）で届く写真も、LP に使えるように LP の上限に収める
+      const bounds = narrow ? LP_IMAGE_LIMITS : limits;
+      const lighten = narrow && file.size > LIGHT_FROM_BYTES;
+      const fitting = file.size <= bounds.bytes && fits(bitmap, jpegOrientation(head), bounds);
       if (fitting && (!lighten || (!jpeg && moves(head)))) return file;
+      const flat = !jpeg && file.size < bitmap.width * bitmap.height * FLAT_PNG;
       const blob = lighten
-        ? await shrink(bitmap, lightLimits(bitmap, limits), jpeg, LIGHT_JPEG_TRIES)
-        : await shrink(bitmap, limits, jpeg, JPEG_TRIES);
-      const usable = fitting && file.size <= LP_IMAGE_LIMITS.bytes;
-      if (usable && blob.size > file.size * LIGHT_WORTH) return file;
+        ? await shrink(bitmap, lightLimits(bitmap), jpeg, flat ? PNG_TRIES : LIGHT_JPEG_TRIES)
+        : await shrink(bitmap, bounds, jpeg, JPEG_TRIES);
+      if (fitting && blob.size > file.size * LIGHT_WORTH) return file;
       return new File([blob], file.name, { type: blob.type });
     } finally {
       // 1 億画素の写真では 400MB ほど使うので、回収を待たずに手放す
@@ -61,13 +66,13 @@ export async function fitImage(file: File, limits: ImageLimits, light = false): 
   }
 }
 
-/** チャット欄の上限（10 MB）で送る写真も LP に使えるよう、バイト数は LP の上限に収める */
-function lightLimits({ width, height }: ImageBitmap, limits: ImageLimits): ImageLimits {
+/** 軽くするときの大きさ */
+function lightLimits({ width, height }: ImageBitmap): ImageLimits {
   const tall = Math.round((LIGHT_WIDTH * height) / width);
   return {
     bytes: LP_IMAGE_LIMITS.bytes,
     width: LIGHT_SIDE,
-    height: Math.min(limits.height, Math.max(LIGHT_SIDE, tall)),
+    height: Math.min(LP_IMAGE_LIMITS.height, Math.max(LIGHT_SIDE, tall)),
   };
 }
 
@@ -89,7 +94,8 @@ async function shrink(
   bitmap: ImageBitmap,
   limits: ImageLimits,
   jpeg: boolean,
-  jpegTries: Tries,
+  /** 透過の無い画像の書き出し方 */
+  opaqueTries: Tries,
 ): Promise<Blob> {
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d');
@@ -107,7 +113,7 @@ async function shrink(
   };
   let scale = Math.min(1, limits.width / bitmap.width, limits.height / bitmap.height);
   draw(scale);
-  const tries = jpeg || isOpaque(canvas, context) ? jpegTries : PNG_TRIES;
+  const tries = jpeg || isOpaque(canvas, context) ? opaqueTries : PNG_TRIES;
   while (true) {
     for (const [type, quality] of tries) {
       const blob = await encode(canvas, type, quality);
