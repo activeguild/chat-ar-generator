@@ -204,6 +204,8 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const [draft, setDraft] = useState('');
   // 「次に頼めること」で最後に入れた文。入力欄がこのままなら、自分で書いた文ではない
   const [picked, setPicked] = useState('');
+  // 入れた文が、プレビューで押した物を指すときの版
+  const [pickedAt, setPickedAt] = useState<number | null>(null);
   // プレビューで最後に押した物。書き出し直すと別の物になりうるので、押したときの版も持つ
   const [touched, setTouched] = useState<{ index: number; version: number } | null>(null);
   const [pasted, setPasted] = useState<File | null>(null);
@@ -343,6 +345,11 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     setWasThinking(thinking);
     if (thinking && load.phase === 'ready') setWaitedFrom(load.project.timeline.length);
   }
+  // 書き出し直すと、文に書いた「3 番目の物」が別の物になりうる。書き足した文は、失わせないよう残す
+  if (pickedAt !== null && load.phase === 'ready' && load.project.publishedVersion !== pickedAt) {
+    setPickedAt(null);
+    if (draft === picked) setDraft('');
+  }
   useTabTitle(
     load.phase === 'ready'
       ? {
@@ -465,11 +472,12 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   };
 
   /** 「次に頼めること」の文を入力欄に入れる。続きを打てるよう、カーソルを文の終わりに置く */
-  const pickRequest = (text: string) => {
+  const pickRequest = (text: string, version: number | null) => {
     const composer = composerRef.current as HTMLTextAreaElement;
     flushSync(() => {
       setDraft(text);
       setPicked(text);
+      setPickedAt(version);
     });
     composer.focus();
     composer.setSelectionRange(text.length, text.length);
@@ -811,7 +819,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                 <NextRequests
                   key={asked === null ? 'next' : touched?.index}
                   requests={asked?.requests ?? requests}
-                  onPick={pickRequest}
+                  onPick={(text) => pickRequest(text, asked === null ? null : publishedVersion)}
                   heading={
                     asked === null
                       ? undefined

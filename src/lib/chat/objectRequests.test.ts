@@ -96,6 +96,20 @@ describe('objectRequests（chat-point-object.md）', () => {
     expect(labels(withThird({}, 2))).toContain('この物を消す');
   });
 
+  it('見つけるゲームで、探す物が残り 1 つなら、それを消す案を出さない（R4）', () => {
+    const game = (decoys: boolean[], findGame = true): Ar360Config => ({
+      ...withThird({}),
+      objects: withThird({}).objects.map((o, i) => ({ ...o, decoy: decoys[i] })),
+      features: { ...editConfig.features, findGame },
+    });
+    const removes = (config: Ar360Config, index: number) =>
+      labels(config, index)?.includes('この物を消す');
+    expect(removes(game([false, true, true]), 0)).toBe(false);
+    expect(removes(game([false, true, true]), 1)).toBe(true);
+    expect(removes(game([false, false, true]), 0)).toBe(true);
+    expect(removes(game([false, true, true], false), 0)).toBe(true);
+  });
+
   it.each([3, -1, 0.5, Number.NaN, '1', null, undefined])(
     '物を指していない番号 %s は null（R8）',
     (index) => {

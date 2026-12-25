@@ -2762,6 +2762,35 @@ describe('ChatScreen', () => {
         expect(asked()).toBeNull();
       });
 
+      const editorDone = async (type: string) => {
+        await open(done({ config }));
+        touch(1);
+        await userEvent.click(screen.getByRole('button', { name: 'ほかの案' }));
+        await userEvent.click(screen.getByRole('button', { name: 'この物を消す' }));
+        if (type !== '') await userEvent.type(composer(), type);
+        vi.mocked(uploadImage).mockResolvedValue(done({ config, publishedVersion: 2 }));
+        await userEvent.upload(
+          screen.getByLabelText('添付する画像'),
+          new File(['x'], 'logo.png', { type: 'image/png' }),
+        );
+        await waitFor(() =>
+          expect(screen.getByTitle('LP のプレビュー')).toHaveAttribute('src', '/ar/p1/?v=2'),
+        );
+      };
+
+      it('送る前に別の所で書き出し直したら、入れたままの文は消す（順番が別の物を指しうる。R5）', async () => {
+        await editorDone('');
+        expect(composer()).toHaveValue('');
+        expect(region()).toBeInTheDocument();
+      });
+
+      it('入れた文に書き足していたら、書き出し直しても残す（R5）', async () => {
+        await editorDone('急ぎです');
+        expect(composer()).toHaveValue(
+          '「りんご」（2 番目の物）を消してください。ほかの物はそのままにしてください。急ぎです',
+        );
+      });
+
       it('自分で書いた文がある間に押しても替わらず、文を消した後も出ない（R6）', async () => {
         await open(done({ config }));
         await userEvent.type(composer(), '背景を');

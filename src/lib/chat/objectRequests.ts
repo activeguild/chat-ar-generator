@@ -18,6 +18,9 @@ export function objectRequests(
   const name = named ? `「${label}」` : `${order}（${SHAPE_NAMES[object.shape]}）`;
   // 同じ名前の物があっても 1 つに決まるよう、文には順番も書く
   const it = named ? `${name}（${order}）` : name;
+  // 見つけるゲームには、はずれでない物が 1 つは要る
+  const lastTarget =
+    config.features.findGame && !object.decoy && objects.every((o) => o === object || o.decoy);
   const rules: [wanted: boolean, label: string, text: string][] = [
     [true, '色を変える', `${it}の色を変えたいです。合う色の候補を見せてください。`],
     [true, '形を変える', `${it}の形を変えたいです。合う形の候補を見せてください。`],
@@ -31,7 +34,7 @@ export function objectRequests(
       ? [true, '説明を変える', `${it}を押すと出る説明を変えたいです。伝えたいことは、`]
       : [true, '説明を付ける', `${it}を押すと、説明が出るようにしてください。伝えたいことは、`],
     [
-      objects.length > 1,
+      objects.length > 1 && !lastTarget,
       'この物を消す',
       `${it}を消してください。ほかの物はそのままにしてください。`,
     ],
