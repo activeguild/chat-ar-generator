@@ -27,7 +27,7 @@ import {
 import { editMessage, restoreMessage, unheardEdit } from './edit';
 import { FINISH_NOTE, FINISH_TEXT, NO_MORE_QUESTIONS } from './finish';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
-import { READ_COLOR_FIRST, READ_COUNTDOWN_FIRST } from './readFirst';
+import { READ_COLOR_FIRST, READ_COUNTDOWN_FIRST, READ_FAILURE_FIRST } from './readFirst';
 import { copyBubble, copyMessage, exampleMessage, IDEA_START, ideaBubble } from './start';
 import { BAD_QUESTION, TOOLS } from './tools';
 
@@ -1774,6 +1774,59 @@ describe('runClaudeCodeTurn', () => {
     expect(replies[0]).toEqual({ text: READ_COUNTDOWN_FIRST, isError: true, stop: false });
     expect(replies[1]).toMatchObject({ isError: false, stop: true });
     expect(result.timeline.filter((item) => item.kind === 'question')).toHaveLength(1);
+  });
+
+  it('書き出しに失敗した返答の質問は出さず、直した返答・結果を読んだ次の返答の質問は出す（lp-step-icons.md の R8）', async () => {
+    const broken = { ...config, layout: { type: 'ring', distance: 0 } };
+    const ask = { text: 'これでよいですか？', options: [], multiple: false, allowText: true };
+    const none = apiUsage(0, 0, 0, 0);
+    for (const fixed of [true, false]) {
+      const replies: { text: string; isError: boolean; stop: boolean }[] = [];
+      const { sdk } = fakeSdk(async function* ({ callTool }) {
+        yield block('msg-1', none);
+        await callTool('set_ar_config', broken);
+        replies.push(await callTool('ask_user', ask));
+        if (fixed) await callTool('set_ar_config', config);
+        else yield block('msg-2', none);
+        replies.push(await callTool('ask_user', ask));
+        yield success;
+      });
+      const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
+      expect(replies[0]).toEqual({ text: READ_FAILURE_FIRST, isError: true, stop: false });
+      expect(replies[1]).toMatchObject({ isError: false, stop: true });
+      expect(result.timeline.filter((item) => item.kind === 'question')).toHaveLength(1);
+    }
+  });
+
+  it('書き出しの失敗で質問を断った後、直さず何も書かずに終わったら失敗にし、文があれば終える（lp-step-icons.md の R8）', async () => {
+    const broken = { ...config, layout: { type: 'ring', distance: 0 } };
+    const ask = { text: 'これでよいですか？', options: [], multiple: false, allowText: true };
+    const none = apiUsage(0, 0, 0, 0);
+    for (const [told, again] of [
+      [true, false],
+      [false, false],
+      [false, true],
+    ]) {
+      const { sdk } = fakeSdk(async function* ({ callTool }) {
+        yield block('msg-1', none, [{ type: 'text', text: '赤に変えました' }]);
+        await callTool('set_ar_config', broken);
+        yield block('msg-1', none, [{ type: 'text', text: 'これで完成です' }]);
+        await callTool('ask_user', ask);
+        if (told) yield block('msg-2', none, [{ type: 'text', text: '変えられませんでした' }]);
+        if (again) {
+          yield block('msg-2', none, [{ type: 'text', text: '直します' }]);
+          await callTool('set_ar_config', broken);
+        }
+        yield success;
+      });
+      const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
+      expect(result.needsRetry).toBe(!told);
+      expect(result.timeline.at(-1)).toMatchObject(
+        told
+          ? { kind: 'assistant', text: '変えられませんでした' }
+          : { kind: 'error', text: MESSAGES.failed },
+      );
+    }
   });
 
   describe('読みにくい LP の色を書き出したとき（chat-lp-readable.md の R9）', () => {

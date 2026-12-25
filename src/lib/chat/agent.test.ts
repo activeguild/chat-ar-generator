@@ -31,7 +31,7 @@ import { HIDDEN_REPLY } from './assistantText';
 import { editMessage, restoreMessage } from './edit';
 import { FINISH_NOTE, FINISH_TEXT, NO_MORE_QUESTIONS } from './finish';
 import { LEGACY_START_MESSAGES, START_MESSAGE, SYSTEM_PROMPT } from './prompt';
-import { READ_COLOR_FIRST, READ_COUNTDOWN_FIRST } from './readFirst';
+import { READ_COLOR_FIRST, READ_COUNTDOWN_FIRST, READ_FAILURE_FIRST } from './readFirst';
 import { exampleBubble, exampleMessage, IDEA_START, ideaBubble } from './start';
 import { BAD_QUESTION, TOOLS } from './tools';
 
@@ -1556,6 +1556,44 @@ describe('runTurn', () => {
     expect(result.config).toEqual(config);
     expect(result.pendingToolUseId).toBe('toolu_4');
     expect(result.timeline.filter((item) => item.kind === 'question')).toHaveLength(1);
+  });
+
+  it('書き出しに失敗した返答の質問は出さず、結果を読んだ次の返答の質問は出す（lp-step-icons.md の R8）', async () => {
+    const broken = { ...config, layout: { type: 'ring', distance: 0 } };
+    const { deps: d, calls } = deps([
+      message([tool('toolu_1', 'set_ar_config', broken), ask('toolu_2')], 'tool_use'),
+      message([ask('toolu_3')], 'tool_use'),
+    ]);
+    const result = await runTurn(project(), { kind: 'start' }, d);
+    expect(calls[1]?.messages[2]?.content).toEqual([
+      expect.objectContaining({ tool_use_id: 'toolu_1', is_error: true }),
+      { type: 'tool_result', tool_use_id: 'toolu_2', is_error: true, content: READ_FAILURE_FIRST },
+    ]);
+    expect(result.pendingToolUseId).toBe('toolu_3');
+    expect(result.timeline.filter((item) => item.kind === 'question')).toHaveLength(1);
+  });
+
+  it('書き出しの失敗で質問を断った後、直さず何も書かずに終わったら失敗にし、文があれば終える（lp-step-icons.md の R8）', async () => {
+    const broken = { ...config, layout: { type: 'ring', distance: 0 } };
+    const first = message(
+      [text('赤に変えました'), tool('toolu_1', 'set_ar_config', broken), ask('toolu_2')],
+      'tool_use',
+    );
+    const silent = await runTurn(project(), { kind: 'start' }, deps([first, message([])]).deps);
+    expect(silent.needsRetry).toBe(true);
+    expect(silent.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
+    const said = message([text('変えられませんでした')]);
+    const told = await runTurn(project(), { kind: 'start' }, deps([first, said]).deps);
+    expect(told.needsRetry).toBe(false);
+    expect(told.timeline.at(-1)).toMatchObject({ kind: 'assistant', text: '変えられませんでした' });
+    const again = message([text('直します'), tool('toolu_3', 'set_ar_config', broken)], 'tool_use');
+    const stuck = await runTurn(
+      project(),
+      { kind: 'start' },
+      deps([first, again, message([])]).deps,
+    );
+    expect(stuck.needsRetry).toBe(true);
+    expect(stuck.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
   });
 
   it('カウントダウンの日時を決めた返答の質問は出さず、確かめた次の返答の質問は出す（lp-countdown.md の R8）', async () => {
