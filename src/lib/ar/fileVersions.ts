@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-const LINK = /(<link rel="(?:stylesheet|modulepreload)" href=")\.\/([^"]+)(">)/g;
+const LINK = /(<link rel="(stylesheet|modulepreload)" href=")\.\/([^"]+)(">\n?)/g;
 
 /**
  * 書き出したフォルダの index.html が読む CSS と JavaScript の URL に、中身から作った版を付ける
@@ -23,8 +23,11 @@ export async function addFileVersions(folder: string, unmapped: string[]): Promi
       .map((file) => [`./${file}`, urls.get(file)]),
   );
   const page = join(folder, 'index.html');
-  const html = (await readFile(page, 'utf8')).replace(LINK, (_, before, file, after) => {
+  const html = (await readFile(page, 'utf8')).replace(LINK, (_, before, rel, file, after) => {
     const url = urls.get(file);
+    // 先読みは速くするためのもの。開発サーバーを動かしたまま新しいコードを取り込むと、先読みの一覧だけが前のまま
+    // 残り、もう読まれないファイルを指すことがあるので、書き出しを止めずに外す
+    if (url === undefined && rel === 'modulepreload') return '';
     if (url === undefined) throw new Error(`${file} が書き出したフォルダにありません`);
     return `${before}${url}${after}`;
   });
