@@ -40,6 +40,7 @@ import {
 } from '../EditFields/EditFields';
 import { IconButton } from '../IconButton/IconButton';
 import { type CutOut, ImagePicker } from '../ImagePicker/ImagePicker';
+import { KeepHeight } from '../KeepHeight/KeepHeight';
 import { LogoThemePicker } from '../LogoThemePicker/LogoThemePicker';
 import { BLOCK_NAMES } from '../LpLayers/LpLayers';
 import { LpThemePicker } from '../LpThemePicker/LpThemePicker';
@@ -290,13 +291,16 @@ export function LpInspector({
             errors={errorsAt('lp.textColor')}
             onChange={(textColor) => setLp({ textColor })}
           />
-          <ReadableHint
-            problem={textProblem(lp)}
-            text="文字"
-            ground="背景"
-            stop={patternHurts(lp) ? '背景の模様を「なし」にするか、' : ''}
-            onFix={(textColor) => setLp({ textColor })}
-          />
+          {/* 模様を替えて知らせが消えると列が縮み、下までスクロールしているときに模様の見本の位置がずれる */}
+          <KeepHeight resetKey={JSON.stringify([background, lp.textColor])}>
+            <ReadableHint
+              problem={textProblem(lp)}
+              text="文字"
+              ground="背景"
+              stop={patternHurts(lp) ? '背景の模様を「なし」にするか、' : ''}
+              onFix={(textColor) => setLp({ textColor })}
+            />
+          </KeepHeight>
         </div>
         <ColorField
           label="ボタンの色"

@@ -989,6 +989,8 @@ describe('LpInspector', () => {
       within(screen.getByRole('combobox', { name }).closest('[data-picker]') as HTMLElement);
     const toggle = (name: string) => field(name).getByRole('button', { name: '見本から選ぶ' });
     const list = (name: string) => within(field(name).getByRole('list', { name: `${name}の見本` }));
+    const accentOf = (el: HTMLElement) =>
+      el.querySelector('[data-accent]')?.getAttribute('data-accent');
     const solid = () =>
       userEvent.selectOptions(screen.getByRole('combobox', { name: '背景' }), '単色');
 
@@ -1025,24 +1027,30 @@ describe('LpInspector', () => {
         '見本の色と濃さは例です。本物はボタンの色で、もっとうすく敷かれます',
         ['なし', '水玉', 'しま', '市松', '青海波', '麻の葉', '星', 'ハート', '紙吹雪'],
         ['紙吹雪', { pattern: 'confetti' }],
+        undefined,
+        itConfig,
       ],
       [
         '見出しの飾り',
         '見本の文字と色は例です。飾りの色は、ボタンの色から決まります',
         ['なし', '蛍光ペン', '短い下線', '両わきの斜め線'],
         ['両わきの斜め線', { headingMark: 'rays' }],
+        ['lphead-none', 'lphead-marker', 'lphead-underline', 'lphead-rays'],
+        editConfig,
       ],
       [
         'ボタンの動き',
         '見本の文字と色は例です。動きだけが変わります',
         ['動きなし', '輪が広がる', '光が横切る'],
         ['光が横切る', { buttonMotion: 'shine' }],
+        ['lpgo-none', 'lpgo-ripple', 'lpgo-shine'],
+        itConfig,
       ],
     ] as const)(
       '%s: 開くと見本が並び、押すとその項目だけが変わる（R2〜R5）',
-      async (name, note, labels, [picked, patch]) => {
+      async (name, note, labels, [picked, patch], accents, initial) => {
         const spy = vi.fn();
-        render(<Harness spy={spy} />);
+        render(<Harness spy={spy} initial={initial} />);
         await solid();
         await userEvent.click(toggle(name));
         expect(screen.getAllByRole('list', { name: /の見本$/ })).toHaveLength(1);
@@ -1055,11 +1063,17 @@ describe('LpInspector', () => {
         spy.mockClear();
         await userEvent.click(none);
         expect(spy).not.toHaveBeenCalled();
+        const picks = name === '背景の模様' ? undefined : options().map(accentOf);
+        expect(picks).toEqual(accents);
         await userEvent.click(list(name).getByRole('button', { name: picked }));
         expect(latest).toEqual({ ...before, lp: { ...before.lp, ...patch } });
         expect(spy).toHaveBeenCalledExactlyOnceWith(latest, true);
         expect(screen.getByLabelText(name)).toHaveDisplayValue(picked);
-        expect(list(name).getByRole('button', { name: picked })).toHaveFocus();
+        expect(list(name).getByRole('button', { pressed: true })).toHaveFocus();
+        expect(list(name).getByRole('button', { pressed: true })).toHaveAccessibleName(picked);
+        await userEvent.click(field(name).getByRole('button', { name: '見本を閉じる' }));
+        expect(field(name).queryByRole('list')).toBeNull();
+        expect(screen.queryByText(note)).toBeNull();
       },
     );
 
@@ -1460,6 +1474,25 @@ describe('読みにくい色の知らせ', () => {
     await userEvent.click(screen.getByRole('button', { name: '文字を濃い灰色にする' }));
     expect(latest.lp).toMatchObject({ textColor: '#222222', pattern: 'dots' });
     expect(screen.queryByText(TEXT)).toBeNull();
+  });
+
+  it('模様を替えて知らせが消えても、その高さを残し、文字の色を直したら残さない（lp-editor-style-samples.md の R3。縮むと見本の位置がずれる）', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const content = this.textContent?.includes(TEXT) ? 108 : 0;
+      return Math.max(content, Number.parseFloat(this.style.minHeight) || 0);
+    });
+    render(<Harness initial={withColors({ textColor: '#5E5E5E', buttonColor: '#222222' })} />);
+    const pattern = screen.getByRole('combobox', { name: '背景の模様' });
+    await userEvent.selectOptions(pattern, '水玉');
+    const kept = screen.getByText(TEXT).closest('[aria-live="polite"]')?.parentElement;
+    expect(kept).toHaveStyle({ minHeight: '108px' });
+    await userEvent.selectOptions(pattern, 'なし');
+    expect(screen.queryByText(TEXT)).toBeNull();
+    expect(kept).toHaveStyle({ minHeight: '108px' });
+    type('文字の色', '#222222');
+    expect(kept).toHaveStyle({ minHeight: '0px' });
   });
 
   it('模様のせいで直す色が無ければ、模様を「なし」にすることも出す（lp-pattern.md の R6）', async () => {
