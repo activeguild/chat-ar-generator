@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -219,6 +219,41 @@ describe('PartsView', () => {
     expect(Array.from(document.querySelectorAll('iframe'))).toEqual([frame()]);
     await userEvent.click(screen.getByRole('button', { name: '再生' }));
     expect(Array.from(document.querySelectorAll('iframe'))).toEqual([frame()]);
+  });
+
+  it('組み直したページの準備ができるまでに押した W・E・R も効く。一覧や設定の欄のキーは受けない（editor-steady-view.md の R4）', () => {
+    render(
+      <div role="dialog" tabIndex={-1}>
+        <input aria-label="欄" />
+        <Harness />
+      </div>,
+    );
+    const pressed = (name: string) =>
+      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
+    const outer = screen.getByRole('dialog');
+    fireEvent.keyDown(outer, { key: 'E' });
+    pressed('傾き');
+    fireEvent.keyDown(screen.getByLabelText('欄'), { key: 'r' });
+    fireEvent.keyDown(outer, { key: 'r', ctrlKey: true });
+    fireEvent.keyDown(outer, { key: 'x' });
+    pressed('傾き');
+    // 開いたページの中で押したとき
+    const page = frame().contentWindow as Window;
+    post({ source: 'ar360-editor', type: 'opened' });
+    fireEvent.keyDown(page.document.body, { key: 'r' });
+    pressed('大きさ');
+    const spy = spyFrame();
+    post(from({ type: 'ready' }));
+    expect(spy).toHaveBeenLastCalledWith(
+      expect.objectContaining({ mode: 'scale' }),
+      window.location.origin,
+    );
+    // 準備ができた後は、ページからの知らせ（mode）で切り替える
+    fireEvent.keyDown(outer, { key: 'w' });
+    pressed('大きさ');
+    act(() => changeOutside({ ...latest, title: '別' }));
+    fireEvent.keyDown(outer, { key: 'w' });
+    pressed('移動');
   });
 
   it('打っている途中の色は灰色にして見せる', () => {
