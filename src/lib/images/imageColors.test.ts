@@ -65,7 +65,7 @@ describe('imageColors（image-colors.md）', () => {
   it('R1: 10 色の画像は 8 色まで。どの色も 1% に満たなければ、いちばん広い 1 色を返す', () => {
     const ten = read(10, 10, (_x, y): Rgba => [y * 28, 255 - y * 28, (y % 2) * 255, 255]);
     expect(ten?.main).toHaveLength(8);
-    expect(ten?.main.map(({ share }) => share)).toEqual(Array(8).fill(10));
+    expect(ten?.main.map(({ share }) => share)).toEqual([20, 20, 10, 10, 10, 10, 10, 10]);
     // 6×6×6 = 216 色を 1 画素ずつと、左上の色だけ 2 画素
     const many = read(217, 1, (x): Rgba => {
       const i = x % 216;
@@ -74,39 +74,52 @@ describe('imageColors（image-colors.md）', () => {
     expect(many).toEqual({ main: [{ color: '#000000', share: 1 }] });
   });
 
-  it('R1: 灰色のグラデーションの地で 8 色を超えても、会社の色は残し、広い順に並べる', () => {
-    // 10 段の灰色の縦じま（1 段 10%）の中に、4% の赤
-    const at = (x: number, y: number): Rgba => {
-      if (x >= 40 && x < 60 && y >= 40 && y < 60) return RED;
-      const v = 255 - Math.floor(x / 10) * 25;
-      return [v, v, v, 255];
-    };
-    const main = read(100, 100, at)?.main ?? [];
-    expect(main).toHaveLength(8);
-    expect(main.at(-1)).toEqual({ color: '#D7263D', share: 4 });
-  });
+  describe('R1: 8 色を超えるときは、近い色からまとめて 8 色にし、離れた色を落とさない', () => {
+    const BLACK: Rgba = [0, 0, 0, 255];
+    /** 10 段のグラデーションの地に、4% の 1 つ目の色と 2% の 2 つ目の色を置く */
+    const on = (step: (i: number) => Rgba, first: Rgba, second: Rgba) =>
+      read(100, 100, (x, y) => {
+        if (y >= 40 && y < 60 && x >= 40 && x < 60) return first;
+        if (y >= 70 && y < 80 && x >= 40 && x < 60) return second;
+        return step(Math.floor(x / 10));
+      })?.main ?? [];
 
-  it('R1: 色のグラデーションで 8 色を超えても、いちばん広い白・黒・灰色は残す', () => {
-    // 10 色の帯（1 色 9〜10%）と、4% の黒い文字
-    const at = (x: number, y: number): Rgba => {
-      if (x >= 40 && x < 60 && y >= 40 && y < 60) return [0, 0, 0, 255];
-      return [255 - Math.floor(x / 10) * 28, Math.floor(x / 10) * 28, 200, 255];
-    };
-    const main = read(100, 100, at)?.main ?? [];
-    expect(main).toHaveLength(8);
-    expect(main.at(-1)).toEqual({ color: '#000000', share: 4 });
-  });
+    it.each<[string, (i: number) => Rgba]>([
+      ['灰色', (i) => [255 - i * 16, 255 - i * 16, 255 - i * 16, 255]],
+      ['青みがかった灰色', (i) => [220 - i * 14, 230 - i * 14, 250 - i * 14, 255]],
+      ['橙から黄', (i) => [250, 90 + i * 16, 20, 255]],
+    ])('%s のグラデーションの地でも、会社の青と文字の黒が残る', (_, step) => {
+      const blue: Rgba = [0, 60, 200, 255];
+      for (const [first, second] of [
+        [blue, BLACK],
+        [BLACK, blue],
+      ] as const) {
+        const main = on(step, first, second);
+        expect(main.length).toBeLessThanOrEqual(8);
+        expect(main).toContainEqual({ color: '#003CC8', share: first === blue ? 4 : 2 });
+        expect(main).toContainEqual({ color: '#000000', share: first === BLACK ? 4 : 2 });
+        // まとめた分の広さは、まとめた先に足す
+        const total = main.reduce((sum, { share }) => sum + share, 0);
+        expect(Math.abs(total - 100)).toBeLessThanOrEqual(4);
+      }
+    });
 
-  it('R1: 灰色とみなすのは、成分の差が 24 まで', () => {
-    // 灰色 8 段と、2% の色みのある帯
-    const at = (diff: number) =>
-      read(100, 1, (x): Rgba => {
-        if (x >= 98) return [diff, 0, 0, 255];
-        const v = 255 - Math.floor(x / 12.25) * 32;
-        return [v, v, v, 255];
-      })?.main.map(({ color }) => color);
-    expect(at(24)).not.toContain('#180000');
-    expect(at(25)).toContain('#190000');
+    it('広いほうの色に、狭いほうの広さを足し、広い順に並べる', () => {
+      // 離れた 7 色を 10% ずつと、近い 2 色（25% と 5%。距離 30）
+      const far: Rgba[] = [0, 1, 2, 3, 4, 5, 6].map((i) => [
+        (i & 1) * 255,
+        (i & 2) * 127,
+        (i & 4) * 63,
+        255,
+      ]);
+      const main = read(20, 5, (x): Rgba => {
+        if (x < 14) return far[x >> 1] as Rgba;
+        return x < 19 ? [128, 128, 128, 255] : [158, 128, 128, 255];
+      })?.main;
+      expect(main).toHaveLength(8);
+      expect(main?.[0]).toEqual({ color: '#808080', share: 30 });
+      expect(main?.map(({ color }) => color)).not.toContain('#9E8080');
+    });
   });
 
   it('R2: 近い色（距離 24 まで）は、広いほうの色 1 つにまとめる', () => {

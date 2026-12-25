@@ -9,8 +9,6 @@ export type ImageColors = { main: { color: string; share: number }[]; edge?: str
 const MAX_COLORS = 8;
 /** 1 つの色にまとめる近さ（RGB の距離）。JPEG のばらつきより広く、白地の上の淡い色（白との差 30 ほど）より狭い */
 const SAME = 24;
-/** 白・黒・灰色とみなす、RGB のいちばん大きい成分と小さい成分の差の上限 */
-const GRAY = 24;
 const MIN_SHARE = 0.01;
 const EDGE_SHARE = 0.95;
 const HALF_OPAQUE = 128;
@@ -68,16 +66,23 @@ function groupColors(points: Point[]): Group[] {
 }
 
 /**
- * 伝える色を広い順に選ぶ。灰色か色のグラデーションが 8 色を埋めても、会社の色と、文字や地の白・黒が落ちないよう、
- * 白・黒・灰色とそうでない色の、それぞれいちばん広い色は必ず入れる
+ * 広い順の色を MAX_COLORS 色に収める。狭い色を落とすと、グラデーションの段だけで枠が埋まって会社の色や文字の黒が
+ * 消えるので、落とさずに、いちばん近い 2 色を広いほうの色にまとめることをくり返す
  */
-function pick(groups: Group[]): Group[] {
-  const isGray = ({ color }: Group) => Math.max(...color) - Math.min(...color) <= GRAY;
-  const kept = [groups.find(isGray), groups.find((group) => !isGray(group))];
-  const first = groups.filter((group) => kept.includes(group));
-  return [...first, ...groups.filter((group) => !kept.includes(group))]
-    .slice(0, MAX_COLORS)
-    .sort((a, b) => b.count - a.count);
+function fit(groups: Group[]): Group[] {
+  if (groups.length <= MAX_COLORS) return groups;
+  let closest = { near: Number.POSITIVE_INFINITY, into: 0, from: 0 };
+  groups.forEach((a, into) => {
+    groups.slice(into + 1).forEach((b, offset) => {
+      const near = distance(a.color, b.color);
+      if (near < closest.near) closest = { near, into, from: into + 1 + offset };
+    });
+  });
+  const { count: added } = groups[closest.from] as Group;
+  const merged = groups
+    .map((group, i) => (i === closest.into ? { ...group, count: group.count + added } : group))
+    .filter((_, i) => i !== closest.from);
+  return fit(merged.sort((a, b) => b.count - a.count));
 }
 
 /** RGBA の画素から主な色を数える。見える画素が無ければ null */
@@ -102,7 +107,7 @@ export function imageColors(
   const [widest, ...rest] = groupColors(seen);
   if (widest === undefined) return null;
   const wide = rest.filter((group) => group.count >= seen.length * MIN_SHARE);
-  const main = pick([widest, ...wide]).map(({ color, count }) => ({
+  const main = fit([widest, ...wide]).map(({ color, count }) => ({
     color: hex(color),
     share: Math.max(1, Math.round((count / seen.length) * 100)),
   }));
