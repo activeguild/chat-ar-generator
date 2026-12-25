@@ -55,6 +55,8 @@ beforeEach(async () => {
   await writeFile(join(sources.runtimeDir, 'photo-timer.js'), 'photo-timer');
   await writeFile(join(sources.runtimeDir, 'photo-frame.js'), 'photo-frame');
   await writeFile(join(sources.runtimeDir, 'photo-paper.js'), 'photo-paper');
+  await writeFile(join(sources.runtimeDir, 'photo-qr.js'), 'photo-qr');
+  await writeFile(join(sources.runtimeDir, 'photo-qr-load.js'), 'photo-qr-load');
   await writeFile(join(sources.runtimeDir, 'part-info.js'), 'part-info');
   await writeFile(join(sources.runtimeDir, 'pick-up.js'), 'pick-up');
   await writeFile(join(sources.runtimeDir, 'ambient-sound.js'), 'ambient-sound');
@@ -146,6 +148,8 @@ describe('publishAr360', () => {
       'part-info.js',
       'photo-frame.js',
       'photo-paper.js',
+      'photo-qr-load.js',
+      'photo-qr.js',
       'photo-timer.js',
       'pick-up.js',
       'qrcode.js',
