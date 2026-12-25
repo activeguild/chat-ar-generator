@@ -6,6 +6,7 @@ import { editConfig } from '../../../test/editConfig';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import type { Lp } from '../ar360/config';
 import { type PageEditor, renderAr360Page } from '../ar360/page';
+import { SYSTEM_PROMPT } from '../chat/prompt';
 import { renderImageTrackingPage } from '../imageTracking/page';
 
 /** 画面（#start）の上の端と下の端 */
@@ -129,12 +130,32 @@ describe('revealOnScroll（スクロールして見えたときに現れる。lp
     expect([...watched]).toEqual(parts().slice(2));
   });
 
-  it('読み進めた後に画像が届いても、もう見た部品を隠さない（R1）', () => {
+  it('画像に押されて待った部品も、見張り始めた順ではなく上から順に現れる（R2）', () => {
+    document.querySelector('.intro')?.prepend(document.createElement('img'));
+    place(0, 200, 700, 900);
+    revealOnScroll();
+    place(500, 850, 1000, 1200);
+    document.querySelector('img')?.dispatchEvent(new Event('load'));
+    expect(waiting()).toEqual([false, true, true, true]);
+    place(-100, 250, 400, 600);
+    // ブラウザは、見張り始めた順に知らせる
+    notify([...watched]);
+    expect([...watched]).toEqual([]);
+    expect(orders()).toEqual(['0', '0', '1', '2']);
+  });
+
+  it.each([
+    ['読み進めた所', 300],
+    ['下まで読んで戻った先頭', 0],
+  ])('スクロールした後（%s）に画像が届いても、もう見た部品を隠さない（R1）', (_, at) => {
     document.querySelector('.intro')?.prepend(document.createElement('img'));
     place(0, 200, 400, 600);
     revealOnScroll();
     scrolled = 300;
-    place(-300, 700, 900, 1100);
+    document.getElementById('start')?.dispatchEvent(new Event('scroll'));
+    scrolled = at;
+    document.getElementById('start')?.dispatchEvent(new Event('scroll'));
+    place(0, 700, 900, 1100);
     document.querySelector('img')?.dispatchEvent(new Event('load'));
     expect(waiting()).toEqual([false, false, false, false]);
   });
@@ -216,4 +237,11 @@ describe('生成ページから呼ぶ（R1・R5）', () => {
       expect(document.querySelectorAll('.lp-wait')).toHaveLength(0);
     }
   });
+});
+
+it('Claude に、下に隠れている部品はスクロールして見えたときに現れることを伝える（R6）', () => {
+  const line = SYSTEM_PROMPT.split('\n').find((l) =>
+    l.startsWith('- LP の部品の現れ方（lp.entrance）'),
+  );
+  expect(line).toContain('画面の下に隠れている部品は、スクロールして見えたときに現れる');
 });

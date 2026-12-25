@@ -10,8 +10,11 @@ export function revealOnScroll() {
     (entries) => {
       const { top } = start.getBoundingClientRect();
       let order = 0;
-      for (const { target, isIntersecting, boundingClientRect } of entries) {
-        if (!isIntersecting) continue;
+      // 知らせは見張り始めた順に並ぶ。画像に押されて後から待った部品が、下の部品より後に来る
+      const seen = entries
+        .filter(({ isIntersecting }) => isIntersecting)
+        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+      for (const { target, boundingClientRect } of seen) {
         const passed = boundingClientRect.bottom <= top;
         target.style.setProperty('--lp-order', passed ? 0 : order++);
         target.classList.remove('lp-wait');
@@ -33,6 +36,9 @@ export function revealOnScroll() {
     }
   };
   hideBelow();
-  // 画像の場所は届くまで空かないので、届くと後ろの部品が画面の下へ押し出される。読み進めた後は、もう見た部品を隠さない
-  start.addEventListener('load', () => start.scrollTop === 0 && hideBelow(), true);
+  // 画像の場所は届くまで空かないので、届くと後ろの部品が画面の下へ押し出される。先頭に戻っていても、
+  // 1 度でもスクロールした後は、もう読んだ部品を隠さない
+  start.addEventListener('load', hideBelow, true);
+  const stop = () => start.removeEventListener('load', hideBelow, true);
+  start.addEventListener('scroll', stop, { once: true, passive: true });
 }
