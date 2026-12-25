@@ -525,6 +525,9 @@ function createFireflies(THREE, palette, count, reduceMotion) {
   };
   const lights = new THREE.Mesh(geo, material);
   lights.frustumCulled = false;
+  // 奥行きを書かないので、カードなどの部品（0 以下）の後に描く。先だと、部品の手前を漂う光が塗りつぶされ、
+  // 部品の縁で急に消える（奥の光は、部品が書いた奥行きで隠れる）
+  lights.renderOrder = 1;
   const group = new THREE.Group();
   group.frustumCulled = false;
   group.add(lights);

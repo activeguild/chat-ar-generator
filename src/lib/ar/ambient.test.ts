@@ -694,8 +694,12 @@ describe('ホタル（docs/specs/ambient-firefly.md）', () => {
     expect(shader.vertexShader).not.toContain('#include <project_vertex>');
   });
 
-  it('光を足さず、透かして消す（R3・決定 2）', () => {
-    const [mesh] = build('few').object.children as unknown as { material: object }[];
+  it('光を足さず、透かして消す。部品（描く順 0 以下）の後に描き、手前の光を塗りつぶさせない（R3・R4・決定 2）', () => {
+    const [mesh] = build('few').object.children as unknown as {
+      material: object;
+      renderOrder: number;
+    }[];
+    expect(mesh?.renderOrder).toBe(1);
     expect(mesh?.material).toMatchObject({
       blending: THREE.NormalBlending,
       transparent: true,
