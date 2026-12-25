@@ -36,6 +36,23 @@ export function keepSoundAwake(actx) {
 /** 音を鳴らせるか。止められている間は時計が進まず、その間に鳴らした音は、戻った瞬間にまとめて鳴る */
 export const canSound = (actx) => actx?.state === 'running';
 
+const LATE_MS = 1000;
+/** 押した結果の音を鳴らす。止められていたら、戻してから鳴らす（戻るのが遅ければ、押したことと結び付かないので鳴らさない） */
+export function soundWhenAwake(actx, play) {
+  if (!actx) return;
+  if (canSound(actx)) {
+    play();
+    return;
+  }
+  const asked = performance.now();
+  actx.resume().then(
+    () => {
+      if (performance.now() - asked < LATE_MS) play();
+    },
+    (err) => console.warn(err),
+  );
+}
+
 /**
  * 動画・声を流す。流れているはずのものを覚えておき、隠れている間は止めて、戻ったら続きから流す。
  * 端末は隠れたことを知らせる前に止めることがあるので、paused では見分けられない

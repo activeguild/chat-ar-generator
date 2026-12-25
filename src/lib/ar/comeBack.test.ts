@@ -4,6 +4,7 @@ import {
   createPlayback,
   keepSoundAwake,
   onComeBack,
+  soundWhenAwake,
 } from '../../../runtime/come-back.js';
 
 let stops: (() => void)[] = [];
@@ -179,6 +180,45 @@ describe('canSound（戻った瞬間に、たまった音をまとめて鳴ら�
     expect(canSound({ state: 'suspended' })).toBe(false);
     expect(canSound({ state: 'interrupted' })).toBe(false);
     expect(canSound(null)).toBe(false);
+  });
+});
+
+describe('soundWhenAwake（押した結果の音）', () => {
+  it('音が動いていれば、すぐに鳴らす。音を作れない端末では何もしない', () => {
+    const play = vi.fn();
+    const actx = { state: 'running', resume: vi.fn() };
+    soundWhenAwake(actx, play);
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(actx.resume).not.toHaveBeenCalled();
+    soundWhenAwake(null, play);
+    expect(play).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [999, 1],
+    [1000, 0],
+  ])('止められていたら、戻してから鳴らす（%i ms 後に戻ったら %i 回）', async (ms, times) => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(5000);
+    const play = vi.fn();
+    let awake = () => {};
+    const back = new Promise<void>((resolve) => {
+      awake = resolve;
+    });
+    soundWhenAwake({ state: 'interrupted', resume: () => back }, play);
+    expect(play).not.toHaveBeenCalled();
+    now.mockReturnValue(5000 + ms);
+    awake();
+    await back;
+    expect(play).toHaveBeenCalledTimes(times);
+  });
+
+  it('戻すのを断られたら鳴らさず、理由を残す', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const refused = new Error('refused');
+    const play = vi.fn();
+    soundWhenAwake({ state: 'suspended', resume: () => Promise.reject(refused) }, play);
+    await vi.waitFor(() => expect(warn).toHaveBeenCalledWith(refused));
+    expect(play).not.toHaveBeenCalled();
   });
 });
 
