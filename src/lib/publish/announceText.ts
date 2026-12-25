@@ -46,7 +46,7 @@ export function announceTexts(config: ArConfig, url: string): AnnounceTexts {
     .flatMap((block) => (block.type === 'overview' ? block.rows : []))
     .map(({ label, value }) => `${label}: ${value.replaceAll('\n', '\n　')}`);
   const callouts = lp.blocks.flatMap((block) =>
-    block.type === 'callout' ? [lines(`■ ${block.title}`, block.text)] : [],
+    block.type === 'callout' ? [lines(`■ ${block.title}`, block.text.trim())] : [],
   );
   const tracking = isImageTracking(config);
 

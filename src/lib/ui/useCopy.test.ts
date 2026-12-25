@@ -52,4 +52,31 @@ describe('useCopy', () => {
     act(() => vi.advanceTimersByTime(5000));
     expect(result.current.copyState).toBe('failed');
   });
+
+  it('終わる前にもう一度コピーしたら、後の結果だけを出す', async () => {
+    let finish: () => void = () => {};
+    const writeText = vi
+      .fn()
+      .mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+      )
+      .mockRejectedValueOnce(new Error('denied'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const { result } = renderHook(() => useCopy());
+    let first = Promise.resolve();
+    act(() => {
+      first = result.current.copy('前');
+    });
+    expect(result.current.copyState).toBe('idle');
+    await act(() => result.current.copy('後'));
+    expect(result.current.copyState).toBe('failed');
+    await act(() => {
+      finish();
+      return first;
+    });
+    expect(result.current.copyState).toBe('failed');
+  });
 });

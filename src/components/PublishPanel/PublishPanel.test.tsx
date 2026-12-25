@@ -67,6 +67,20 @@ describe('PublishPanel', () => {
     expect(await embedCode()).toContain(' title="AR" ');
   });
 
+  it('返答を待っている間は、告知の文をコピーさせない', async () => {
+    render(<PublishPanel updating={true} projectId="p1" version={1} config={config} />);
+    const summary = screen.getByText(ANNOUNCE);
+    await userEvent.click(summary);
+    await userEvent.type(
+      within(summary.closest('details') as HTMLElement).getByRole('textbox', {
+        name: '置いた先の URL',
+      }),
+      'https://example.com/{Enter}',
+    );
+    expect(screen.getByRole('button', { name: '短い文をコピー' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'くわしい文をコピー' })).toBeDisabled();
+  });
+
   it('仮の文が残っていても、ZIP は押せる', () => {
     render(
       <PublishPanel

@@ -16,7 +16,7 @@ const COPIED = 'コピーしました';
 const FAILED = 'コピーできませんでした。文を選んでコピーしてください';
 const SHORTENED = '長いので、説明や開催概要の一部を省いています';
 const WAITING =
-  'AR を書き換えている途中です。下の文は、書き換える前のものかもしれません。返答が届いてからコピーしてください';
+  'AR を書き換えている途中です。下の文は、書き換える前のものかもしれません。返答が届いてから、直してコピーしてください';
 
 const short = () =>
   screen.queryByRole<HTMLTextAreaElement>('textbox', { name: 'X などに投稿する短い文' });
@@ -123,6 +123,21 @@ describe('AnnounceText', () => {
     expect(screen.getByRole('button', { name: COPY_LONG })).toBeInTheDocument();
   });
 
+  it.each([
+    ['できた', () => Promise.resolve()],
+    ['できなかった', () => Promise.reject(new Error('denied'))],
+  ])('前のコピーが%s結果を、終わっていない次のコピーのボタンに出さない', async (_name, first) => {
+    const { user } = await make();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    writeText.mockImplementationOnce(first);
+    await user.click(screen.getByRole('button', { name: COPY_SHORT }));
+    writeText.mockReturnValueOnce(new Promise(() => {}));
+    await user.click(screen.getByRole('button', { name: COPY_LONG }));
+    expect(screen.getByRole('button', { name: COPY_LONG })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: COPY_SHORT })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('コピーできなければ、押したボタンの下に理由を出す', async () => {
     const { user } = await make();
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -146,7 +161,7 @@ describe('AnnounceText', () => {
 
     await user.clear(input);
     expect(screen.queryByRole('alert')).toBeNull();
-    await user.type(input, 'https://user:pw@example.com/{Enter}');
+    await user.type(input, 'https://taro@example.com/{Enter}');
     expect(screen.getByRole('alert')).toHaveTextContent(
       'URL からユーザー名とパスワードを外してください。告知を見た人に見えてしまいます',
     );

@@ -95,7 +95,7 @@ describe('announceTexts', () => {
       page(
         '',
         { type: 'callout', title: '来場特典', text: '先着 100 名にステッカー', look: 'line' },
-        { type: 'callout', title: '入場無料', text: '', look: 'filled' },
+        { type: 'callout', title: '入場無料', text: ' \n ', look: 'filled' },
       ),
       URL,
     );
@@ -142,6 +142,23 @@ describe('announceTexts', () => {
     expect(shortened).toBe(true);
     expect(xLength(short)).toBeLessThanOrEqual(X_LIMIT);
     expect(long).toContain(description);
+  });
+
+  it('説明は、足してちょうど 280 なら入れ、281 なら省く', () => {
+    const room = X_LIMIT - xLength(announceTexts(page(''), URL).short) - 1;
+    const fits = announceTexts(page('x'.repeat(room)), URL);
+    expect(xLength(fits.short)).toBe(X_LIMIT);
+    expect(fits.shortened).toBe(false);
+    const over = announceTexts(page('x'.repeat(room + 1)), URL);
+    expect(over.short).toBe(announceTexts(page(''), URL).short);
+    expect(over.shortened).toBe(true);
+  });
+
+  it('説明と開催概要の両方は入らないとき、説明を残す', () => {
+    const { short, shortened } = announceTexts(page('魚'.repeat(95), overview(...rows)), URL);
+    expect(short).toContain('魚'.repeat(95));
+    expect(short).not.toContain('期間');
+    expect(shortened).toBe(true);
   });
 
   it('開催概要は、ちょうど 280 になる行までを入れ、入らない行が出たらその後も入れない', () => {

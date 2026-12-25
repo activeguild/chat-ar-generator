@@ -129,7 +129,7 @@ function Drafts({ texts, updating }: { texts: AnnounceTexts; updating: boolean }
       {updating && (
         <p className={styles.error}>
           AR
-          を書き換えている途中です。下の文は、書き換える前のものかもしれません。返答が届いてからコピーしてください
+          を書き換えている途中です。下の文は、書き換える前のものかもしれません。返答が届いてから、直してコピーしてください
         </p>
       )}
       <Draft label="X などに投稿する短い文" rows={9} value={short} onChange={setShort} by={countId}>
