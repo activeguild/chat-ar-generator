@@ -473,7 +473,7 @@ describe('nextRequests（画像トラッキング）', () => {
     expect(labels({ ...bare, parts: [card([])] })).toContain(LINK);
   });
 
-  it('動画のほかの部品があり、大きく動く登場の仕方をまだ使っていないときだけ、登場のしかたを選ぶ案を出す（entrance-choice-samples.md の R8）', () => {
+  it('画面に出る部品があり、大きく動く登場の仕方をまだ使っていないときだけ、登場のしかたを選ぶ案を出す（entrance-choice-samples.md の R8）', () => {
     const wanted = (...parts: Part[]) => labels({ ...bare, parts }).includes('登場のしかたを選ぶ');
     const text: Part = { type: 'text', text: 'A', color: '#FFFFFF', ...at };
     const video: Part = { type: 'video', file: 'video-1.mp4', fitImage: true, loop: true, ...at };
@@ -486,6 +486,11 @@ describe('nextRequests（画像トラッキング）', () => {
     expect(wanted()).toBe(false);
     expect(wanted(video)).toBe(false);
     expect(wanted(video, { ...text, appear: 'fade' })).toBe(true);
+    // 声だけの部品と、画像にぴったり重ねる動画の appear は使われないので数えない
+    const narration: Part = { type: 'narration', file: 'audio-1.mp3', ...at, appear: 'drop' };
+    expect(wanted(narration)).toBe(false);
+    expect(wanted(narration, { ...video, appear: 'drop' }, { ...text, appear: 'fade' })).toBe(true);
+    expect(wanted({ ...video, fitImage: false })).toBe(true);
   });
 
   it('動きを付けられる部品があり、どれにも動きが付いていないときだけ、動きを付ける案を出す（motion-choice-samples.md の R7）', () => {

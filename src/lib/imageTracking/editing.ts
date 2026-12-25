@@ -168,7 +168,7 @@ const PART_GAP = 0.05;
 const SAME_PLACE = 0.1;
 
 /** 画面で場所を取る部品か（声だけの部品と、画像にぴったり重ねる動画は、置き場所の項目を使わない） */
-const takesPlace = (part: ImageTrackingPart) =>
+export const takesPlace = (part: ImageTrackingPart) =>
   part.type !== 'narration' && !(part.type === 'video' && part.fitImage);
 
 /**
