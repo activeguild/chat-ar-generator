@@ -256,7 +256,7 @@ describe('framePieces（ふちに散らす絵柄）', () => {
 });
 
 describe('drawFrame', () => {
-  const draw = (frame: string, photo = { width: 780, height: 1688 }) => {
+  const draw = (frame: string, photo = { width: 780, height: 1688 }, caption = 112) => {
     const calls: [string, ...unknown[]][] = [];
     const g = new Proxy({} as Record<string, unknown>, {
       get: (target, key: string) =>
@@ -266,7 +266,7 @@ describe('drawFrame', () => {
               calls.push([key, ...args, target.strokeStyle, target.fillStyle]),
     });
     const short = Math.min(photo.width, photo.height);
-    const paper = frameLayout(photo.width, photo.height, frame, short && 112);
+    const paper = frameLayout(photo.width, photo.height, frame, short && caption);
     drawFrame(g, paper, short, frame, frameColors(frame, lp));
     const lines = calls.filter(([name]) => name === 'strokeRect');
     return { calls, lines, paper, lineWidth: g.lineWidth as number };
@@ -387,8 +387,74 @@ describe('drawFrame', () => {
     },
   );
 
-  it('青海波は、描画の大きさが 0（埋め込みの欄を閉じたなど）なら波を描かない', () => {
-    const { calls } = draw('seigaiha', { width: 0, height: 1688 });
-    expect(calls.map(([name]) => name)).not.toContain('arc');
+  it('青海波は、紺の線と白い地で描き、文字と日付の 2 行にも内側の線がかからない（photo-frame-occasions.md の R1・R2）', () => {
+    const { calls, lines, paper } = draw('seigaiha', undefined, 154);
+    const colors = (name: string, at: number) =>
+      new Set(calls.filter((c) => c[0] === name).map((c) => c.at(at)));
+    expect(colors('stroke', -2)).toEqual(new Set(['#1f4e79']));
+    expect(colors('fill', -1)).toEqual(new Set(['#ffffff']));
+    expect(lines.map((l) => l[5])).toEqual(['#1f4e79', '#1f4e79']);
+    // 日付の下端は、下のふちの中央から文字 1 つぶん下（photo-date.md）
+    expect(lines.at(-1)?.[1]).toBeLessThan(paper.height - (paper.captionY + 780 * 0.055));
+  });
+
+  it.each(['maple', 'halloween', 'seigaiha', 'balloons'])(
+    '%s は、描画の大きさが 0（埋め込みの欄を閉じたなど）でも終わり、絵柄を描かない',
+    (frame) => {
+      for (const size of [
+        { width: 0, height: 1688 },
+        { width: 780, height: 0 },
+      ]) {
+        const names = draw(frame, size).calls.map(([name]) => name);
+        expect(names).not.toContain('fill');
+        expect(names).not.toContain('arc');
+      }
+    },
+  );
+
+  it.each(['maple', 'halloween', 'balloons'])(
+    '%s の絵柄は、並べるときに空けた半径の中に描く（photo-frame-occasions.md の R2）',
+    (frame) => {
+      const { calls, paper } = draw(frame);
+      const sizes = framePieces(paper.width, paper.height, 780, frame).map((p) => p.radius);
+      const starts = calls.flatMap(([name], i) => (name === 'save' ? [i] : []));
+      const over = starts.filter((start, piece) => {
+        const end = calls.findIndex(([name], i) => i > start && name === 'restore');
+        const reach = calls.slice(start, end).map(([name, ...args]) => {
+          const [x = 0, y = 0, a = 0, b = 0] = args as number[];
+          if (name === 'moveTo' || name === 'lineTo') return Math.hypot(x, y);
+          // 曲線は制御点の内側に収まるので、終点だけでなく制御点も見れば足りる
+          if (name === 'quadraticCurveTo') return Math.max(Math.hypot(x, y), Math.hypot(a, b));
+          if (name === 'fillRect') return Math.hypot(x, y);
+          if (name !== 'ellipse') return 0;
+          return Math.max(
+            ...Array.from({ length: 72 }, (_, i) =>
+              Math.hypot(
+                x + a * Math.cos((i * Math.PI) / 36),
+                y + b * Math.sin((i * Math.PI) / 36),
+              ),
+            ),
+          );
+        });
+        return Math.max(...reach) > (sizes[piece] as number) + 1e-9;
+      });
+      expect(starts).toHaveLength(sizes.length);
+      expect(over).toEqual([]);
+    },
+  );
+
+  it('紅葉は、赤・だいだい・黄の葉にする（photo-frame-occasions.md の R1）', () => {
+    const hues = new Set(
+      framePieces(874, 1782, 780, 'maple').map(({ color }) => {
+        const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(color.slice(i, i + 2), 16)) as [
+          number,
+          number,
+          number,
+        ];
+        const hue = (60 * (g - b)) / (r - b);
+        return hue < 12 ? '赤' : hue < 32 ? 'だいだい' : hue >= 40 && hue < 60 ? '黄' : 'ほか';
+      }),
+    );
+    expect(hues).toEqual(new Set(['赤', 'だいだい', '黄']));
   });
 });

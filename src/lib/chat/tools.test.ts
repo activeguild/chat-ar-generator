@@ -361,6 +361,9 @@ describe('TOOLS', () => {
     expect(line).toContain(
       '画像トラッキングには撮影ボタンが無いので、枠の質問は出さず、付けられないことを伝える',
     );
+    expect(line).toContain(
+      '星空のふち・紅葉のふち・ハロウィンのふち・青海波のふち・風船のふち）から始め',
+    );
   });
 
   it('登場のしかたを選ぶときは、entrance- か appear- を付けた値の選択肢で候補を出させる（entrance-choice-samples.md の R7）', () => {

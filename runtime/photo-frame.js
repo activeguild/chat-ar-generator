@@ -59,7 +59,7 @@ const SCATTERS = {
   },
   maple: {
     ...PLACE,
-    colors: ['#c8321f', '#ee9a2b', '#dc5325', '#a82a22', '#e8752a'],
+    colors: ['#c8321f', '#f0b41e', '#dc5325', '#a82a22', '#e8752a'],
     radius: [0.019, 0.023],
     tilt: [0, Math.PI * 2],
     draw: drawMaple,

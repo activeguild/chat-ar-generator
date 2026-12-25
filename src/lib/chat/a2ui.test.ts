@@ -297,6 +297,22 @@ describe('buildQuestionMessages', () => {
       expect(text).toContain('"value":"particle-stars","image":"/ambients/stars.jpg"');
     });
 
+    it('紅葉・ハロウィン・青海波・風船にも見本が付き、青海波の模様（pattern-waves）と取り違えない（photo-frame-occasions.md の R4）', () => {
+      const values = [
+        'frame-maple',
+        'frame-halloween',
+        'frame-seigaiha',
+        'frame-balloons',
+        'pattern-waves',
+      ];
+      const options = values.map((value) => ({ label: '見本', value }));
+      const text = JSON.stringify(buildQuestionMessages({ ...question, options }));
+      for (const frame of ['maple', 'halloween', 'seigaiha', 'balloons']) {
+        expect(text).toContain(`"value":"frame-${frame}","image":"/photo-frames/${frame}.jpg"`);
+      }
+      expect(text).toContain('"value":"pattern-waves","image":"/patterns/waves.jpg"');
+    });
+
     it('前置きの無い値・無い枠の値だけの質問と、まとめた質問は、いままでどおりのチップ', () => {
       const part = {
         label: '枠',
