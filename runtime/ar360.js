@@ -1495,6 +1495,8 @@ export function startAr360(THREE, config) {
     if (!document.hasFocus()) return;
     if (doneCard?.hidden === false || infos?.isOpen()) e.preventDefault();
   }
+  // カードを開いたまま、マウスで見回すときも × に残す
+  gl.addEventListener('mousedown', keepCardFocus);
   gl.addEventListener('pointerup', (e) => {
     if (e.pointerType === 'mouse') return;
     window.addEventListener('mousedown', keepCardFocus, { capture: true, once: true });
