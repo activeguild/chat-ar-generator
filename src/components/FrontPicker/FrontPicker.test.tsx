@@ -61,4 +61,27 @@ describe('FrontPicker（background-front.md の R3）', () => {
     expect(slider()).toHaveValue('0');
     expect(screen.getByText('画像の中央')).toBeInTheDocument();
   });
+
+  // 動かす前と同じ値で離す・Esc で取り消すと、ブラウザは change を出さない
+  it('元の値に戻して離した後も、外から変わった向きに合わせる', () => {
+    const props = { image: '/a.jpg', onChange: vi.fn() };
+    const { rerender } = render(<FrontPicker {...props} turn={30} />);
+    fireEvent.input(slider(), { target: { value: '90' } });
+    fireEvent.input(slider(), { target: { value: '30' } });
+    rerender(<FrontPicker {...props} turn={0} />);
+    expect(slider()).toHaveValue('0');
+    expect(screen.getByText('画像の中央')).toBeInTheDocument();
+  });
+
+  it('動かしたまま離した合図が来なくても、別の画像・向きになったら、そちらを出す', () => {
+    const onChange = vi.fn();
+    const { rerender } = render(<FrontPicker image="/a.jpg" turn={30} onChange={onChange} />);
+    fireEvent.input(slider(), { target: { value: '90' } });
+    rerender(<FrontPicker image="/b.jpg" turn={30} onChange={onChange} />);
+    expect(slider()).toHaveValue('30');
+    fireEvent.input(slider(), { target: { value: '60' } });
+    rerender(<FrontPicker image="/b.jpg" turn={0} onChange={onChange} />);
+    expect(slider()).toHaveValue('0');
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });

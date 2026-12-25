@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { skyAngle } from '../../../runtime/ar360.js';
 import { type Ar360Config, keepOmitted, keptNotice, parseAr360Config } from './config';
+import { sameConfig } from './editing';
 import { EXAMPLES } from './examples';
 import { frontText, stripShift, withTurn } from './front';
 import type { Background } from './scenes';
@@ -60,6 +61,14 @@ describe('背景の正面の向き（background-front.md）', () => {
   it('R3: 中央に戻したら項目ごと消し、ほかの項目は残す', () => {
     expect(withTurn(beach(90), 0)).toEqual(beach());
     expect(withTurn(photo(), -45)).toEqual(photo(-45));
+  });
+
+  it('R1: 0 は、書いていないのと同じとみなす（編集画面で中央に戻しただけで「変更あり」にしない）', () => {
+    for (const make1 of [beach, photo]) {
+      expect(sameConfig(make(make1(0)), make(make1()))).toBe(true);
+      expect(sameConfig(make(make1(0)), make(make1(90)))).toBe(false);
+      expect(sameConfig(make(make1()), make(make1(90)))).toBe(false);
+    }
   });
 
   it('R6: 同じ背景で書き忘れたら前の値を残し、戻し方を伝える', () => {

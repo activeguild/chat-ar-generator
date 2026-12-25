@@ -16,6 +16,12 @@ export function FrontPicker({ image, turn, onChange }: Props) {
   const slider = useRef<HTMLInputElement>(null);
   // つまみを動かしている間の向き。離すまで知らせない（1 度ごとに体験の視点を組み直すと、画像の読み込みが追い付かない）
   const [dragged, setDragged] = useState<number | null>(null);
+  // 元の値に戻して離す・取り消すと、ブラウザは離した合図を出さない。残った値で、外から変わった向きや画像を隠さない
+  const [draggedFrom, setDraggedFrom] = useState({ image, turn });
+  if (draggedFrom.image !== image || draggedFrom.turn !== turn) {
+    setDraggedFrom({ image, turn });
+    setDragged(null);
+  }
   const shown = dragged ?? turn;
   const text = frontText(shown);
 
