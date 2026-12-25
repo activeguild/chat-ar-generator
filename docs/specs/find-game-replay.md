@@ -72,4 +72,4 @@
 ## 変更履歴
 
 - 2026-12-22 作成（定期実行）
-- 2026-12-25 「閉じる」を右上の × にし、「もう一度遊ぶ」を下線の文字にした（`ar-page-look.md`。{PR}）
+- 2026-12-25 「閉じる」を右上の × にし、「もう一度遊ぶ」を下線の文字にした（`ar-page-look.md`。https://github.com/activeguild/chat-ar-generator/pull/235）

@@ -84,4 +84,4 @@
 ## 変更履歴
 
 - 2026-12-23 作成（定期実行）
-- 2026-12-25 背景の切り替えのボタンの名前を替えた（`ar-page-look.md`。{PR}）
+- 2026-12-25 背景の切り替えのボタンの名前を替えた（`ar-page-look.md`。https://github.com/activeguild/chat-ar-generator/pull/235）

@@ -54,4 +54,4 @@
 ## 変更履歴
 
 - 2026-12-23 作成
-- 2026-12-25 地の色を紺から黒寄りの暗い面に替え、目盛りと 1 つの面にまとめた（`ar-page-look.md`。{PR}）
+- 2026-12-25 地の色を紺から黒寄りの暗い面に替え、目盛りと 1 つの面にまとめた（`ar-page-look.md`。https://github.com/activeguild/chat-ar-generator/pull/235）

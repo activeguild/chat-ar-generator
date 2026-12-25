@@ -670,4 +670,4 @@
 - 2026-12-24 写真の枠を `photo-frame.md` で足したので、やらないことから外す
 - 2026-12-24 クリアのカードにクーポンコード・合言葉を足した（`find-game-clear-code.md`）
 - 2026-12-25 ドラッグの見回し（R29・決定 229 の慣性も）で、上下も景色が指のとおりに動くようにした（`ar360-look-drag.md`）
-- 2026-12-25 体験中の画面・カード・使い方の見た目を作り直した（`ar-page-look.md`。{PR}）
+- 2026-12-25 体験中の画面・カード・使い方の見た目を作り直した（`ar-page-look.md`。https://github.com/activeguild/chat-ar-generator/pull/235）

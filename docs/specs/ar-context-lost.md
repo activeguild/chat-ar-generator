@@ -67,4 +67,4 @@
 ## 変更履歴
 
 - 2026-12-24 作成（https://github.com/activeguild/chat-ar-generator/pull/169）
-- 2026-12-25 案内を、見出しと右上の × のある白いカードにした（`ar-page-look.md`。{PR}）
+- 2026-12-25 案内を、見出しと右上の × のある白いカードにした（`ar-page-look.md`。https://github.com/activeguild/chat-ar-generator/pull/235）

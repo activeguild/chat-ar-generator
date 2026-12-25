@@ -72,4 +72,4 @@
 
 - 2026-12-23 作成（#150）
 - 2026-12-24 `target.json` が返ってこないときの知らせ（`ar-load-trouble.md`）を書いた
-- 2026-12-25 理由を短い見出しと次にすることに分け、白いカードにした（`ar-page-look.md`。{PR}）
+- 2026-12-25 理由を短い見出しと次にすることに分け、白いカードにした（`ar-page-look.md`。https://github.com/activeguild/chat-ar-generator/pull/235）

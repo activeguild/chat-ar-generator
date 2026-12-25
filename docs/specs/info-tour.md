@@ -84,4 +84,4 @@
 ## 変更履歴
 
 - 2026-12-25 作成（定期実行）
-- 2026-12-25 「閉じる」を右上の × にし、説明の出ている物の印を黒にした（`ar-page-look.md`。{PR}）
+- 2026-12-25 「閉じる」を右上の × にし、説明の出ている物の印を黒にした（`ar-page-look.md`。https://github.com/activeguild/chat-ar-generator/pull/235）

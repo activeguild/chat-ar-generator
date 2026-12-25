@@ -76,4 +76,4 @@
 ## 変更履歴
 
 - 2026-12-23 作成（定期実行）
-- 2026-12-25 撮影を丸いボタンに、タイマーを絵と短い名前にした（`ar-page-look.md`。{PR}）
+- 2026-12-25 撮影を丸いボタンに、タイマーを絵と短い名前にした（`ar-page-look.md`。https://github.com/activeguild/chat-ar-generator/pull/235）

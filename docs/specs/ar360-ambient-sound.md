@@ -86,6 +86,6 @@
 ## 変更履歴
 
 - 2026-12-24 作成（定期実行）
-- 2026-12-25 使い方の文を、押すと開く欄に移した（`ar-page-look.md`。{PR}）
+- 2026-12-25 使い方の文を、押すと開く欄に移した（`ar-page-look.md`。https://github.com/activeguild/chat-ar-generator/pull/235）
 - 2026-12-25 川のせせらぎ・たき火・セミの声・風鈴を足した（`ambient-sound-kinds.md`）
 - 2026-12-25 「次に頼めること」の文を変え、チャットでは聞いて選べるようにした（`sound-choice-samples.md`）

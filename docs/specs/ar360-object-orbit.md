@@ -73,4 +73,4 @@
 ## 変更履歴
 
 - 2026-12-22 作成（定期実行）
-- 2026-12-25 使い方の文を短くした（`ar-page-look.md`。{PR}）
+- 2026-12-25 使い方の文を短くした（`ar-page-look.md`。https://github.com/activeguild/chat-ar-generator/pull/235）

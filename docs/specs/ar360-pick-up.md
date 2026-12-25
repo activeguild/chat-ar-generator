@@ -99,4 +99,4 @@
 
 - 2026-12-23 作成（定期実行）
 - 2026-12-24 画像トラッキングの分を `part-pick-up.md` に分けて足した（360 度の動きは変わらない）
-- 2026-12-25 使い方の文を短くした（`ar-page-look.md`。{PR}）
+- 2026-12-25 使い方の文を短くした（`ar-page-look.md`。https://github.com/activeguild/chat-ar-generator/pull/235）

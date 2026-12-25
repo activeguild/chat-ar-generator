@@ -95,4 +95,4 @@
 
 - 2026-12-24 作成（定期実行）
 - 2026-12-25 2 つ以上のときに「前へ」「次へ」で読み進められるようにした。変わる所は `info-tour.md`
-- 2026-12-25 「閉じる」を右上の × にし、使い方の文を短くした（`ar-page-look.md`。{PR}）
+- 2026-12-25 「閉じる」を右上の × にし、使い方の文を短くした（`ar-page-look.md`。https://github.com/activeguild/chat-ar-generator/pull/235）

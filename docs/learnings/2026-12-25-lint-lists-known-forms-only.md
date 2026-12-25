@@ -2,7 +2,7 @@
 
 ## 起きたこと
 
-- 2026-12-25 AR ページの CSS の検査は `#fff` と `font-size: 13px` を落とすのに、`color: red`・`oklch(…)`・`font: 700 13px sans-serif` を通していた。QA の計画で見つかった（{PR}）
+- 2026-12-25 AR ページの CSS の検査は `#fff` と `font-size: 13px` を落とすのに、`color: red`・`oklch(…)`・`font: 700 13px sans-serif` を通していた。QA の計画で見つかった（activeguild/chat-ar-generator#235）
 
 ## 原因
 

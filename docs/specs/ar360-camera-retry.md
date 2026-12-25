@@ -64,4 +64,4 @@
 
 - 2026-12-23 作成（定期実行）
 - 2026-12-23 廃止。色で描く背景をやめ、カメラは切り替えのボタンで使うようにした（`scene-background.md`）
-- 2026-12-25 背景の切り替えを 1 つのボタンにした（`ar-page-look.md`。{PR}）
+- 2026-12-25 背景の切り替えを 1 つのボタンにした（`ar-page-look.md`。https://github.com/activeguild/chat-ar-generator/pull/235）

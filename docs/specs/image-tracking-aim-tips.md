@@ -64,4 +64,4 @@
 ## 変更履歴
 
 - 2026-12-24 作成（#203）
-- 2026-12-25 コツを、下の面の中に足す形にした（`ar-page-look.md`。{PR}）
+- 2026-12-25 コツを、下の面の中に足す形にした（`ar-page-look.md`。https://github.com/activeguild/chat-ar-generator/pull/235）

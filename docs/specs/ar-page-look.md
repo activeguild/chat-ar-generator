@@ -2,7 +2,7 @@
 
 - 状態: 実装済み
 - 依頼: 2026-12-25・ユーザーの依頼
-- 関連 PR: {PR}
+- 関連 PR: https://github.com/activeguild/chat-ar-generator/pull/235
 
 ## 背景・目的
 
@@ -89,4 +89,4 @@
 
 ## 変更履歴
 
-- 2026-12-25 作成（{PR}）
+- 2026-12-25 作成（https://github.com/activeguild/chat-ar-generator/pull/235）

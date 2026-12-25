@@ -59,4 +59,4 @@
 ## 変更履歴
 
 - 2026-12-24 作成
-- 2026-12-25 「閉じる」を右上の × にし、カードの間は操作の帯もしまうようにした（`ar-page-look.md`。{PR}）
+- 2026-12-25 「閉じる」を右上の × にし、カードの間は操作の帯もしまうようにした（`ar-page-look.md`。https://github.com/activeguild/chat-ar-generator/pull/235）

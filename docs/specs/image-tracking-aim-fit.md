@@ -55,4 +55,4 @@
 ## 変更履歴
 
 - 2026-12-25 作成（定期実行）
-- 2026-12-25 大きな縮小の画像を重ねるのをやめ、四隅の枠と下の面にした（`ar-page-look.md`。{PR}）
+- 2026-12-25 大きな縮小の画像を重ねるのをやめ、四隅の枠と下の面にした（`ar-page-look.md`。https://github.com/activeguild/chat-ar-generator/pull/235）
