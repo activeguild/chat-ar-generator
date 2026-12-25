@@ -29,6 +29,7 @@ export function startFoundList({ isFound, canOpen, heading, isStray }) {
   const list = dialog.querySelector('ul');
   let openedAt = null;
   let closedAt = null;
+  let lastKey = null; // 開いている間に、最後に押したキー
 
   function open() {
     if (dialog.open || !canOpen()) return;
@@ -62,6 +63,18 @@ export function startFoundList({ isFound, canOpen, heading, isStray }) {
   dialog.addEventListener('close', () => {
     closedAt = performance.now();
   });
+  // 3D の画面と同じく、トラックパッドのピンチ（Ctrl 付きのホイール。macOS の Safari は gesture イベント）でページを
+  // 拡大させない。拡大されると、閉じた後は 3D の画面の上で元の大きさに戻せない
+  dialog.addEventListener(
+    'wheel',
+    (e) => {
+      if (e.ctrlKey) e.preventDefault();
+    },
+    { passive: false },
+  );
+  for (const type of ['gesturestart', 'gesturechange']) {
+    dialog.addEventListener(type, (e) => e.preventDefault());
+  }
   window.addEventListener(
     'click',
     (e) => {
@@ -76,12 +89,17 @@ export function startFoundList({ isFound, canOpen, heading, isStray }) {
   window.addEventListener(
     'keydown',
     (e) => {
-      const escape = e.key === 'Escape';
-      // 続けて押した 2 回目の Esc で、裏のクリアのカードを閉じたり、撮影のタイマーを止めたりしない
-      if (!dialog.open && !(escape && isStray(closedAt, e))) return;
+      // ⌘ を押したことは、押したままのキーを忘れる処理（ar360.js の trackHeldKeys）に要る
+      if (e.metaKey) return;
+      const isEscape = e.key === 'Escape';
+      // 続けて押した 2 回目の Esc と、閉じた後も押し続けている分で、裏のクリアのカードを閉じたり、撮影のタイマーを
+      // 止めたりしない
+      const rest = (e.repeat && e.key === lastKey) || (isEscape && isStray(closedAt, e));
+      if (!dialog.open && !rest) return;
+      lastKey = e.key;
       e.stopImmediatePropagation();
       ignoreHeldEnter(e);
-      if (!escape) return;
+      if (!isEscape) return;
       e.preventDefault();
       if (!e.repeat) close();
     },

@@ -1347,6 +1347,7 @@ export function startAr360(THREE, config) {
   // ---------- ドラッグとタップ ----------
   const gl = $('gl');
   let down = null;
+  let startedAt = null; // 開始ボタンの後に、体験の画面が出た時刻
   // 離すまでに動いたのがこれより短ければ、なぞったのではなく押したとみなす（px）
   const TAP_MOVE = 8;
   // 押している指の位置（ピンチの 2 本の間を測る）
@@ -1377,16 +1378,19 @@ export function startAr360(THREE, config) {
     // はずれのあるゲームは選び直せないので、開始ボタンを続けて押した 2 回目を答えにしない
     // 手に取って見る・説明を出すときも、押すたびに出し入れが切り替わるので同じ
     const onlyOnce = tapOnly || picksUp || explains;
+    const justStarted = onlyOnce && elapsed * 1000 < STRAY_TAP_MS;
     // 写真の「閉じる」を続けて押した 2 回目も同じ
-    const justShown = elapsed * 1000 < STRAY_TAP_MS || isStrayTap(photoClosedAt, e.timeStamp);
+    const photoJustClosed = isStrayTap(photoClosedAt, e.timeStamp);
     const stray =
-      (onlyOnce && justShown) ||
+      justStarted ||
+      (onlyOnce && photoJustClosed) ||
       infos.settling() ||
       foundList.justClosed(e) ||
       [doneClosedAt, handChangedAt].some((at) => isStrayTap(at, e.timeStamp));
     down = { id: e.pointerId, x, y, ax: x, ay: y, yaw, pitch, item: picked, aimed, stray };
     down.explaining = infos.isOpen();
-    down.justShown = justShown;
+    // elapsed は描くのが遅い端末では遅れて進むので、一覧を開くかは実際の時刻で見る
+    down.justShown = photoJustClosed || isStrayTap(startedAt, e.timeStamp);
     track = [{ t: performance.now(), x, y }];
     if (picked !== null) selectItem(picked, true);
   });
@@ -2666,6 +2670,7 @@ export function startAr360(THREE, config) {
     setBg('pano');
     void offerCamera();
     leaveLp(hadFocus);
+    startedAt = performance.now();
     resize();
     loop();
     loadClearScene('start');

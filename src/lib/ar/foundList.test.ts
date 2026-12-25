@@ -157,6 +157,44 @@ describe('見つけた物の一覧を開く（find-game-list.md）', () => {
     window.removeEventListener('keydown', behind);
   });
 
+  it('閉じたキーを押し続けた分は、時間がたっても裏に届けない。押し直した分は届ける', () => {
+    const behind = vi.fn();
+    window.addEventListener('keydown', behind);
+    get('count').click();
+    key({ key: 'Escape' });
+    expect(key({ key: 'Escape', repeat: true }).defaultPrevented).toBe(true);
+    get('count').click();
+    key({ key: 'Enter' });
+    get('foundClose').click();
+    expect(key({ key: 'Enter', repeat: true }).defaultPrevented).toBe(true);
+    expect(behind).not.toHaveBeenCalled();
+    key({ key: 'w', repeat: true });
+    key({ key: 'Enter' });
+    expect(behind).toHaveBeenCalledTimes(2);
+    window.removeEventListener('keydown', behind);
+  });
+
+  it('開いている間も、⌘ を押したことは裏に届ける（押したままのキーを忘れるため）', () => {
+    const behind = vi.fn();
+    window.addEventListener('keydown', behind);
+    get('count').click();
+    key({ key: 'Meta', metaKey: true });
+    expect(behind).toHaveBeenCalledTimes(1);
+    window.removeEventListener('keydown', behind);
+  });
+
+  it('トラックパッドのピンチでページを拡大させず、ふつうのスクロールは止めない', () => {
+    const send = (event: Event) => {
+      get('foundHeading').dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const init = { bubbles: true, cancelable: true };
+    expect(send(new WheelEvent('wheel', { ...init, ctrlKey: true }))).toBe(true);
+    expect(send(new WheelEvent('wheel', init))).toBe(false);
+    expect(send(new Event('gesturestart', init))).toBe(true);
+    expect(send(new Event('gesturechange', init))).toBe(true);
+  });
+
   it('Enter を押したままでも、開閉をくり返さない', () => {
     expect(key({ key: 'Enter' }, get('count')).defaultPrevented).toBe(false);
     expect(key({ key: 'Enter', repeat: true }, get('count')).defaultPrevented).toBe(true);
