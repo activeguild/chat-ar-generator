@@ -52,7 +52,7 @@ http://localhost:3000 を開き、「質問に答えながら作る」を押す�
 
 ロゴ・写真・かざすポスターなどの画像は、ボタンから選ぶほかに、チャットの画面に落とす・貼り付ける（Ctrl+V / ⌘V）だけでも渡せる。貼り付けた画像は、送る前に見て確かめられる（`docs/specs/chat-drop-paste-image.md`）。
 
-最初の質問に答えた後の型（プリセット）の提案には、できあがりの見本の画像が付き、絵を見て選べる（`docs/specs/preset-choice-samples.md`）。開始画面や置く物の色だけをチャットで変えたいと頼むと、配色の候補が色の見本つきで出て、色を見て選べる（`docs/specs/color-choice-samples.md`）。開始画面の雰囲気を変えたいと頼むと、和・夜空・ポップなどの見た目のセットの候補が、小さな開始画面の見本つきで出る（`docs/specs/look-choice-samples.md`）。置く物の形を変えたいと頼むと、形の候補が見本の画像つきで出て、絵を見て選べる（`docs/specs/shape-choice-samples.md`）。雪・桜・ランタンなどの周囲の演出を付けたい・変えたいと頼んだときも、候補が見本の画像つきで出る（`docs/specs/ambient-choice-samples.md`）。開始画面の背景の模様（水玉・青海波など）の候補も、見本の画像つきで出る（`docs/specs/pattern-choice-samples.md`）。撮影ボタンの写真に付ける飾り枠の候補も、見本の画像つきで出る（`docs/specs/photo-frame-choice-samples.md`）。
+最初の質問に答えた後の型（プリセット）の提案には、できあがりの見本の画像が付き、絵を見て選べる（`docs/specs/preset-choice-samples.md`）。開始画面や置く物の色だけをチャットで変えたいと頼むと、配色の候補が色の見本つきで出て、色を見て選べる（`docs/specs/color-choice-samples.md`）。開始画面の雰囲気を変えたいと頼むと、和・夜空・ポップなどの見た目のセットの候補が、小さな開始画面の見本つきで出る（`docs/specs/look-choice-samples.md`）。置く物の形を変えたいと頼むと、形の候補が見本の画像つきで出て、絵を見て選べる（`docs/specs/shape-choice-samples.md`）。雪・桜・ランタンなどの周囲の演出を付けたい・変えたいと頼んだときも、候補が見本の画像つきで出る（`docs/specs/ambient-choice-samples.md`）。開始画面の背景の模様（水玉・青海波など）の候補も、見本の画像つきで出る（`docs/specs/pattern-choice-samples.md`）。撮影ボタンの写真に付ける飾り枠の候補も、見本の画像つきで出る（`docs/specs/photo-frame-choice-samples.md`）。360 度の環境音の候補には「聞く」ボタンが付き、その場で聞き比べて選べる（`docs/specs/sound-choice-samples.md`）。
 
 1 度書き出した後の質問には「残りはお任せで仕上げる」が付き、押すと残りの質問を飛ばして、Claude が決めて仕上げる（`docs/specs/chat-leave-rest.md`）。
 
