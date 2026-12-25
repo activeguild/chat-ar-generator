@@ -217,6 +217,10 @@ const POSITION_LABELS: Record<(typeof AXES)[number], string> = {
   z: 'Z（手前が +）',
 };
 
+/** 見つけるゲームの物に付ける説明の欄に添える文（docs/specs/find-game-info.md の R9） */
+const foundNote = (decoy: boolean) =>
+  `${decoy ? 'はずれの物は、押すと説明が出ます' : '見つけると、画面の下に説明が出ます'}。その後は「＋」の印を押すと、また読めます。この画面では開かないので、確定した後のプレビューで確かめてください`;
+
 /** 3D の編集画面の右の設定（インスペクター）。左の一覧か 3D ビューで選んだものの項目を出す */
 export function SceneInspector({
   projectId,
@@ -1002,17 +1006,12 @@ function ObjectFields({
           errors={errorsAt(`${path}.label`)}
           onChange={(label) => setObject({ label })}
         />
-        {/* 見つけるゲームが ON なら、すでに付けた説明を直す・外すためだけに出す */}
-        {(!config.features.findGame || object.info != null) && (
-          <InfoFields
-            info={object.info ?? null}
-            note={
-              config.features.findGame ? '見つけるゲームが ON の間は、説明は出ません' : INFO_NOTE
-            }
-            errorsAt={(key) => errorsAt(`${path}.info.${key}`)}
-            onChange={(info) => setObject({ info })}
-          />
-        )}
+        <InfoFields
+          info={object.info ?? null}
+          note={config.features.findGame ? foundNote(object.decoy === true) : INFO_NOTE}
+          errorsAt={(key) => errorsAt(`${path}.info.${key}`)}
+          onChange={(info) => setObject({ info })}
+        />
         <NumberField
           label="大きさ（0.2〜3 倍）"
           value={object.scale ?? 1}

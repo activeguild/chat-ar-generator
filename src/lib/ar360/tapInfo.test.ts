@@ -47,7 +47,7 @@ describe('360 度の押すと出る説明の設定（ar360-tap-info.md の R1）
 });
 
 describe('360 度の押すと出る説明のページ（ar360-tap-info.md の R7）', () => {
-  it('操作説明に、「＋」の付いた物を押すことを書く。効かないときは書かない', () => {
+  it('操作説明に、「＋」の付いた物を押すことを書く。見つけるゲームなら、見つけると出ることを書く（find-game-info.md の R8）', () => {
     const text = (config: Ar360Config) =>
       new DOMParser()
         .parseFromString(renderAr360Page(config), 'text/html')
@@ -57,6 +57,9 @@ describe('360 度の押すと出る説明のページ（ar360-tap-info.md の R7
     for (const off of [make(), make(null), make(LAMP, true)]) {
       expect(text(off)).not.toContain(sentence);
     }
+    const found = '説明のある物は、見つけると説明が出ます。「＋」を押すと、もう一度読めます。';
+    expect(text(make(LAMP, true))).toContain(found);
+    for (const off of [make(LAMP), make(undefined, true)]) expect(text(off)).not.toContain(found);
   });
 
   it('手に取って見ると一緒なら、手に取れる物だけを案内する', () => {

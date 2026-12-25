@@ -960,7 +960,8 @@ export function startAr360(THREE, config) {
   const putBack = () => changeHand(() => hand.putBack());
 
   // ---------- 押すと出る説明（docs/specs/ar360-tap-info.md） ----------
-  const explains = !features.findGame && config.objects.some((spec) => spec.info);
+  // 見つけるゲームでは、見つけたとき・はずれを押したときに出す（docs/specs/find-game-info.md）
+  const explains = config.objects.some((spec) => spec.info);
   // 最後に押した指 { id, at, endedAt }。どの部品より先に見るため capture で受ける
   let press = null;
   window.addEventListener(
@@ -985,9 +986,14 @@ export function startAr360(THREE, config) {
     reduceMotion,
     // 編集画面では、押すのは物を選ぶため
     showHint: !editor,
-    // 印は写真に写さず、手に取った物にも重ねない
-    isShown: () => !photoWanted && !hand.item,
+    // 印は写真に写さず、手に取った物にも重ねない。クリアのカードの間は押しても説明を出さないので隠す
+    isShown: () => !photoWanted && !hand.item && !doneOpen(),
     hintsBehind: true,
+    // 見つけるゲームでは、まだ見つけていない物の説明を読ませない
+    steps: !features.findGame,
+    onClose: () => {
+      if (clearWaits) celebrate();
+    },
     onStep: ({ index }) => startTour(items[index]),
     pointAt: (part, cardTop) => pointArrow(part && items[part.index], cardTop),
     // 写真の「閉じる」を続けて押した 2 回目が、裏のカードのボタンに当たる
@@ -1107,7 +1113,8 @@ export function startAr360(THREE, config) {
       spec,
       place: { holder: o.holder, body: o.body, height: 0 },
       get settled() {
-        return o.enterAt === null;
+        // 見つけるゲームでは、答え終えるまで印を付けない（説明のある物の場所が分かってしまう）
+        return o.enterAt === null && (!features.findGame || o.found || o.missed === true);
       },
     };
     infos.add(o.explained, true);
@@ -1617,7 +1624,7 @@ export function startAr360(THREE, config) {
   function keepCardFocus(e) {
     // チャット画面の入力欄にいるときは、プレビューを押したらキー操作がこちらへ届くよう、既定の動作で移す
     if (!document.hasFocus()) return;
-    if (doneCard?.hidden === false || infos?.isOpen() || foundList.isOpen()) e.preventDefault();
+    if (doneOpen() || infos?.isOpen() || foundList.isOpen()) e.preventDefault();
   }
   // カードを開いたまま、マウスで見回すときも × に残す
   gl.addEventListener('mousedown', keepCardFocus);
@@ -1893,7 +1900,7 @@ export function startAr360(THREE, config) {
 
   function tap(x, y, aimed) {
     const explained = aimed === null ? null : items[aimed].explained;
-    const opens = explained?.settled === true;
+    const opens = explained?.settled === true && !doneOpen();
     // 開いた説明の外を押したら、閉じるだけにする
     if (!opens && infos.close()) return;
     if (aimed === null) {
@@ -1906,6 +1913,7 @@ export function startAr360(THREE, config) {
     const o = items[aimed];
     if (o.decoy) {
       markMissed(o);
+      explain(o, true);
       return;
     }
     if (!isTurn(o)) {
@@ -2003,6 +2011,7 @@ export function startAr360(THREE, config) {
     const busy =
       foundCount === total ||
       foundList.isOpen() ||
+      infos.isOpen() ||
       photoBusy ||
       document.body.classList.contains('photo-counting');
     const text = findHint.step(dt, busy);
@@ -2010,6 +2019,25 @@ export function startAr360(THREE, config) {
     hintGuide = text;
     // 撮影の失敗の文は、出し終わるときに案内へ戻るので、途中で消さない
     if (note.textContent !== PHOTO_FAILED) showGuide();
+  }
+  /** 見つけた物・押したはずれの説明を出す。出したら true。クリアのカードには重ねない */
+  function explain(o, pressed) {
+    if (!o.explained || doneOpen()) return false;
+    // 見つめる・近づくでは勝手に開くので、チャット画面の入力欄などからフォーカスを奪わない
+    infos.open(o.explained, pressed || document.hasFocus());
+    return true;
+  }
+  // 全部見つけたお祝い。最後の物の説明を読み終える（閉じる）まで待つ
+  let clearWaits = false;
+  function celebrate() {
+    clearWaits = false;
+    sceneChange.clear();
+    if (doneCard) openDoneCard();
+    else {
+      document.body.classList.add('complete');
+      setTimeout(() => document.body.classList.remove('complete'), 3000);
+    }
+    if (features.fireworks) finale();
   }
   function burstFrom(o) {
     o.mesh.getWorldPosition(tmpV);
@@ -2041,21 +2069,18 @@ export function startAr360(THREE, config) {
     foundSound(o, pressed);
     showCount();
     if (navigator.vibrate) navigator.vibrate(30);
+    const reading = explain(o, pressed);
     if (foundCount === total) {
       lookHint.end();
-      sceneChange.clear();
-      if (doneCard) openDoneCard();
-      else {
-        document.body.classList.add('complete');
-        setTimeout(() => document.body.classList.remove('complete'), 3000);
-      }
-      if (features.fireworks) finale();
+      if (reading) clearWaits = true;
+      else celebrate();
     }
     return true;
   }
 
   // クリアのメッセージ（R27）は「閉じる」まで出し続ける。カードの外は押せる（体験を止めない。決定 166）
   const doneCard = document.querySelector('#done.card');
+  const doneOpen = () => doneCard?.hidden === false;
   let focusBeforeDone = null;
   let doneOpenedAt = null;
   let doneClosedAt = null;
@@ -2226,6 +2251,8 @@ export function startAr360(THREE, config) {
       // 押し続けた分は、タイマーを止める・プレビューを閉じるつもりで押したもの（その後にカードへ戻る）
       if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || doneCard.hidden) return;
       if (document.body.classList.contains('photo-open')) return;
+      // 最後の物の説明を閉じた Esc で、続けて開いたカードまで閉じない
+      if (isStrayTap(doneOpenedAt, e.timeStamp)) return;
       // 撮影を止めた・プレビューを閉じた Esc の続けて押した 2 回目で、カードまで閉じない
       if (isStrayTap(photoEndedAt, e.timeStamp)) return;
       closeDoneCard();
@@ -2817,8 +2844,8 @@ export function startAr360(THREE, config) {
     scene.updateMatrixWorld();
     infos.update(t);
     // 編集中は見つけた扱いにしない（オブジェクトを選んで動かすため）。写真のプレビューの間も止める（決定 160）。
-    // 一覧を読んでいる間に見つかると、クリアのカードが一覧の後ろに出る
-    const reading = foundList.isOpen() || (photoView && !photoView.hidden);
+    // 一覧を読んでいる間に見つかると、クリアのカードが一覧の後ろに出る。説明を読んでいる間は、カードが入れ替わる
+    const reading = foundList.isOpen() || infos.isOpen() || (photoView && !photoView.hidden);
     if (features.findGame && !tapOnly && !editor && !reading) {
       // 近づいて見つけるのは歩けるときだけ。開始した位置（と正面をそろえて戻った位置）より近づいたときに限る
       // （最初から近くにある物が、開始しただけで見つからないように）

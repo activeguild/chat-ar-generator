@@ -540,19 +540,19 @@ describe('SceneInspector', () => {
     expect(latest.objects[0]).toEqual(editConfig.objects[0]);
   });
 
-  it('見つけるゲームが ON なら、説明の付いた物にだけ欄を残し、効かないことを添える（ar360-tap-info.md の R8）', () => {
-    const info = { heading: '月のランプ', text: '' };
+  it('見つけるゲームが ON なら、いつ説明が出るかを、はずれかどうかで書き分ける（find-game-info.md の R9）', async () => {
     const initial = {
       ...editConfig,
       features: { ...editConfig.features, findGame: true },
-      objects: editConfig.objects.map((o, i) => (i === 0 ? { ...o, info } : o)),
+      objects: editConfig.objects.map((o, i) => (i === 0 ? { ...o, decoy: true } : o)),
     };
     const { unmount } = render(<Harness initial={initial} start={object(0)} />);
-    expect(screen.getByRole('checkbox', { name: '押すと説明を出す' })).toBeChecked();
-    expect(screen.getByText('見つけるゲームが ON の間は、説明は出ません')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox', { name: '押すと説明を出す' }));
+    expect(screen.getByText(/^はずれの物は、押すと説明が出ます/)).toBeInTheDocument();
     unmount();
     render(<Harness initial={initial} start={object(1)} />);
-    expect(screen.queryByRole('checkbox', { name: '押すと説明を出す' })).toBeNull();
+    await userEvent.click(screen.getByRole('checkbox', { name: '押すと説明を出す' }));
+    expect(screen.getByText(/^見つけると、画面の下に説明が出ます/)).toBeInTheDocument();
   });
 
   describe('環境音を聞いて選ぶ（editor-sound-samples.md）', () => {

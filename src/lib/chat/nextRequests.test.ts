@@ -25,6 +25,7 @@ const full: Ar360Config = {
     glow: i === 1,
     motion: i === 1 ? ('sway' as const) : undefined,
     decoy: i === 2,
+    ...(i === 0 ? { info: { heading: 'りんご', text: '' } } : {}),
   })),
   lp: {
     ...editConfig.lp,
@@ -148,6 +149,20 @@ describe('nextRequests（360 度）', () => {
     ).not.toContain(label);
   });
 
+  it('見つけるゲームが ON で説明が 1 つも無ければ、見つけると出る説明を案にする（find-game-info.md の R10）', () => {
+    const request = {
+      label: '見つけると説明が出るようにする',
+      text: '見つけるゲームで、物を見つけたときに、その物の説明が出るようにしてください。伝えたいことは、',
+    };
+    const game = { ...editConfig, features: { ...editConfig.features, findGame: true } };
+    const objects = editConfig.objects.map((o, i) =>
+      i === 1 ? { ...o, info: { heading: 'りんご', text: '' } } : o,
+    );
+    expect(nextRequests(game)).toContainEqual(request);
+    expect(nextRequests({ ...game, objects })).not.toContainEqual(request);
+    expect(nextRequests(editConfig)).not.toContainEqual(request);
+  });
+
   it('撮影ボタンがあって文字が空なら、写真の文字を案にする', () => {
     const request = nextRequests({ ...full, ui: { ...full.ui, photoCaption: '' } })[0];
     expect(request).toMatchObject({
@@ -200,7 +215,6 @@ describe('nextRequests（360 度）', () => {
     const off = { ...full, objects, features: { ...full.features, findGame: false } };
     expect(labels(off)).toEqual([
       '見つけるゲームにする',
-      '押すと説明が出るようにする',
       '物を手に取って見られるようにする',
       '触らないと自動で見回すようにする',
       '背景の景色を選び直す',

@@ -55,6 +55,8 @@ type Options = {
   onStep?: (part: unknown) => void;
   pointAt?: (part: unknown, cardTop: number) => void;
   isStray?: (click: Event) => boolean;
+  steps?: boolean;
+  onClose?: () => void;
 };
 function scene({ distance = 2, showHint = true, ...options }: Options = {}) {
   const camera = new THREE.PerspectiveCamera(60, WIDTH / HEIGHT, 0.01, 1000);
@@ -109,6 +111,45 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
     expect(texts()).toEqual(['りんご', '長野県で採れました']);
     window.dispatchEvent(press());
     expect(shownCard()).toBeNull();
+  });
+
+  it('steps が false なら、2 つ以上でも番号・「前へ」「次へ」を出さず、向きも知らせない（find-game-info.md の R4）', () => {
+    const pointAt = vi.fn();
+    const { infos, add } = scene({ steps: false, pointAt });
+    const { part } = add({ info: APPLE });
+    add({ x: 1, info: PEAR });
+    infos.open(part);
+    infos.update(0);
+    expect(texts()).toEqual(['りんご', '長野県で採れました']);
+    expect([button('前へ'), button('次へ')]).toEqual([undefined, undefined]);
+    expect((document.querySelector('.part-info-where') as HTMLElement).hidden).toBe(true);
+    expect(pointAt).not.toHaveBeenCalled();
+  });
+
+  it('閉じるたびに 1 回だけ onClose を呼ぶ。続けて押した 2 回目では呼ばない（find-game-info.md の R6）', () => {
+    const onClose = vi.fn(() => expect(shownCard()).toBeNull());
+    const { infos, add } = scene({ onClose });
+    const { part } = add({ info: APPLE });
+    infos.close();
+    infos.open(part);
+    infos.close();
+    expect(onClose).not.toHaveBeenCalled();
+    later(400);
+    infos.close();
+    infos.close();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    infos.open(part);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('takeFocus が false なら、開いてもフォーカスを移さない（find-game-info.md の R11）', () => {
+    const { infos, add } = scene();
+    const { part } = add({ info: APPLE });
+    infos.open(part, false);
+    expect([shownCard() !== null, document.activeElement]).toEqual([true, document.body]);
+    infos.open(part);
+    expect(document.activeElement).toBe(closeButton());
   });
 
   it('isShown が false の間は印と案内を隠し、印を押せない（ar360-tap-info.md の R2・R6）', () => {
