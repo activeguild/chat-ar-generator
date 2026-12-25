@@ -190,6 +190,57 @@ describe('alignParts（R2・R3）', () => {
     expect(parts).toEqual([link, { ...other, color: '#2E6BE5', textColor: '#FFFFFF' }, text]);
   });
 
+  it('解説カードの色も 2 色とも入り、中身は変わらない', () => {
+    const card = {
+      type: 'card',
+      heading: '見出し',
+      text: '文',
+      links: [],
+      color: '#FFFFFF',
+      textColor: '#14213D',
+      ...at,
+    } as ImageTrackingPart;
+    const other = {
+      ...card,
+      heading: '別',
+      text: '別の文',
+      file: 'image-2.png',
+      links: [{ label: '見る', url: 'https://example.com/a' }],
+      color: '#000000',
+      textColor: '#FFD166',
+    } as ImageTrackingPart;
+    expect(align(withParts(card, other), 0, 'color').parts).toEqual([
+      card,
+      { ...other, color: '#FFFFFF', textColor: '#14213D' },
+    ]);
+  });
+
+  it('解説カード・キャラクター・ページ送りには、姿勢と登場だけが入る', () => {
+    const others = [
+      {
+        type: 'card',
+        heading: '見出し',
+        text: '',
+        links: [],
+        color: '#FFFFFF',
+        textColor: '#14213D',
+        ...at,
+      },
+      { type: 'character', media: 'image', file: 'image-2.png', lines: ['こんにちは'], ...at },
+      { type: 'slides', files: ['image-2.png', 'image-3.png'], ...at },
+    ] as ImageTrackingPart[];
+    const model = { ...image2, delay: 2, motion: 'bounce', orbit: 'fast' } as ImageTrackingPart;
+    const config = withParts(model, ...others);
+    expect(alignPartFields(config, 0)).toEqual({ same: [], any: ['tilt', 'z', 'appear', 'delay'] });
+    const next = (['tilt', 'z', 'appear', 'delay', 'orbit', 'motion'] as const).reduce(
+      (now, field) => alignParts(now, 0, field),
+      config,
+    );
+    expect(next.parts.slice(1)).toEqual(
+      others.map((part) => ({ ...part, tilt: 0, z: 0.2, appear: 'pop', delay: 2 })),
+    );
+  });
+
   it('3D の形の形・色・自転も、項目ごとに入る。文字の色は変わらない', () => {
     const ball = {
       ...shape,
