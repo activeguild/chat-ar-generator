@@ -33,7 +33,7 @@ const AMBIENT = {
 };
 const AMBIENT_SOUND = {
   label: '景色に合う音を流す',
-  text: '背景の景色に合う音（波や雨、小鳥の声など）を流してください。',
+  text: '背景の景色に合う音（波や雨、小鳥の声など）を流したいです。合うものを提案してください。',
 };
 const FIREWORKS = { label: '花火を上げる', text: '花火が上がるようにしてください。' };
 const TAP = {

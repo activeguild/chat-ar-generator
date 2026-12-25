@@ -1,6 +1,8 @@
 import { Box, Columns2, type LucideIcon, PanelsTopLeft, Pencil } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import type { EditTarget } from '../../lib/chat/edit';
+import { quietPreviews } from '../../lib/ui/quietPreviews';
+import { stopSoundSample } from '../../lib/ui/soundSample';
 import { useWideScreen } from '../../lib/useWideScreen';
 import { SwitchGroup } from '../SwitchGroup/SwitchGroup';
 import styles from './PreviewPanel.module.scss';
@@ -27,13 +29,6 @@ const VIEWS: { value: View; label: string; Icon: LucideIcon }[] = [
 
 const ALLOW = 'camera; gyroscope; accelerometer; magnetometer; autoplay';
 
-/** 編集画面はプレビューの上に重なるだけなので、流れている環境音を止める（runtime/ambient-sound.js が受け取る） */
-function quietPreviews() {
-  for (const frame of document.querySelectorAll('iframe')) {
-    frame.contentWindow?.postMessage({ type: 'ar-quiet' }, window.location.origin);
-  }
-}
-
 export function PreviewPanel({ projectId, version, onEdit, editDisabled = false, actions }: Props) {
   const [chosen, setView] = useState<View>('both');
   const wide = useWideScreen();
@@ -50,7 +45,9 @@ export function PreviewPanel({ projectId, version, onEdit, editDisabled = false,
         title={label}
         disabled={editDisabled}
         onClick={() => {
+          // 編集画面はプレビューとチャットの上に重なるだけなので、流れている環境音と試し聞きを止める
           quietPreviews();
+          stopSoundSample();
           onEdit(target);
         }}
       >

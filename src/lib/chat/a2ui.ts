@@ -3,6 +3,7 @@ import { patternSampleImage, samplePattern } from '../ar/patternSamples';
 import { photoFrameSampleImage, samplePhotoFrame } from '../ar/photoFrameSamples';
 import { presetSampleImage, samplePreset } from '../ar/presetSamples';
 import { sampleShape, shapeSampleImage } from '../ar/shapeSamples';
+import { sampleSound } from '../ar/soundSamples';
 import type { Lp } from '../ar360/config';
 import { LOOK_EDIT_RULE, sampleTheme, themeBackground } from '../ar360/lpThemes';
 import { SCENE_IDS } from '../ar360/scenes';
@@ -44,12 +45,13 @@ function sampleLook(value: string): LookSample | undefined {
   return theme && { ...theme.look, background: themeBackground(theme) };
 }
 
-/** 見本を付ける選択肢（値が型・景色・形・周囲の演出・模様・写真の枠・見た目のセットを指す・色が付いている）があるか（docs/specs/preset-choice-samples.md・look-choice-samples.md・scene-choice-samples.md・shape-choice-samples.md・ambient-choice-samples.md・pattern-choice-samples.md・photo-frame-choice-samples.md・color-choice-samples.md の R1） */
+/** 見本を付ける選択肢（値が型・景色・形・周囲の演出・模様・写真の枠・見た目のセット・環境音を指す・色が付いている）があるか（docs/specs/preset-choice-samples.md・look-choice-samples.md・scene-choice-samples.md・shape-choice-samples.md・ambient-choice-samples.md・pattern-choice-samples.md・photo-frame-choice-samples.md・sound-choice-samples.md・color-choice-samples.md の R1） */
 const offersSamples = (options: QuestionOption[]) =>
   options.some(
     (o) =>
       sampleImage(o.value) !== undefined ||
       sampleTheme(o.value) !== undefined ||
+      sampleSound(o.value) !== undefined ||
       o.colors !== undefined,
   );
 
@@ -100,7 +102,7 @@ function answerFields(
   return parts;
 }
 
-/** 見本を見て選ぶ質問の選択肢。型・景色・形・周囲の演出・模様・写真の枠の選択肢に見本の画像を、見た目のセットの選択肢にその見た目を付ける（色はそのまま渡る） */
+/** 見本を見て選ぶ質問の選択肢。型・景色・形・周囲の演出・模様・写真の枠の選択肢に見本の画像を、見た目のセットの選択肢にその見た目を、環境音の選択肢に聞くための値を付ける（色はそのまま渡る） */
 function sampleChoices({ options, multiple }: Question): Component {
   return {
     id: 'choices',
@@ -108,7 +110,8 @@ function sampleChoices({ options, multiple }: Question): Component {
     options: options.map((o) => {
       const image = sampleImage(o.value);
       const look = sampleLook(o.value);
-      return { ...o, ...(image && { image }), ...(look && { look }) };
+      const sound = sampleSound(o.value);
+      return { ...o, ...(image && { image }), ...(look && { look }), ...(sound && { sound }) };
     }),
     multiple,
     value: { '@path': '/choices' },
@@ -288,7 +291,7 @@ function formatPart(
 }
 
 /**
- * 見本を見て選んだ型・景色・形・周囲の演出・模様・写真の枠・見た目・色を Claude に伝える文（見本の無い選択肢だけなら空）。
+ * 見本を見て選んだ型・景色・形・周囲の演出・模様・写真の枠・環境音・見た目・色を Claude に伝える文（見本の無い選択肢だけなら空）。
  * Claude の書いた選択肢の文とずれていても、選んだ見本のとおりに書き出させる
  */
 export function sampleAnswerNote(options: QuestionOption[], choices: string[]): string {
@@ -299,6 +302,7 @@ export function sampleAnswerNote(options: QuestionOption[], choices: string[]): 
     ambientNote(choices) +
     patternNote(choices) +
     photoFrameNote(choices) +
+    soundNote(choices) +
     lookNote(choices) +
     colorNote(options, choices)
   );
@@ -347,6 +351,12 @@ function photoFrameNote(choices: string[]): string {
   const frames = choices.map(samplePhotoFrame).filter((frame) => frame !== undefined);
   if (frames.length === 0) return '';
   return `\n（選んだ見本の写真の枠の ui.photoFrame: ${frames.join('、')}。ユーザーはこの枠の見本の絵を見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の写真は例なので、この絵に合わせて景色や置く物を変えない。color のふちは、見本の青ではなく LP の開始ボタンの色になるので、この絵に合わせて LP の色も変えない。撮影ボタンが無ければ、一緒に付けて書き出す。ui.photoFrame の値はユーザーに見せない）`;
+}
+
+function soundNote(choices: string[]): string {
+  const sounds = choices.map(sampleSound).filter((sound) => sound !== undefined);
+  if (sounds.length === 0) return '';
+  return `\n（選んだ環境音の features.ambientSound: ${sounds.join('、')}。ユーザーはこの音を付けることに同意していて、その場で聞いて選べたので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。音のボタンが無ければ、ui.sound も一緒に付けて書き出す。景色は変えない。features.ambientSound の値はユーザーに見せない）`;
 }
 
 function lookNote(choices: string[]): string {

@@ -3,7 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { iconOf } from '../../../test/iconOf';
 import { stubMatchMedia } from '../../../test/matchMedia';
+import { stopSoundSample } from '../../lib/ui/soundSample';
 import { PreviewPanel } from './PreviewPanel';
+
+vi.mock('../../lib/ui/soundSample', () => ({ stopSoundSample: vi.fn() }));
 
 describe('PreviewPanel', () => {
   it('書き出す前は案内だけを出し、iframe も切り替えも渡されたボタンも出さない', () => {
@@ -165,6 +168,14 @@ describe('PreviewPanel', () => {
         }
         onEdit.mockClear();
       }
+    });
+
+    it('押すと、チャットの試し聞きも止める（sound-choice-samples.md の R3）', async () => {
+      stubMatchMedia(true);
+      render(<PreviewPanel projectId="p1" version={2} onEdit={vi.fn()} />);
+      expect(stopSoundSample).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole('button', { name: '3D を編集' }));
+      expect(stopSoundSample).toHaveBeenCalledTimes(1);
     });
 
     it('出ている方にだけ出す', async () => {

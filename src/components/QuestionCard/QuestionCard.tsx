@@ -11,6 +11,7 @@ import {
   surfaceIdFor,
 } from '../../lib/chat/a2ui';
 import type { Question } from '../../lib/projects/types';
+import { stopSoundSample } from '../../lib/ui/soundSample';
 import { sampleChoicesCatalog } from '../SampleChoices/SampleChoices';
 import styles from './QuestionCard.module.scss';
 
@@ -35,6 +36,11 @@ export function QuestionCard({ question, disabled, finishable, onAnswer }: Props
   useEffect(() => {
     latest.current = { disabled, onAnswer };
   });
+
+  // 送った後は選択肢を押せない（止めるボタンも押せない）ので、試し聞きを止める
+  useEffect(() => {
+    if (disabled) stopSoundSample();
+  }, [disabled]);
 
   const [surface] = useState(() => {
     const processor = new MessageProcessor([basicCatalog, sampleChoicesCatalog], (action) => {
