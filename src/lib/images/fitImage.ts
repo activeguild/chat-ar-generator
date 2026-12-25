@@ -48,7 +48,10 @@ export async function fitImage(file: File, limits: ImageLimits, light = false): 
       const fitting = file.size <= bounds.bytes && fits(bitmap, jpegOrientation(head), bounds);
       const heavy = lighten && file.size > LIGHT_FROM_BYTES && (jpeg || !moves(head));
       if (fitting && !heavy) return file;
-      const blob = await shrink(bitmap, lighten ? lightLimits(bitmap) : limits, jpeg, lighten);
+      // 上限に収まっていた画像は、重くなれば元のまま使うので、収めるために画質や画素数をさらに下げない
+      const bytes = fitting ? Number.POSITIVE_INFINITY : bounds.bytes;
+      const size = lighten ? lightSize(bitmap) : limits;
+      const blob = await shrink(bitmap, { ...size, bytes }, jpeg, lighten);
       if (fitting && blob.size > file.size * LIGHT_WORTH) return file;
       return new File([blob], file.name, { type: blob.type });
     } finally {
@@ -62,10 +65,9 @@ export async function fitImage(file: File, limits: ImageLimits, light = false): 
 }
 
 /** 軽くするときの大きさ */
-function lightLimits({ width, height }: ImageBitmap): ImageLimits {
+function lightSize({ width, height }: ImageBitmap): Pick<ImageLimits, 'width' | 'height'> {
   const tall = Math.round((LIGHT_WIDTH * height) / width);
   return {
-    bytes: LP_IMAGE_LIMITS.bytes,
     width: LIGHT_SIDE,
     height: Math.min(LP_IMAGE_LIMITS.height, Math.max(LIGHT_SIDE, tall)),
   };

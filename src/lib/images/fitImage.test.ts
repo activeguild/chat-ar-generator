@@ -290,6 +290,15 @@ describe('fitImage の軽くする指定（light-photos.md）', () => {
     ]);
   });
 
+  it('R3: 上限に収まっていた PNG は、作り直すと 5 MB を超えて重くなるなら、JPEG にせず元のまま返す', async () => {
+    // 減色した PNG は、キャンバスから書き出すとフルカラーになって重くなる
+    stubBitmap(2048, 2048);
+    bytes = [5 * MB + 1, MB];
+    const reduced = image(2 * MB, 'image/png');
+    await expect(light(reduced)).resolves.toBe(reduced);
+    expect(made).toEqual([[2048, 2048, 'image/png', undefined]]);
+  });
+
   it('R3: 向きを EXIF に持つ写真は、見たままの向きの大きさで縮める', async () => {
     // createImageBitmap は向きを当てた大きさを返す
     stubBitmap(3024, 4032);
