@@ -31,8 +31,9 @@ describe('並べ方の見本（layout-choice-samples.md）', () => {
   });
 
   it('前置きの付いた並べ方の値だけを、並べ方の見本として扱う', () => {
-    expect(sampleLayout('layout-ring')).toBe('ring');
-    expect(sampleLayout('layout-spiral')).toBe('spiral');
+    for (const type of ['ring', 'arc', 'front', 'scatter', 'spiral']) {
+      expect(sampleLayout(`layout-${type}`)).toBe(type);
+    }
     for (const value of [
       'ring',
       'layout-',

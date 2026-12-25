@@ -775,6 +775,31 @@ describe('runClaudeCodeTurn', () => {
     expect(result.pendingToolUseId).toBeNull();
   });
 
+  it('手で置いた物の並べ方を選ぶ質問には、位置が変わることを足して出す（layout-choice-samples.md の R5）', async () => {
+    const { sdk } = fakeSdk(async function* ({ callTool }) {
+      await callTool('ask_user', {
+        text: 'どの並べ方にしますか？',
+        options: [{ label: 'らせん', value: 'layout-spiral' }],
+        multiple: false,
+        allowText: true,
+      });
+      yield success;
+    });
+    const config = { ...exampleConfig('aquarium'), layout: { type: 'manual' } as const };
+    const result = await runClaudeCodeTurn(
+      { ...project(), config },
+      { kind: 'text', text: '並べ方を変えたい' },
+      deps(sdk),
+    );
+    expect(result.pendingQuestion?.text).toBe(
+      'どの並べ方にしますか？ いまは物を 1 つずつ好きな場所に置いているので、並べ方を選ぶと、置いた場所が変わります。',
+    );
+    expect(result.timeline.at(-1)).toMatchObject({
+      kind: 'question',
+      question: result.pendingQuestion,
+    });
+  });
+
   it('ask_user の questions からまとめた質問を出し、形の誤り（見出しの重複）は出し直させる', async () => {
     const part = (label: string) => ({
       label,

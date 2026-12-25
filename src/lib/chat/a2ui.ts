@@ -360,7 +360,7 @@ function photoFrameNote(choices: string[]): string {
 function layoutNote(choices: string[]): string {
   const layouts = choices.map(sampleLayout).filter((layout) => layout !== undefined);
   if (layouts.length === 0) return '';
-  return `\n（選んだ見本の並べ方の layout.type: ${layouts.join('、')}。ユーザーはこの並べ方の見本の絵を見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の物の数・形・色・高さは例なので、この絵に合わせて置く物・景色・LP を変えない。いまの並べ方が manual なら、手で置いた位置が変わることを質問の文で伝えていたときだけ同意とみなして書き出し、伝えていなければ、書き出す前に確かめる。layout.type の値はユーザーに見せない）`;
+  return `\n（選んだ見本の並べ方の layout.type: ${layouts.join('、')}。ユーザーはこの並べ方の見本の絵を見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の物の数・形・色・高さ・距離・広がりは例なので、この絵に合わせて置く物・景色・LP を変えない。layout.type の値はユーザーに見せない）`;
 }
 
 function soundNote(choices: string[]): string {

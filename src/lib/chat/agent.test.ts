@@ -512,6 +512,32 @@ describe('runTurn', () => {
     expect(result.timeline[1]).toEqual({ kind: 'user', text: '順に昇る / もう少し遠くに' });
   });
 
+  it('手で置いた物の並べ方を選ぶ質問には、位置が変わることを足して出す（layout-choice-samples.md の R5）', async () => {
+    const { deps: d } = deps([
+      message([
+        tool('t1', 'ask_user', {
+          text: 'どの並べ方にしますか？',
+          options: [{ label: 'らせん', value: 'layout-spiral' }],
+          multiple: false,
+          allowText: true,
+        }),
+      ]),
+    ]);
+    const config = { ...exampleConfig('aquarium'), layout: { type: 'manual' } as const };
+    const result = await runTurn(
+      project({ config }),
+      { kind: 'text', text: '並べ方を変えたい' },
+      d,
+    );
+    expect(result.pendingQuestion?.text).toBe(
+      'どの並べ方にしますか？ いまは物を 1 つずつ好きな場所に置いているので、並べ方を選ぶと、置いた場所が変わります。',
+    );
+    expect(result.timeline.at(-1)).toMatchObject({
+      kind: 'question',
+      question: result.pendingQuestion,
+    });
+  });
+
   it('聞いて選んだ環境音の回答には、Claude にだけ音の値を添える（sound-choice-samples.md の R5）', async () => {
     const { deps: d, calls } = deps([message([text('音を付けました')])]);
     const record = questionedProject();

@@ -336,6 +336,17 @@ describe('buildQuestionMessages', () => {
       });
     });
 
+    it('見本の無い並べ方（1 つずつ場所を決める）は、同じ格子に文だけで出す', () => {
+      const manual = { label: '1 つずつ場所を決める', value: 'layout-manual' };
+      const [, update] = buildQuestionMessages({ ...question, options: [ring, manual] });
+      const { components } = (update as { updateComponents: { components: { id: string }[] } })
+        .updateComponents;
+      expect(components.find((c) => c.id === 'choices')).toMatchObject({
+        component: 'SampleChoices',
+        options: [{ ...ring, image: '/layouts/ring.jpg' }, manual],
+      });
+    });
+
     it('前置きの無い値・無い型・見本の無い型だけの質問と、まとめた質問は、いままでどおりのチップ', () => {
       const part = {
         label: '並べ方',
@@ -743,7 +754,7 @@ describe('sampleAnswerNote', () => {
 
   it('選んだ見本の並べ方の値を、Claude にだけ伝える文にする（layout-choice-samples.md の R4）', () => {
     expect(sampleAnswerNote([], ['layout-spiral', 'any'])).toBe(
-      '\n（選んだ見本の並べ方の layout.type: spiral。ユーザーはこの並べ方の見本の絵を見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の物の数・形・色・高さは例なので、この絵に合わせて置く物・景色・LP を変えない。いまの並べ方が manual なら、手で置いた位置が変わることを質問の文で伝えていたときだけ同意とみなして書き出し、伝えていなければ、書き出す前に確かめる。layout.type の値はユーザーに見せない）',
+      '\n（選んだ見本の並べ方の layout.type: spiral。ユーザーはこの並べ方の見本の絵を見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の物の数・形・色・高さ・距離・広がりは例なので、この絵に合わせて置く物・景色・LP を変えない。layout.type の値はユーザーに見せない）',
     );
     expect(sampleAnswerNote([], ['spiral', 'layout-shelf', 'layout-manual', 'any'])).toBe('');
   });

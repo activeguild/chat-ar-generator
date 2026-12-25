@@ -28,6 +28,7 @@ import {
 import { assistantText, withHiddenReply } from './assistantText';
 import { editBubble, editMessage, restoreBubble, restoreMessage, unheardEdit } from './edit';
 import { FINISH_CLOSING, NO_MORE_QUESTIONS, resolveAnswer } from './finish';
+import { tellLayoutMove } from './layoutMove';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished, publishedChanges } from './published';
 import { readFirst } from './readFirst';
@@ -257,8 +258,9 @@ export async function runClaudeCodeTurn(
       if (asked) return error(ONE_QUESTION);
       const unread = readFirst(configBefore, record.config);
       if (unread !== null) return error(unread);
-      const question = parseQuestion(randomUUID(), args);
-      if (question === null) return error(BAD_QUESTION);
+      const parsed = parseQuestion(randomUUID(), args);
+      if (parsed === null) return error(BAD_QUESTION);
+      const question = tellLayoutMove(parsed, record.config);
       asked = true;
       record.pendingQuestion = question;
       record.pendingToolUseId = question.id;

@@ -357,10 +357,10 @@ describe('TOOLS', () => {
       'layout- の値は書かない',
       'colors は付けない',
       '絵の青い人が体験する人で、うすい青の向きが最初に見える正面だと、質問の文で伝える',
-      'いまの並べ方が manual なら、手で置いた位置が変わることも必ず同じ質問の文で伝える（伝えていて選ばれたら、もう一度聞かない）',
+      'いまの並べ方が manual なら、置いた場所が変わることは画面が質問の文に自動で足すので、自分では書かない',
       '並べ方を選ぶ質問以外では、value を layout- で始めない',
       '並べ方を言われた・合うものが 1 つに決まるときは、見本を出さない',
-      '物が 1 つだけなら並べ方で見た目が変わらないので',
+      '物が 1 つだけなら並びの違いは出ないので',
       '画像トラッキングには並べ方の型が無いので',
     ]) {
       expect(line).toContain(text);
@@ -2104,6 +2104,17 @@ describe('parseQuestion', () => {
     expect(ask('layout-ring でよいですか', { label: '一周' })).toBeNull();
     expect(ask('どう並べますか', { label: '一周' }, true)).toBeNull();
     expect(ask('どう並べますか', { label: '一周', colors: ['#1D4F8C'] })).toBeNull();
+    // 見本の無い選択肢が混ざっていても、質問の全体で見る
+    const mixed = (other: { label: string; value: string; colors?: string[] }, multiple = false) =>
+      parseQuestion('q', {
+        text: 'どう並べますか',
+        options: [{ label: '一周', value: 'layout-ring' }, other],
+        multiple,
+        allowText: true,
+      });
+    expect(mixed({ label: 'layout-ring 以外', value: 'any' })).toBeNull();
+    expect(mixed({ label: '手で置く', value: 'layout-manual' }, true)).toBeNull();
+    expect(mixed({ label: '青で', value: 'any', colors: ['#1D4F8C'] })).not.toBeNull();
     // 並べ方の見本が付かない質問は、いままでどおり受け付ける
     expect(ask('どれですか', { label: 'layout-ring', value: 'any' })).not.toBeNull();
     expect(ask('どれですか', { label: '手で置く', value: 'layout-manual' }, true)).toMatchObject({

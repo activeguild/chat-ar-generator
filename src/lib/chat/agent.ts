@@ -23,6 +23,7 @@ import {
   restoreMessage,
 } from './edit';
 import { FINISH_CLOSING, NO_MORE_QUESTIONS, resolveAnswer } from './finish';
+import { tellLayoutMove } from './layoutMove';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished, publishedChanges } from './published';
 import { readFirst } from './readFirst';
@@ -490,12 +491,12 @@ export async function runTurn(
           refuse(unread);
           continue;
         }
-        const question: Question | null =
-          questionId === null ? parseQuestion(block.id, block.input) : null;
-        if (question === null) {
+        const parsed = questionId === null ? parseQuestion(block.id, block.input) : null;
+        if (parsed === null) {
           refuse(questionId === null ? BAD_QUESTION : '1 回の返答で出せる質問は 1 つだけです。');
           continue;
         }
+        const question = tellLayoutMove(parsed, record.config);
         questionId = question.id;
         record.pendingQuestion = question;
         record.timeline.push({ kind: 'question', question, answer: null });
