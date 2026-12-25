@@ -17,17 +17,21 @@ export function decoratesPhoto({ ui }: Ar360Config): boolean {
   return showsPhoto(photo) && added;
 }
 
-/** 360 度画像の正面（中央）を、見本の写真の比で切り抜く */
-export function cropFront(image: HTMLImageElement): HTMLCanvasElement {
+/** 360 度画像の正面（画像の中央から右へ turn 度の所）を、見本の写真の比で切り抜く */
+export function cropFront(image: HTMLImageElement, turn = 0): HTMLCanvasElement {
   const { width, height } = SAMPLE_SIZE;
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const h = image.naturalHeight * FRONT;
   const w = (h * width) / height;
-  const x = (image.naturalWidth - w) / 2;
+  const W = image.naturalWidth;
+  const x = ((0.5 + turn / 360) * W - w / 2 + W) % W;
   const y = (image.naturalHeight - h) / 2;
-  canvas.getContext('2d')?.drawImage(image, x, y, w, h, 0, 0, width, height);
+  const g = canvas.getContext('2d');
+  g?.drawImage(image, x, y, w, h, 0, 0, width, height);
+  // 画像の右の端をまたぐ所は、左の端の続きを描く
+  if (x + w > W) g?.drawImage(image, x - W, y, w, h, 0, 0, width, height);
   return canvas;
 }
 

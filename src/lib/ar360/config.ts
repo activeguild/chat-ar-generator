@@ -1,5 +1,6 @@
 import { type ZodErrorMap, ZodIssueCode, z } from 'zod';
-import { SCENE_IDS, type SceneId } from './scenes.ts';
+import { MAX_TURN } from './front.ts';
+import { panoramaFile, SCENE_IDS, type SceneId } from './scenes.ts';
 
 export const OBJECT_SHAPES = [
   'torusKnot',
@@ -61,10 +62,16 @@ export const ImageFile = z
   .string()
   .regex(IMAGE_FILE, 'アップロードした画像の名前（例 image-1.jpg）にしてください');
 
+/** 背景の画像の、正面にする向き。中央から右へ何度か（docs/specs/background-front.md） */
+const BackgroundTurn = z.number().int().min(-MAX_TURN).max(MAX_TURN).optional();
 /** 用意した 360 度画像の背景（docs/specs/scene-background.md） */
-const SceneBackground = z.object({ type: z.literal('scene'), scene: z.enum(SCENE_IDS) }).strict();
+const SceneBackground = z
+  .object({ type: z.literal('scene'), scene: z.enum(SCENE_IDS), turn: BackgroundTurn })
+  .strict();
 
-const ImageBackground = z.object({ type: z.literal('image'), file: ImageFile }).strict();
+const ImageBackground = z
+  .object({ type: z.literal('image'), file: ImageFile, turn: BackgroundTurn })
+  .strict();
 
 export const Position = z.enum(['none', 'top', 'bottom']);
 
@@ -726,6 +733,13 @@ function carriedPickUp(previous: Ar360Config, next: Ar360Config): boolean | unde
   return previous.features.pickUp;
 }
 
+/** 書き忘れた背景の正面の向きを前から引き継ぐか。別の景色・画像に替えた書き出しでは引き継がない */
+function carriedTurn(previous: Ar360Config, next: Ar360Config): number | undefined {
+  const [before, after] = [previous.background, next.background];
+  if (after.turn !== undefined || panoramaFile(before) !== panoramaFile(after)) return undefined;
+  return before.turn;
+}
+
 /** 書き忘れた「全部見つけたときの景色」を前から引き継ぐか。効かない・断られる書き出し（見つけるゲームが OFF・背景と同じ景色）では引き継がない */
 function carriedClearScene(
   previous: Ar360Config,
@@ -767,7 +781,7 @@ function carriedPhotoFrame(
 }
 
 /**
- * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・写真の日付・写真の QR コード・写真の枠・クリアのメッセージ（と、その中のコード）・押したときの演出・登場のしかた・見つける順番・名前を隠す設定・全部見つけたときの景色・手に取って見る設定・環境音を省いていたら前の値を残す（決定 121・156・164・194）。
+ * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・写真の日付・写真の QR コード・写真の枠・クリアのメッセージ（と、その中のコード）・押したときの演出・登場のしかた・見つける順番・名前を隠す設定・全部見つけたときの景色・手に取って見る設定・環境音・背景の正面の向きを省いていたら前の値を残す（決定 121・156・164・194）。
  * set_ar_config は設定を丸ごと置き換えるので、書き忘れると記録や演出が黙って消えるため。
  * 演出を消すときは type "none" を明示させる
  */
@@ -802,6 +816,8 @@ export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar
     const { ambientSound } = previous.features;
     kept = { ...kept, features: { ...kept.features, ambientSound } };
   }
+  const turn = carriedTurn(previous, next);
+  if (turn !== undefined) kept = { ...kept, background: { ...kept.background, turn } };
   const findOrder = carriedFindOrder(previous, next);
   if (findOrder !== undefined) {
     kept = { ...kept, features: { ...kept.features, findOrder } };
@@ -891,6 +907,9 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
     next.features.ambientSound === undefined ? previous.features.ambientSound : undefined;
   const ambientSoundKept = ambientSound !== undefined && ambientSound !== 'none';
   if (ambientSoundKept) kept.push(`features.ambientSound（${ambientSound}）`);
+  const turn = carriedTurn(previous, next);
+  // 前が画像の中央（0）なら、引き継いでも何も変わらないので伝えない
+  if (turn) kept.push(`background.turn（${turn}）`);
   const before = previous.features.ambient;
   // プリセットを変えて引き継がなかった演出（決定 131）。残すつもりだった Claude が書き直せるように伝える
   const droppedAmbient =
@@ -936,6 +955,7 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
       : '',
     pickUpKept ? '手に取って見るのをやめるときは features.pickUp に false を書いてください。' : '',
     ambientSoundKept ? '環境音を消すときは features.ambientSound に "none" を書いてください。' : '',
+    turn ? '画像の中央を正面に戻すときは background.turn に 0 を書いてください。' : '',
   ].join('');
   return `${kept.join('と ')}は書かれていなかったので、前の値を残しました。${howToRemove}${dropped}`;
 }
