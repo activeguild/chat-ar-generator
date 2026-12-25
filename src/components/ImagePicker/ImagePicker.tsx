@@ -1,5 +1,5 @@
 import { Upload } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   IMAGE_MESSAGES,
   LP_IMAGE_LIMITS,
@@ -45,6 +45,12 @@ export function ImagePicker({
   /** 誤りの文と、そのとき選んでいた画像。「元に戻す」などで別の画像に替わったら出さない */
   const [failed, setFailed] = useState<{ value: string | null; text: string } | null>(null);
   const error = failed?.value === value ? failed.text : null;
+  const alert = useRef<HTMLParagraphElement>(null);
+  // 欄が列の下の端にあると、下に足した理由が見えず、送れなかったことに気づけない。
+  // 前の理由がまた出たとき（元に戻すなど）は、押している物がずれるので動かさない
+  useEffect(() => {
+    if (failed !== null) alert.current?.scrollIntoView({ block: 'nearest' });
+  }, [failed]);
   const setError = (text: string) => setFailed({ value, text });
   /** この欄で透明にした画像の名前から引く、元の画像 */
   const [cuts, setCuts] = useState<Map<string, { source: string; all: boolean }>>(new Map());
@@ -160,7 +166,7 @@ export function ImagePicker({
       )}
       <p className={styles.note}>{IMAGE_FIT_NOTE}</p>
       {error !== null && (
-        <p className={styles.error} role="alert">
+        <p ref={alert} className={styles.error} role="alert">
           {error}
         </p>
       )}

@@ -168,8 +168,35 @@ describe('ImagePicker', () => {
     expect(onUpload).toHaveBeenCalledTimes(3);
   });
 
+  it('理由が出たまま、送る前に断ったときも見えるところまで動かす。前の理由がまた出ただけでは動かさない', async () => {
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
+    const picker = (value: string) => (
+      <ImagePicker
+        label="ロゴ"
+        purpose="lp"
+        uploads={cutUploads}
+        value={value}
+        onChange={vi.fn()}
+        onUpload={vi.fn()}
+      />
+    );
+    const { rerender } = render(picker('image-1.png'));
+    const input = screen.getByLabelText('ロゴをアップロード');
+    fireEvent.change(input, { target: { files: [fileOf(100 * MB + 1)] } });
+    expect(scroll).toHaveBeenCalledTimes(1);
+    fireEvent.change(input, { target: { files: [fileOf(10, 'application/pdf')] } });
+    expect(screen.getByRole('alert')).toHaveTextContent('JPEG か PNG の画像を選んでください');
+    expect(scroll).toHaveBeenCalledTimes(2);
+    rerender(picker('image-2.png'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    rerender(picker('image-1.png'));
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(scroll).toHaveBeenCalledTimes(2);
+  });
+
   it('送るのに失敗したら文言を出して、選んでいる画像は変えない', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
     const onChange = vi.fn();
     const onUpload = vi
       .fn()
@@ -191,6 +218,8 @@ describe('ImagePicker', () => {
       '画像は 8192×4096 画素以下にしてください',
     );
     expect(screen.getByRole('alert')).toHaveClass('error');
+    expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });
+    expect(scroll.mock.contexts[0]).toBe(screen.getByRole('alert'));
     await userEvent.upload(input, fileOf(10));
     await vi.waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(

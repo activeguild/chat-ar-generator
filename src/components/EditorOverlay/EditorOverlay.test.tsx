@@ -1801,6 +1801,27 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       expect(shown().lp.blocks).toHaveLength(blocks.length - 1);
     });
 
+    it('LP: 足す部品の見本を触っている間は、元に戻しても行へ飛ばず、キーで一覧の部品を消さない（editor-part-picker.md の R7）', async () => {
+      stubMatchMedia(true);
+      setup();
+      await userEvent.click(screen.getByRole('button', { name: '見出し: 夜の森' }));
+      await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
+      const { length } = editConfig.lp.blocks;
+      expect(shown().lp.blocks).toHaveLength(length + 1);
+      await userEvent.click(screen.getByRole('button', { name: '見本から選ぶ' }));
+      const sample = screen.getByRole('button', { name: '文', pressed: true });
+      act(() => sample.focus());
+      expect(press(sample, DELETE).defaultPrevented).toBe(false);
+      expect(shown().lp.blocks).toHaveLength(length + 1);
+      press(sample, CTRL_Z);
+      expect(shown().lp.blocks).toHaveLength(length);
+      expect(sample).toHaveFocus();
+      await userEvent.click(sample);
+      press(sample, { key: 'Backspace' });
+      press(sample, { key: 'd', ctrlKey: true });
+      expect(shown().lp.blocks).toHaveLength(length);
+    });
+
     it('LP: キャンバスで選んだ文字の部品は、カーソルの有無にかかわらず消さず、複製はできる（R2・R3）', () => {
       stubMatchMedia(true);
       setup();
