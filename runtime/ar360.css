@@ -534,6 +534,63 @@ body.pano video {
 .lp-h-small {
   font-size: 1.15rem;
 }
+/* 見出しの飾り（docs/specs/lp-heading-mark.md）。編集画面のキャンバスで見出しの文字をそのまま書き換えるので、
+   見出しの中に要素を足さず、飾りの線（文字の下に描かれる）と擬似要素だけで描く */
+[class*="lp-hm-"] .intro [class^="lp-h-"] {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.lp-hm-marker .intro [class^="lp-h-"] {
+  text-decoration-line: underline;
+  text-decoration-color: var(--lp-mark);
+  text-decoration-thickness: 0.42em;
+  text-underline-offset: -0.24em;
+  -webkit-text-decoration-skip: none;
+  text-decoration-skip-ink: none;
+}
+.lp-hm-underline .intro [class^="lp-h-"]::after {
+  content: "";
+  display: block;
+  width: 2em;
+  height: max(3px, 0.12em);
+  margin-top: 0.35em;
+  border-radius: 1em;
+  background: var(--lp-mark);
+}
+.lp-align-center.lp-hm-underline .intro [class^="lp-h-"]::after {
+  margin-right: auto;
+  margin-left: auto;
+}
+.lp-hm-rays .intro [class^="lp-h-"] {
+  position: relative;
+  padding: 0 0.85em;
+}
+.lp-hm-rays .intro [class^="lp-h-"]::before,
+.lp-hm-rays .intro [class^="lp-h-"]::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 0.5em);
+  left: 0.26em;
+  width: max(3px, 0.1em);
+  height: 1em;
+  border-radius: 1em;
+  background: var(--lp-mark);
+  transform: rotate(-28deg);
+}
+.lp-hm-rays .intro [class^="lp-h-"]::after {
+  right: 0.26em;
+  left: auto;
+  transform: rotate(28deg);
+}
+/* 広い画面では、線をほかの部品の並ぶ幅（.intro）の外に出し、見出しに使える幅を飾りなしと同じにする */
+@media (min-width: 40rem) {
+  .lp-hm-rays .intro [class^="lp-h-"] {
+    max-width: calc(100% + 1.7em);
+    margin-right: -0.85em;
+    margin-left: -0.85em;
+  }
+}
 .intro p,
 .lp-list {
   margin: 0 0 0.9em;

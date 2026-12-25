@@ -75,3 +75,17 @@ describe('keepLpOmitted（lp-button-motion.md の R7）', () => {
     expect(keepLpOmitted(none, lp())).toEqual({ lp: lp(), notice: '' });
   });
 });
+
+describe('keepLpOmitted（lp-heading-mark.md の R7）', () => {
+  it('省いた書き出しでは前の見出しの飾りを残し、やめ方を伝える。none を書けばやめる', () => {
+    const previous: Lp = { ...lp(), headingMark: 'rays' };
+    expect(keepLpOmitted(previous, lp())).toEqual({
+      lp: previous,
+      notice:
+        'lp.headingMark（rays）は書かれていなかったので、前の値を残しました。見出しの飾りをやめるときは lp.headingMark に "none" を書いてください。',
+    });
+    const none: Lp = { ...lp(), headingMark: 'none' };
+    expect(keepLpOmitted(previous, none)).toEqual({ lp: none, notice: '' });
+    expect(keepLpOmitted(none, lp())).toEqual({ lp: lp(), notice: '' });
+  });
+});

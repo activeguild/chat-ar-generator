@@ -574,6 +574,27 @@ describe('LpInspector', () => {
     }
   });
 
+  it('見出しの飾り: 省略は「なし」で、飾りを選べて「なし」に戻せる（lp-heading-mark.md の R6）', async () => {
+    render(<Harness />);
+    const mark = screen.getByRole('combobox', { name: '見出しの飾り' });
+    expect(mark).toHaveValue('none');
+    expect([...mark.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
+      'なし',
+      '蛍光ペン',
+      '短い下線',
+      '両わきの斜め線',
+    ]);
+    for (const [label, value] of [
+      ['蛍光ペン', 'marker'],
+      ['短い下線', 'underline'],
+      ['両わきの斜め線', 'rays'],
+      ['なし', 'none'],
+    ] as const) {
+      await userEvent.selectOptions(mark, label);
+      expect(latest.lp.headingMark).toBe(value);
+    }
+  });
+
   it('現れ方: 省略は「動きなし」で、動きを選ぶと編集画面では動かないことを添える（lp-entrance.md の R5）', async () => {
     render(<Harness />);
     const entrance = screen.getByRole('combobox', { name: '現れ方' });
