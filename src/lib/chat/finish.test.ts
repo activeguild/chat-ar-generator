@@ -117,6 +117,21 @@ describe('resolveAnswer', () => {
     }
   });
 
+  it('LP の部品の見本を選んで任せたときは、部品の種類と、聞けないときの足し方を Claude にだけ添える（lp-part-choice-samples.md の R4）', () => {
+    const parts = { ...question, options: [{ label: '応募の手順', value: 'lpblock-steps' }] };
+    const answer = { choices: ['lpblock-steps'], text: '3 つで', finish: true as const };
+    const result = resolveAnswer(parts, answer, config);
+    expect(result).toMatchObject({ ok: true, shown: `応募の手順 / 3 つで\n${FINISH_TEXT}` });
+    for (const sent of [
+      'lp.blocks[].type: steps。',
+      '残りを任されて聞けないときは、12 個に収まり、中身のそろっている部品だけを足し',
+      '自由に書いた直しがあれば、そこだけは書かれたとおりにする',
+      FINISH_NOTE,
+    ]) {
+      expect(result).toHaveProperty('sent', expect.stringContaining(sent));
+    }
+  });
+
   it('まとめた質問は、空欄をお任せの行にする。全部空欄なら質問の行は出さない（R2）', () => {
     const one = { ...blank, parts: [{ choices: [], text: '店頭' }, blank], finish: true as const };
     expect(resolveAnswer(bundle, one, config)).toMatchObject({
@@ -151,7 +166,6 @@ describe('resolveAnswer', () => {
       '画像・動画・声は頼まない',
       '足りない事実・素材があるものは入れずに',
       '次の返答で送るためのカードを出すと伝える',
-      '12 個を超えるときは、いまの部品は外さず、12 個に収まる分だけを',
       '同意をもらっていない画像は使わない',
       '環境音',
       '切り替えに同意をもらっていて（この回答での同意も含む）、要る素材も届いているときだけ変える',

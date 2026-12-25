@@ -382,7 +382,16 @@ describe('nextRequests（360 度）', () => {
       type: 'steps',
       steps: ['A', 'B'].map((title) => ({ title, detail: '' })),
     };
-    for (const part of [callout, steps]) expect(make([button, part])).not.toContain(PART);
+    const others: LpBlock[] = [
+      { type: 'faq', questions: [{ question: 'Q', answer: 'A' }] },
+      { type: 'overview', rows: [{ label: '期間', value: '8/1〜8/31' }] },
+      { type: 'photos', photos: [] },
+      { type: 'countdown', label: '開催まで', at: '2026-08-01T10:00', done: '開催中です' },
+      { type: 'lineup', entries: [] },
+    ];
+    for (const part of [callout, steps, ...others]) {
+      expect(make([button, part]), part.type).not.toContain(PART);
+    }
     const texts = (n: number) => Array.from({ length: n }, () => text);
     expect(make([button, ...texts(10)])).toContain(PART);
     expect(make([button, ...texts(11)])).not.toContain(PART);
