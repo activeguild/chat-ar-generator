@@ -318,7 +318,9 @@ describe('TOOLS', () => {
       '（ハート・星・三日月・宝石・コイン・花・矢印・魚・鳥）とドーナツ・結び目も',
     );
     expect(line).toContain('立方体・球・多面体・プレゼント箱・宝箱から選ぶ');
-    expect(line).toContain('形を選ぶ質問以外では、value を shape- で始めない');
+    expect(line).toContain(
+      '形を選ぶ質問（最初のカードの「オブジェクト」を含む）以外では、value を shape- で始めない',
+    );
     expect(line).toContain('合う形が 1 つに決まるときは、聞かずに書き出す');
   });
 
@@ -1943,6 +1945,13 @@ describe('prompt', () => {
     );
   });
 
+  it('最初のカードの「オブジェクト」は、見本の付く形の選択肢で聞かせる（first-card-shape-samples.md の R5）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('見出し「オブジェクト」')) ?? '';
+    expect(line).toContain('4〜6 個入れ、value を shape- に shape の値をつなげたもの');
+    expect(line).toContain('label を形の名前だけにする');
+    expect(line).toContain('複数選択にし、質問文で、絵の色は例であることを伝える');
+  });
+
   it('最初は土台をまとめた質問で聞き、その後は 1 問ずつ聞かせる', () => {
     expect(SYSTEM_PROMPT).toContain(
       '最初の ask_user は、questions で次の 4 問をちょうど 1 問ずつ、この見出しでまとめて聞く（分けたり、別の項目に差し替えたりしない）',
@@ -3039,6 +3048,25 @@ describe('parseQuestion', () => {
         parts: [part('用途'), part('雰囲気')],
       });
       expect(parseQuestion('t', { ...bundle, image: false })?.parts).toHaveLength(2);
+    });
+
+    it('形の見本が付くカードは、どの文に形の値があっても受け付けない（first-card-shape-samples.md の R3）', () => {
+      const ask = (over: object = {}, text = bundle.text, value = 'shape-star') =>
+        parseQuestion('t', {
+          ...bundle,
+          text,
+          questions: [
+            part('用途'),
+            { ...part('オブジェクト'), options: [{ label: '星', value }], ...over },
+          ],
+        });
+      expect(ask()?.parts?.[1]?.options).toEqual([{ label: '星', value: 'shape-star' }]);
+      expect(ask({ options: [{ label: '星（shape-star）', value: 'shape-star' }] })).toBeNull();
+      expect(ask({ text: 'shape-star はどうですか' })).toBeNull();
+      expect(ask({ label: 'shape-の形' })).toBeNull();
+      expect(ask({}, 'shape- から選びます')).toBeNull();
+      // 形の見本が付かないカードは、いままでどおり受け付ける
+      expect(ask({}, 'shape- から選びます', 'star')).toMatchObject({ id: 't' });
     });
 
     it('1 問の質問には parts を付けない', () => {

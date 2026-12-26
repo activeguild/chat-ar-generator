@@ -137,6 +137,7 @@
 | [scene-choice-samples.md](./scene-choice-samples.md) | チャットで背景の景色を選ぶとき、見本の画像を見て選ぶ（360 度） | 確定 |
 | [color-choice-samples.md](./color-choice-samples.md) | チャットで配色を選ぶとき、色の見本を見て選ぶ（360 度・画像トラッキング） | 確定 |
 | [shape-choice-samples.md](./shape-choice-samples.md) | チャットで置く物の形を選ぶとき、形の見本の画像を見て選ぶ（360 度・画像トラッキング） | 確定 |
+| [first-card-shape-samples.md](./first-card-shape-samples.md) | 最初の質問のカードで、浮かべる物の形を見本の絵から選ぶ（360 度・画像トラッキング） | 確定 |
 | [image-tracking-start-trouble.md](./image-tracking-start-trouble.md) | 画像トラッキングを始められないとき、理由に合う案内と次に押せるボタンを出す | 確定 |
 | [lp-season-themes.md](./lp-season-themes.md) | LP の見た目のセットに、お正月・夏祭り・紅葉など季節・行事のものを足す（360 度・画像トラッキング） | 確定 |
 | [look-choice-samples.md](./look-choice-samples.md) | チャットで LP の雰囲気を選ぶとき、見た目のセットの見本を見て選ぶ（360 度・画像トラッキング） | 確定 |
