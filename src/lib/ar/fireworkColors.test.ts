@@ -10,6 +10,8 @@ import {
   parseAr360Config,
 } from '../ar360/config';
 import { previewConfig, sameConfig } from '../ar360/editing';
+import { applyPalette, PALETTES } from '../ar360/palettes';
+import { applySeason, SEASONS } from '../ar360/seasons';
 import { changeSummary } from '../chat/changes';
 import { keepPartFeatures } from '../chat/partFeatures';
 import { SYSTEM_PROMPT } from '../chat/prompt';
@@ -162,6 +164,21 @@ describe('花火の色（docs/specs/firework-colors.md）', () => {
       FIREWORK_COLORS_DESCRIPTION,
     );
     expect(FIREWORK_COLORS_DESCRIPTION).toContain('7 色に戻すときは [] を書く');
-    expect(SYSTEM_PROMPT).toContain('花火の色（features.fireworkColors）');
+    expect(SYSTEM_PROMPT).toMatch(
+      /- 花火の色（features\.fireworkColors）: .*会社やチーム・推しの色、紅白.*形・大きさ・数は選べない/,
+    );
+    expect(SYSTEM_PROMPT).toMatch(
+      /- 花火の色（features\.fireworkColors）は、360 度と同じ決まりで 1〜3 色/,
+    );
+  });
+
+  it('配色・季節・行事を選んでも、花火の色は変わらない（やらないこと）', () => {
+    for (const config of [sky(RED_WHITE), poster(RED_WHITE)]) {
+      const changed = [
+        ...PALETTES.map((palette) => applyPalette(config, palette)),
+        ...SEASONS.map((season) => applySeason(config, season)),
+      ];
+      for (const { features } of changed) expect(features.fireworkColors).toEqual(RED_WHITE);
+    }
   });
 });
