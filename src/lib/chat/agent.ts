@@ -22,13 +22,13 @@ import {
   restoreBubble,
   restoreMessage,
 } from './edit';
-import { FINISH_CLOSING, NO_MORE_QUESTIONS, resolveAnswer } from './finish';
+import { closingText, refuseQuestion, resolveAnswer } from './finish';
 import { tellLayoutMove } from './layoutMove';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished, publishedChanges } from './published';
 import { readFirst } from './readFirst';
 import { setConfig } from './setConfig';
-import { isStartMessage, missedStart, REFUSAL_MESSAGE, startTexts } from './start';
+import { isStartMessage, makesFromIdea, missedStart, REFUSAL_MESSAGE, startTexts } from './start';
 import {
   ASK_USER,
   BAD_QUESTION,
@@ -95,6 +95,11 @@ export type AgentDeps = {
 export class TurnInputError extends Error {}
 
 export const UNANSWERED = '（ユーザーはこの質問には答えず、次のメッセージを送りました）';
+/**
+ * 書いた文から作りきる返答が、書き出しに失敗したまま文で終わったときに、その文の後に置く文。
+ * 続きが画像の添付なら用途を聞くので、質問してよいかは書かない
+ */
+export const UNMADE_NOTE = '（AR はまだ書き出せていません）';
 /** 断られた発言の代わりに会話に置く文（ツールの呼び出しの前にあった発言は、消すと会話の形が崩れる） */
 export const WITHDRAWN = '（ユーザーはこの発言を取り消しました）';
 
@@ -143,11 +148,15 @@ export function uploadNotice(image: UploadedImage): string {
  * 画像のカードからアップロードしたときの、Claude への回答。360 度背景のカードでは 2:1 かどうかも伝え、
  * 2:1 でなければ同意を得るまで使わせない（「ゆがむ」と伝えた直後に「使って」と指示すると、指示のほうに従われる）
  */
-export function uploadAnswer(image: UploadedImage, purpose: UploadPurpose): string {
+export function uploadAnswer(
+  image: UploadedImage,
+  purpose: UploadPurpose,
+  finishing = false,
+): string {
   const { file, width, height } = image;
   const head = `画像がアップロードされました（ファイル名 ${file}、${width}×${height}）。`;
   const use = `この質問の用途に、file に "${file}" を指定して使ってください。`;
-  if (purpose === 'target') return `${head}${colorsNote(image)}${targetNote(image)}`;
+  if (purpose === 'target') return `${head}${colorsNote(image)}${targetNote(image, finishing)}`;
   const photo = '押すと出る説明の写真なら、file ではなく info の photo に指定します。';
   if (purpose !== 'background')
     return `${head}${use}${photo}${colorsNote(image)}${edgeNote(image)}`;
@@ -156,10 +165,13 @@ export function uploadAnswer(image: UploadedImage, purpose: UploadPurpose): stri
 }
 
 /** かざす画像のカードの回答の後半。模様が少ない画像は、使えなくはしないが、確かめてもらう（R5） */
-function targetNote(image: UploadedImage): string {
+function targetNote(image: UploadedImage, finishing: boolean): string {
   const use = `かざす画像として認識用のデータを作りました。set_image_tracking_config の target の file に "${image.file}" を指定してください。`;
   const features = image.target?.features ?? 0;
   if (features >= LOW_DETAIL_FEATURES) return use;
+  if (finishing) {
+    return `${use}ただし、模様が少なく、認識しにくいかもしれません。聞かずにこのまま使い、仕上がりと一緒に、認識しにくいかもしれないので公開の前にスマホで確かめてほしいことと、別の画像に替えられることを伝えてください。`;
+  }
   return `${use}ただし、模様が少なく、認識しにくいかもしれません。このことをユーザーに伝え、別の画像にするか、このまま使ってスマホで確かめるかを ask_user で選んでもらってください（このまま使ってもよい）。`;
 }
 
@@ -250,7 +262,11 @@ function userBlocks(record: ProjectRecord, input: TurnInput): BetaContentBlockPa
         const question = imageQuestionFor(record, questionId);
         const bubble = uploadBubble(image);
         record.timeline.push({ kind: 'user', text: bubble });
-        return takePending(record, uploadAnswer(image, cardPurpose(question)), bubble);
+        return takePending(
+          record,
+          uploadAnswer(image, cardPurpose(question), record.finishing),
+          bubble,
+        );
       }
       record.timeline.push({ kind: 'notice', text: uploadNotice(image) });
       return [...takePending(record, UNANSWERED), { type: 'text', text: uploadMessage(image) }];
@@ -286,6 +302,15 @@ function mergeTarget(record: ProjectRecord) {
   return last?.role === 'user' ? last : undefined;
 }
 
+/** 失敗した送信の中で、書き出しに失敗したまま Claude が文で答えた所（UNMADE_NOTE のある発言。無ければ -1） */
+function answeredAt(record: ProjectRecord): number {
+  return record.history.findLastIndex(
+    ({ role, content }) =>
+      role === 'user' &&
+      (content as BetaContentBlockParam[]).some((b) => b.type === 'text' && b.text === UNMADE_NOTE),
+  );
+}
+
 /** この送信の発言を会話に足す。まとめる先（mergeTarget）があればそこへ、無ければ新しい発言として足す */
 function appendUser(record: ProjectRecord, blocks: BetaContentBlockParam[]): void {
   const last = mergeTarget(record);
@@ -298,9 +323,13 @@ function appendUser(record: ProjectRecord, blocks: BetaContentBlockParam[]): voi
   record.history.push({ role: 'user', content: blocks });
 }
 
-/** この送信の返答では質問させないか。再送では、失敗した送信のときのまま続ける（docs/specs/chat-leave-rest.md の R5） */
+/**
+ * この送信の返答では質問させないか。record は送信を入れる前のプロジェクト（「残りはお任せ」・書いた文から作りきる）。
+ * 再送では、失敗した送信のときのまま続ける（docs/specs/chat-leave-rest.md の R5・start-from-idea.md の R5）
+ */
 export function isFinishing(record: ProjectRecord, input: TurnInput): boolean | undefined {
   if (input.kind === 'retry') return record.finishing;
+  if (makesFromIdea(record, input)) return true;
   return input.kind === 'answer' ? input.finish : undefined;
 }
 
@@ -354,13 +383,14 @@ function dropRefused(record: ProjectRecord, start: SendStart, kept: boolean): vo
   const { from, answerId } = start;
   const uploadNotes = new Set(record.uploads.map(uploadMessage));
   const ours = (text: string) =>
-    uploadNotes.has(text) || isStartMessage(text) || isEditMessage(text);
+    uploadNotes.has(text) || isStartMessage(text) || isEditMessage(text) || text === UNMADE_NOTE;
   // 画像・動画・声のカードへのアップロードは、保存済みで用途も決まっているので、答えとして残す
   const uploaded = new Set<unknown>([
     ...record.uploads.flatMap((u) => [
       uploadAnswer(u, 'lp'),
       uploadAnswer(u, 'background'),
       uploadAnswer(u, 'target'),
+      uploadAnswer(u, 'target', true),
     ]),
     ...record.media.map(mediaAnswer),
   ]);
@@ -414,15 +444,19 @@ export async function runTurn(
 ): Promise<ProjectRecord> {
   const record = structuredClone(original);
   // 失敗した送信の続き（再送や、続けて送った発言）は、同じ送信として最初の位置を使い続ける
-  if (!(record.needsRetry && record.sendStart)) {
+  if (record.needsRetry && record.sendStart) {
+    // ただし、Claude が文で答えた後の新しい発言は、断られても、読み終えたその前の発言まで外さない
+    const at = input.kind === 'retry' ? -1 : answeredAt(record);
+    if (at > record.sendStart.from) record.sendStart = { from: at, answerId: null };
+  } else {
     // appendUser と同じ決まりで、この送信の発言が前の発言にまとめて入るかを決める
     const from = mergeTarget(record) ? record.history.length - 1 : record.history.length;
     record.sendStart = { from, answerId: record.pendingToolUseId };
   }
   const start = record.sendStart;
   const missed = missedStart(record, input, record.history.length > 0);
+  record.finishing = isFinishing(original, input);
   const blocks = userBlocks(record, input);
-  record.finishing = isFinishing(record, input);
   appendUser(record, missed === null ? blocks : [...textBlocks(missed), ...blocks]);
   await deps.checkpoint?.({ ...record, needsRetry: true });
   record.needsRetry = false;
@@ -430,7 +464,9 @@ export async function runTurn(
   const timelineFrom = record.timeline.length;
   // 成功で終わる回だけ、書き出していれば最後の発言に印を付ける
   const succeed = () => {
-    if (declined) record.timeline.push({ kind: 'assistant', text: FINISH_CLOSING });
+    if (declined) {
+      record.timeline.push({ kind: 'assistant', text: closingText(record.timeline) });
+    }
     record.timeline = withHiddenReply(
       record.timeline,
       timelineFrom,
@@ -506,8 +542,11 @@ export async function runTurn(
       if (block.name === ASK_USER) {
         const refuse = (content: string) =>
           results.push({ type: 'tool_result', tool_use_id: block.id, is_error: true, content });
-        if (record.finishing) {
-          refuse(NO_MORE_QUESTIONS);
+        const parsed = questionId === null ? parseQuestion(block.id, block.input) : null;
+        const barred =
+          record.finishing && questionId === null ? refuseQuestion(record, parsed) : null;
+        if (barred !== null) {
+          refuse(barred);
           declined = true;
           continue;
         }
@@ -518,13 +557,13 @@ export async function runTurn(
           if (unreadFailure) askedOnFailure = true;
           continue;
         }
-        const parsed = questionId === null ? parseQuestion(block.id, block.input) : null;
         if (parsed === null) {
           refuse(questionId === null ? BAD_QUESTION : '1 回の返答で出せる質問は 1 つだけです。');
           continue;
         }
         const question = tellLayoutMove(parsed, record.config);
         questionId = question.id;
+        declined = false;
         record.pendingQuestion = question;
         record.timeline.push({ kind: 'question', question, answer: null });
         continue;
@@ -547,11 +586,19 @@ export async function runTurn(
     if (results.length === 0) {
       const published = record.publishedVersion > publishedBefore;
       // 質問を断った回は、断る前の文を仕上がりの説明とは数えない。書き出しの誤りが残っていれば失敗にする
-      const unfixed = configFailed && (declined || (askedOnFailure && unexplained));
+      // 書いた文から作りきる返答では、書き出せていないのに「作りました」という文で終わっても失敗にする
+      const unmade =
+        record.finishing === true && record.config === null && (declined || configFailed);
+      const unfixed = unmade || (configFailed && (declined || (askedOnFailure && unexplained)));
       if (!unfixed && (declined || published || wrote)) {
         // 思考だけ・空白だけの返答は、会話に残すと次の依頼を API が受け付けない
         if (kept && !said) record.history.pop();
         return succeed();
+      }
+      if (unmade && said) {
+        // 画面に出た文は会話に残し、続きの文で答えても通じるようにする（最後が Claude の発言だと再送を API が受け付けない）
+        record.history.push({ role: 'user', content: textBlocks([UNMADE_NOTE]) });
+        return failTurn(record, MESSAGES.failed);
       }
       // 文も質問も書き出しも無いまま終わった。空の返答は会話から外し、同じ依頼を再送できるようにする
       if (kept) record.history.pop();

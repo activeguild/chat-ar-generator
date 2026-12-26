@@ -27,13 +27,13 @@ import {
 } from './agent';
 import { assistantText, withHiddenReply } from './assistantText';
 import { editBubble, editMessage, restoreBubble, restoreMessage, unheardEdit } from './edit';
-import { FINISH_CLOSING, NO_MORE_QUESTIONS, resolveAnswer } from './finish';
+import { closingText, refuseQuestion, resolveAnswer } from './finish';
 import { tellLayoutMove } from './layoutMove';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished, publishedChanges } from './published';
 import { readFirst } from './readFirst';
 import { type ConfigTool, setConfig } from './setConfig';
-import { heardStart, missedStart, startTexts } from './start';
+import { fromIdea, heardStart, missedStart, startTexts } from './start';
 import {
   ASK_USER,
   BAD_QUESTION,
@@ -71,6 +71,11 @@ export const CLAUDE_CODE_TOOLS = {
   setArConfig: `mcp__${SERVER}__${SET_AR_CONFIG}`,
   setImageTrackingConfig: `mcp__${SERVER}__${SET_IMAGE_TRACKING_CONFIG}`,
 } as const;
+
+const CONFIG_TOOLS = new Set<string>([
+  CLAUDE_CODE_TOOLS.setArConfig,
+  CLAUDE_CODE_TOOLS.setImageTrackingConfig,
+]);
 
 export const CLAUDE_CODE_PROMPT = `${SYSTEM_PROMPT}
 
@@ -150,7 +155,7 @@ function promptFor(record: ProjectRecord, input: TurnInput): string {
         const bubble = uploadBubble(image);
         record.timeline.push({ kind: 'user', text: bubble });
         closeQuestion(record, bubble);
-        return answerPrompt(question, uploadAnswer(image, cardPurpose(question)));
+        return answerPrompt(question, uploadAnswer(image, cardPurpose(question), record.finishing));
       }
       record.timeline.push({ kind: 'notice', text: uploadNotice(image) });
       return `${skipNote(record)}${uploadMessage(image)}`;
@@ -187,6 +192,15 @@ function lostEdit(record: ProjectRecord, input: TurnInput): string | null {
   return unheardEdit(record.retryPrompt, record.config, record.publishedVersion);
 }
 
+/**
+ * 書いた文から始めて、まだ書き出す前に失敗した送信を「再送」せずに文を送ると、送った画像のことが Claude に届かず、
+ * かざす画像は頼み直すこともできない（start-from-idea.md の R10）。その送信の内容（始める文も含む）を前に付ける
+ */
+function lostMaking(record: ProjectRecord, input: TurnInput): string | null {
+  const unsent = record.needsRetry && input.kind === 'text';
+  return unsent && record.config === null && fromIdea(record) ? record.retryPrompt : null;
+}
+
 function failTurn(record: ProjectRecord, text: string): ProjectRecord {
   record.timeline.push({ kind: 'error', text });
   record.needsRetry = true;
@@ -203,11 +217,13 @@ export async function runClaudeCodeTurn(
   deps: ClaudeCodeDeps,
 ): Promise<ProjectRecord> {
   const record = structuredClone(original);
+  record.finishing = isFinishing(original, input);
   const sent = promptFor(record, input);
-  record.finishing = isFinishing(record, input);
   // 編集の知らせの吹き出しも数えるので、promptFor の後で見る
   const missed =
-    missedStart(record, input, heardStart(record))?.join('\n\n') ?? lostEdit(record, input);
+    lostMaking(record, input) ??
+    missedStart(record, input, heardStart(record))?.join('\n\n') ??
+    lostEdit(record, input);
   const prompt = missed === null ? sent : `${missed}\n\n${sent}`;
   record.retryPrompt = prompt;
   await deps.checkpoint?.({ ...record, needsRetry: true });
@@ -216,7 +232,9 @@ export async function runClaudeCodeTurn(
   const timelineFrom = record.timeline.length;
   // 成功で終わる回だけ、書き出していれば最後の発言に印を付ける
   const succeed = () => {
-    if (declined) record.timeline.push({ kind: 'assistant', text: FINISH_CLOSING });
+    if (declined) {
+      record.timeline.push({ kind: 'assistant', text: closingText(record.timeline) });
+    }
     record.timeline = withHiddenReply(
       record.timeline,
       timelineFrom,
@@ -257,20 +275,22 @@ export async function runClaudeCodeTurn(
     TOOLS[0]?.description as string,
     QuestionInput.shape,
     async (args) => {
-      if (record.finishing) {
-        declined = true;
-        return error(NO_MORE_QUESTIONS);
-      }
       if (asked) return error(ONE_QUESTION);
+      const parsed = parseQuestion(randomUUID(), args);
+      const barred = record.finishing ? refuseQuestion(record, parsed) : null;
+      if (barred !== null) {
+        declined = true;
+        return error(barred);
+      }
       const unread = readFirst(configBefore, record.config, unreadFailure);
       if (unread !== null) {
         if (unreadFailure) askedOnFailure = true;
         return error(unread);
       }
-      const parsed = parseQuestion(randomUUID(), args);
       if (parsed === null) return error(BAD_QUESTION);
       const question = tellLayoutMove(parsed, record.config);
       asked = true;
+      declined = false;
       record.pendingQuestion = question;
       record.pendingToolUseId = question.id;
       record.timeline.push({ kind: 'question', question, answer: null });
@@ -314,6 +334,8 @@ export async function runClaudeCodeTurn(
     configTool(SET_IMAGE_TRACKING_CONFIG),
   );
 
+  // 書き出しのツールを呼んだ。形の合わない入力は SDK が断ってツールの処理に届かないので、返答の中身で見る
+  let tried = false;
   let crashed = false;
   let authFailed = false;
   let failed = false;
@@ -388,6 +410,11 @@ export async function runClaudeCodeTurn(
         }
         replyId = id;
         calls.set(id, maxUsage(calls.get(id) ?? EMPTY_USAGE, usageFromApi(usage)));
+        if (
+          message.message.content.some((b) => b.type === 'tool_use' && CONFIG_TOOLS.has(b.name))
+        ) {
+          tried = true;
+        }
         const { said, hidden: hid, shown } = assistantText(message.message.content);
         if (shown.length > 0) record.timeline.push({ kind: 'assistant', text: shown });
         if (said) wrote = true;
@@ -425,7 +452,9 @@ export async function runClaudeCodeTurn(
   // 質問を断った回は、断る前の文を仕上がりの説明とは数えない。形の合わない書き出しは SDK が断り、ここには
   // 誤りが届かないので、何も書き出せていなければ失敗にする（再送は、答えと指示を丸ごと送り直す）
   const published = record.publishedVersion > publishedBefore;
-  const unfixed = configFailed && (declined || (askedOnFailure && unexplained));
+  // 書いた文から作りきる返答では、書き出せていないのに「作りました」という文で終わっても失敗にする
+  const unmade = record.finishing === true && record.config === null && (tried || configFailed);
+  const unfixed = unmade || (configFailed && (declined || (askedOnFailure && unexplained)));
   if (!unfixed && (published || (wrote && !declined))) return succeed();
   // 文も質問も書き出しも無いまま終わった
   return failTurn(record, MESSAGES.failed);
