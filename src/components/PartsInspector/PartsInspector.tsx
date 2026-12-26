@@ -194,7 +194,9 @@ export function PartsInspector({
         <AmbientFields
           ambient={config.features.ambient}
           errorsAt={errorsAt}
-          onChange={(ambient) => onChange({ ...config, features: { ...config.features, ambient } })}
+          onChange={(ambient, separate) =>
+            onChange({ ...config, features: { ...config.features, ambient } }, separate)
+          }
         />
         <TapFields
           tap={config.features.tap ?? { type: 'none' }}
