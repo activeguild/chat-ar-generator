@@ -794,14 +794,17 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       expect(await ui()).toEqual(['none', 'none', 'none', false]);
     });
 
-    it('R3: OFF の間に自分で選び直した物は、戻さない', async () => {
+    it.each([
+      ['すぐに', 0],
+      ['間を空けて', 2000],
+    ])('R3: OFF の間に自分で%s選び直した物は、戻さない', async (_, ms) => {
       const { tick } = await start();
       await toggle('花火');
       await open('体験中の UI');
       const sound = () => screen.getByRole('combobox', { name: '音のボタン' });
       await userEvent.selectOptions(sound(), 'top');
       expect(screen.getByText('確定する前に直してください')).toBeInTheDocument();
-      tick(2000);
+      tick(ms);
       await userEvent.selectOptions(sound(), 'none');
       await open('機能');
       await toggle('花火');

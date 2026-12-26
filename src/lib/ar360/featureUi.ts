@@ -45,3 +45,15 @@ export function settleUi(steps: Ar360Config[], next: Ar360Config): Ar360Config {
   }
   return { ...next, ui };
 }
+
+/**
+ * 機能が無いのに、音のボタン・見つけた数を選び直したか。取り消しの 1 回分に必ず残す
+ * （すぐに選び直した分とまとめて消えると、settleUi が選び直したことに気づけない）。
+ * 照準は ON/OFF なので、もともとまとまらない
+ */
+export function choosesUnusable(now: Ar360Config, next: Ar360Config): boolean {
+  return (
+    (!hasSound(now) && now.ui.sound !== next.ui.sound) ||
+    (!isGame(now) && now.ui.counter !== next.ui.counter)
+  );
+}

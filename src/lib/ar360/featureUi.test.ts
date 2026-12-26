@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
 import type { Ar360Config } from './config';
 import { draftErrors } from './editing';
-import { settleUi } from './featureUi';
+import { choosesUnusable, settleUi } from './featureUi';
 
 type Features = Ar360Config['features'];
 type Ui = Ar360Config['ui'];
@@ -126,5 +126,23 @@ describe('settleUi（docs/specs/editor-feature-off.md）', () => {
     expect(errorsOf(after)).toEqual([
       'features.completion: クリアのメッセージは見つけるゲームを ON にしたときだけ出せます',
     ]);
+  });
+});
+
+describe('choosesUnusable', () => {
+  it.each<[string, Partial<Features>, Partial<Ui>, boolean]>([
+    ['音が無いのに音のボタンを選んだ', { findGame: true }, { sound: 'top' }, true],
+    [
+      '見つけるゲームが OFF なのに見つけた数を選んだ',
+      { fireworks: true },
+      { counter: 'top' },
+      true,
+    ],
+    ['音があって音のボタンを選んだ', { fireworks: true }, { sound: 'top' }, false],
+    ['見つけるゲームが ON で見つけた数を選んだ', { findGame: true }, { counter: 'top' }, false],
+    ['関わらない物を選んだ', {}, { compass: 'top' }, false],
+  ])('%s', (_, features, ui, expected) => {
+    const now = configOf(features, {});
+    expect(choosesUnusable(now, on(now, {}, ui))).toBe(expected);
   });
 });
