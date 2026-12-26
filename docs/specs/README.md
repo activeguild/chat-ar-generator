@@ -204,6 +204,7 @@
 | [lp-lineup-badge.md](./lp-lineup-badge.md) | LP の「紹介の一覧」の 1 件ごとに、「数量限定」「売り切れ」などの印を付ける（360 度・画像トラッキング） | 確定 |
 | [lp-stats.md](./lp-stats.md) | LP（開始画面）に、実績などの数字を大きく見せる「数字」を置く（360 度・画像トラッキング） | 確定 |
 | [lp-compare.md](./lp-compare.md) | LP（開始画面）に、境目を動かして 2 枚の写真を見比べる「見比べる写真」を置く（360 度・画像トラッキング） | 確定 |
+| [lp-voices.md](./lp-voices.md) | LP（開始画面）に、体験した人・使った人の感想を並べる「お客様の声」を置く（360 度・画像トラッキング） | 確定 |
 | [ar360-tap-sound.md](./ar360-tap-sound.md) | 360 度の体験で、物を押すと音が鳴るようにする | 確定 |
 | [image-formats.md](./image-formats.md) | WebP・AVIF・HEIC の画像も、選ぶ・落とすだけで使えるようにする（360 度・画像トラッキング） | 確定 |
 | [light-photos.md](./light-photos.md) | LP・部品に使う写真を送るとき、自動で軽くする（360 度・画像トラッキング） | 確定 |

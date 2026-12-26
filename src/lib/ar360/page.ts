@@ -435,6 +435,13 @@ function blockHtml(
         )
         .join('')}</ul>`;
     }
+    case 'voices':
+      return `<ul class="lp-voices" role="list">${block.voices
+        .map(({ text, by }) => {
+          const who = by.trim() === '' ? '' : `<span>${escapeHtml(by)}</span>`;
+          return `<li><blockquote>${escapeHtml(text)}</blockquote>${who}</li>`;
+        })
+        .join('')}</ul>`;
     // step を書くと、iPhone の読み上げのスワイプがその幅でしか動かない（省くと 5% ほど）。
     // 境目は lp-compare.js が動かす。名前は画像の代わりの文で読まれるので、2 回読ませない
     case 'compare': {
