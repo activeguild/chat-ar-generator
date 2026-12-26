@@ -292,9 +292,13 @@ export function dateNotes(source: string, now: number, years: number[] = []): st
     const written = all[i] as Written;
     const { year, month, date, weekday } = written;
     if (vague && year === null && exists(LEAP_YEAR, month, date)) return [];
-    // 始まりに年が書いてある期間の終わりは、その年から決まる
+    // 始まりに年が書いてある期間の終わりは、その年から決まる。改行を挟むと、別の話（「12月20日は休み」）のことがある
     const start = written.ranged ? all[i - 1] : undefined;
-    const settled = start !== undefined && start.year !== null && !isStray(start);
+    const settled =
+      start !== undefined &&
+      start.year !== null &&
+      !isStray(start) &&
+      !text.slice(start.end, written.start).includes('\n');
     if (weekday !== undefined && (year === null || isStray(written))) {
       // 同じ文の年とは別の年の日付（ほかの文にある年・昔の開店の日と並べた今回の日）かもしれない。
       // 1 年後の同じ日とも比べるのは、昔の日付だけと並べた文のとき
@@ -317,6 +321,12 @@ export function dateNotes(source: string, now: number, years: number[] = []): st
   return [...new Set(notes)];
 }
 
+/** 年の無い「2月29日」は、どの年か決められないので、うるう年でも平年でもその日より後の 3月1日 として見る */
+const withoutLeapDay = (written: Written): Written =>
+  written.year === null && written.month === 2 && written.date === 29
+    ? { ...written, month: 3, date: 1, weekday: undefined }
+    : written;
+
 /** 開催概要の 1 行が、終わった催しのままかもしれないか。読み切れない書き方では、知らせない */
 function isOver(label: string, value: string, today: Day, years: number[]): boolean {
   const item = textOf(label).replace(/\s/g, '');
@@ -324,7 +334,7 @@ function isOver(label: string, value: string, today: Day, years: number[]): bool
   const text = textOf(value);
   const all = readWritten(text);
   const rest = restOf(text, all);
-  const read = resolve(all, today);
+  const read = resolve(all.map(withoutLeapDay), today);
   const days = read.flat();
   if (
     days.length === 0 ||
