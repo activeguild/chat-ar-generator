@@ -445,12 +445,16 @@ function buildAmbient() {
   if (ambient) scene.add(ambient.object);
 }
 
-// 矢印キーで動かした後の state を待って、描かずに飛ばしたコマ数。待っていなければ null。
-// 描画が重い端末でキーを押し続けると、キーと描画が先に回されて message が届かず、離すまで物が止まって見える
+// 矢印キーを押し続けている間、動かした後の state を待って、描かずに飛ばしたコマ数。待っていなければ null。
+// 描画が重い端末では、キーと描画が先に回されて message が届かず、離すまで物が止まって見える
 let skipped = null;
 const MAX_SKIPPED = 10;
 window.addEventListener('keydown', (e) => {
-  if (e.repeat && e.key.startsWith('Arrow') && facing !== null) skipped ??= 0;
+  // defaultPrevented は、チャット画面が動かすキーとして受けた印
+  if (e.repeat && e.defaultPrevented && e.key.startsWith('Arrow')) skipped ??= 0;
+});
+window.addEventListener('keyup', () => {
+  skipped = null;
 });
 
 window.addEventListener('message', (event) => {
@@ -506,11 +510,11 @@ function tellFacing() {
 // THREE.Clock は three 0.187 で非推奨になり、作るたびに警告を出すため performance.now() で測る
 let last = performance.now();
 renderer.setAnimationLoop(() => {
+  // 上限まで待っても届かなければ（範囲の端で動かないなど）、届くかキーを離すまで、もう待たない
   if (skipped !== null && skipped < MAX_SKIPPED) {
     skipped += 1;
     return;
   }
-  skipped = null;
   const now = performance.now();
   // タブが裏にあった間の時間で粒が一気に動かないよう、1 フレームの進みを抑える
   ambient?.update(Math.min((now - last) / 1000, 0.05));
