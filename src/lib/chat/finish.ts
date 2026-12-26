@@ -1,6 +1,6 @@
 import type { ArConfig } from '../ar/config';
 import type { Question } from '../projects/types';
-import { ANSWER_MESSAGES, type Answer, formatAnswer, sampleAnswerNote } from './a2ui';
+import { ANSWER_MESSAGES, type Answer, answerNote, formatAnswer } from './a2ui';
 import { layoutMoveNote } from './layoutMove';
 
 /** 「残りはお任せで仕上げる」を押したときの、吹き出しと質問の回答に出す文（docs/specs/chat-leave-rest.md） */
@@ -43,9 +43,7 @@ export function resolveAnswer(
   config: ArConfig | null,
 ): ResolvedAnswer {
   const formatted = formatAnswer(question, answer);
-  const note =
-    sampleAnswerNote(question.options, answer.choices) +
-    layoutMoveNote(question, answer.choices, config);
+  const note = answerNote(question, answer) + layoutMoveNote(question, answer.choices, config);
   if (answer.finish !== true) {
     if (!formatted.ok) return formatted;
     return { ok: true, shown: formatted.text, sent: formatted.text + note };

@@ -6,6 +6,8 @@ import type { Question, QuestionPart } from '../projects/types';
 import {
   ANSWER_MESSAGES,
   answerFromAction,
+  answerNote,
+  BASIC_CATALOG_ID,
   buildQuestionMessages,
   formatAnswer,
   MAX_ANSWER_TEXT,
@@ -713,12 +715,10 @@ describe('buildQuestionMessages', () => {
       });
     });
 
-    it('前置きの無い値・置けない形の値だけの質問と、まとめた質問は、いままでどおりのチップ', () => {
-      const part = { label: '形', text: 'どれ', options: [star], multiple: false, allowText: true };
+    it('前置きの無い値・置けない形の値だけの質問は、いままでどおりのチップ', () => {
       for (const q of [
         { ...question, options: [{ ...star, value: 'star' }] },
         { ...question, options: [{ ...star, value: 'shape-tree' }] },
-        { ...question, options: [], allowText: false, parts: [part, { ...part, label: '色' }] },
       ]) {
         const text = JSON.stringify(buildQuestionMessages(q));
         expect(text).toContain('"component":"ChoicePicker"');
@@ -1280,6 +1280,81 @@ describe('まとめた質問', () => {
       part('機能', { multiple: true, options: [] }),
     ],
   };
+
+  describe('形の見本（first-card-shape-samples.md）', () => {
+    const star = { label: '星', value: 'shape-star' };
+    const photo = { label: '商品の写真', value: 'photo' };
+    const snow = { label: '雪', value: 'particle-snow' };
+    const objects = part('オブジェクト', { options: [star, photo, snow], multiple: true });
+    const withShapes: Question = { ...bundle, parts: [part('用途'), objects] };
+    const parse = (q: Question) => {
+      const [create, update] = buildQuestionMessages(q) as unknown as [
+        { createSurface: { catalogId: string } },
+        { updateComponents: { components: { id: string; [key: string]: unknown }[] } },
+      ];
+      return { catalogId: create.createSurface.catalogId, ...update.updateComponents };
+    };
+
+    it('形の選択肢がある質問だけを見本つきにし、形だけに絵を付ける（R1・R2）', () => {
+      const { catalogId, components } = parse(withShapes);
+      expect(catalogId).toBe(SAMPLE_CHOICES_CATALOG_ID);
+      expect(components.find((c) => c.id === 'choices0')).toMatchObject({
+        component: 'ChoicePicker',
+        value: { '@path': '/parts/0/choices' },
+      });
+      expect(components.find((c) => c.id === 'choices1')).toEqual({
+        id: 'choices1',
+        component: 'SampleChoices',
+        options: [{ ...star, image: '/shapes/star.jpg' }, photo, snow],
+        multiple: true,
+        value: { '@path': '/parts/1/choices' },
+      });
+      expect(components.find((c) => c.id === 'part1')).toMatchObject({
+        children: ['label1', 'text1', 'choices1', 'free1'],
+      });
+    });
+
+    it('形の無いカードは、ほかの見本の値があってもいままでどおりのチップ（R2）', () => {
+      const options = ['beach-day', 'preset-fireworks', 'particle-snow', 'shape-tree', 'star'].map(
+        (value) => ({ label: value, value }),
+      );
+      const { catalogId, components } = parse({
+        ...bundle,
+        parts: [part('用途'), part('オブジェクト', { options })],
+      });
+      expect(catalogId).toBe(BASIC_CATALOG_ID);
+      expect(components.find((c) => c.id === 'choices1')).toMatchObject({
+        component: 'ChoicePicker',
+        options,
+      });
+    });
+
+    it('選んだ形だけを、型を選んだ後に使う形として Claude に伝える（R4）', () => {
+      const blank = { choices: [], text: '' };
+      const note = answerNote(withShapes, {
+        choices: [],
+        parts: [blank, { choices: ['shape-star', 'particle-snow', 'photo'], text: '金色で' }],
+      });
+      expect(note).toContain('（選んだ見本の形の shape: star。');
+      expect(note).toContain('自由に書いた直しがあれば、そこだけは書かれたとおりにする');
+      expect(note).toContain('見本の絵の色は例なので');
+      expect(note).toContain('この形は、型を選んでもらった後の書き出しで使う');
+      expect(note).toContain('見える形に替えて、替えたことを伝える');
+      expect(note).not.toContain('snow');
+      expect(
+        answerNote(withShapes, { choices: [], parts: [blank, { choices: ['photo'], text: '' }] }),
+      ).toBe('');
+      // 形の合わない回答（質問ごとの答えが無い）は formatAnswer が断る
+      expect(answerNote(withShapes, { choices: ['shape-star'] })).toBe('');
+    });
+
+    it('1 問の質問の答えには、いままでどおりの文だけを添える', () => {
+      const single = { ...question, options: [star] };
+      expect(answerNote(single, { choices: ['shape-star'] })).toBe(
+        sampleAnswerNote([star], ['shape-star']),
+      );
+    });
+  });
 
   it('まとめた質問にも、元にした事例を添えない（決定 133）', () => {
     const withPresetValues: Question = {
