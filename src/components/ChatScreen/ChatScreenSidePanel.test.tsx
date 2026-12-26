@@ -7,6 +7,7 @@ import { stubMatchMedia } from '../../../test/matchMedia';
 import {
   ApiError,
   downloadZip,
+  fetchDateMarks,
   fetchProject,
   fetchShare,
   restoreVersion,
@@ -19,6 +20,7 @@ import { ChatScreen } from './ChatScreen';
 vi.mock('../../lib/api/projects', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   downloadZip: vi.fn(),
+  fetchDateMarks: vi.fn(async () => ({ version: 0, marks: [] })),
   fetchProject: vi.fn(),
   fetchShare: vi.fn(),
   restoreVersion: vi.fn(),
@@ -131,6 +133,23 @@ describe('横の欄（create-screen-look.md）', () => {
     const name = panel(PUBLISH).getByText('ページの名前');
     expect(name.nextElementSibling).toHaveTextContent('〇〇の森仮の文かもしれません');
     expect(panel(PUBLISH).getByText('確かめる所 1')).toBeVisible();
+  });
+
+  it('「公開する」を開くたびに、日付を確かめ直す（publish-date-check.md の R6）', async () => {
+    vi.mocked(fetchDateMarks).mockClear();
+    await open();
+    await press(SETTINGS);
+    expect(vi.mocked(fetchDateMarks)).not.toHaveBeenCalled();
+    await press(PUBLISH);
+    expect(vi.mocked(fetchDateMarks)).toHaveBeenCalledTimes(1);
+    await press(SETTINGS);
+    // 画面を開いたままにしている間に、日時が過ぎた
+    vi.mocked(fetchDateMarks).mockResolvedValueOnce({
+      version: published.publishedVersion,
+      marks: [{ heading: 'ページ', index: 0, notes: ['過ぎています'] }],
+    });
+    await press(PUBLISH);
+    expect(await panel(PUBLISH).findByText('確かめる所 1')).toBeVisible();
   });
 
   it('押したものの欄を開き、別のものを押すと入れ替わる（R3）', async () => {
