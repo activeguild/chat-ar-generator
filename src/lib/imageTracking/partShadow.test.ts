@@ -344,10 +344,17 @@ describe('書き出すページと Claude への説明（R8・R9）', () => {
     expect(SYSTEM_PROMPT).toContain('影は自動で付く');
     expect(SYSTEM_PROMPT).toContain('消す・濃さ・向きを変える設定は無い');
     expect(SYSTEM_PROMPT).toContain('3D の形にはいつも付く');
+    // 作品全体ではなく、頼まれた部品で分ける（影の付く部品と付かない部品が混ざった作品があるため）
+    expect(SYSTEM_PROMPT).toContain('影を付けたい・影が出ないと言われたら、頼まれた部品で決める');
     // 前に書き出したページには、書き出し直すまで付かない
     expect(SYSTEM_PROMPT).toContain(
-      '影を付けたい・影が出ないと言われたら、同じ設定で set_image_tracking_config を呼んで書き出し直してから伝える',
+      '影の付く部品なら、同じ設定で set_image_tracking_config を呼んで書き出し直してから伝える',
     );
+    expect(SYSTEM_PROMPT).toContain(
+      '寝かせた部品なら、書き出し直しても付かないので、起こす（tilt）か浮かせる（z）提案をする',
+    );
+    // 画像全体に重ねた動画は tilt・z を使わないので、起こす提案をしない
+    expect(SYSTEM_PROMPT).toContain('画像全体に重ねた動画なら、付けられないと伝える');
     expect(SYSTEM_PROMPT).toContain('ほかの部品は、tilt が 0 で z が 0.02 以下なら付かない');
   });
 });
