@@ -11,6 +11,7 @@ import {
   createProject,
   DOWNLOAD_TIMEOUT_MS,
   downloadZip,
+  fetchDateMarks,
   fetchProject,
   fetchProjects,
   fetchShare,
@@ -74,6 +75,11 @@ describe('projects API', () => {
     const shareMock = stubFetch(Response.json({ share }));
     await expect(fetchShare('p1')).resolves.toEqual(share);
     expect(shareMock.mock.calls[0]?.[0]).toBe('/api/projects/p1/share');
+
+    const dates = { version: 2, marks: [{ heading: 'ページ', index: 0, notes: ['a'] }] };
+    const datesMock = stubFetch(Response.json(dates));
+    await expect(fetchDateMarks('p1')).resolves.toEqual(dates);
+    expect(datesMock.mock.calls[0]?.[0]).toBe('/api/projects/p1/dates');
   });
 
   it('メッセージは JSON で送る', async () => {

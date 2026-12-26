@@ -3,6 +3,7 @@ import type { ArConfig } from '../ar/config';
 import { ALL_EXAMPLE_IDS } from '../ar/examples';
 import { EDIT_TARGETS, type EditTarget } from '../chat/edit';
 import { imageInfo } from '../images/imageInfo';
+import type { DateMark } from '../publish/dateChecks';
 import { parsePublicUrl } from '../publish/printQr';
 import { CARD_HEIGHT, CARD_WIDTH } from '../publish/shareCard';
 import type { EditRequest, SendRequest } from '../server/projectService';
@@ -176,3 +177,6 @@ export type ShareInfo =
   | { status: 'unavailable'; reason: string };
 /** LAN に公開するサーバーが無い（`next dev` を直接起動した・`pnpm start` など）ときは share が null */
 export type ShareResponse = { share: ShareInfo | null };
+
+/** おかしい日付のある文。version は、判定した設定の版 */
+export type DateMarksResponse = { version: number; marks: DateMark[] };

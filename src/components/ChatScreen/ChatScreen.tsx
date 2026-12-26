@@ -756,6 +756,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                     <PublishPanel
                       projectId={project.id}
                       version={publishedVersion}
+                      open={side.open === 'publish'}
                       poster={config === null ? undefined : posterStyle(config)}
                       config={config}
                       updating={thinking}
