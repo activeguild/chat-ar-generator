@@ -1289,6 +1289,20 @@ describe('ChatScreen', () => {
         expect(screen.queryByRole('alert')).toBeNull();
       });
 
+      it('戻した後に、書き出しの無い発言だけが入っていたら、戻ったものとして扱う', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        await show(changed);
+        vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError('変わりました', 409));
+        vi.mocked(fetchProject).mockResolvedValueOnce({
+          ...undone,
+          timeline: [...undone.timeline, { kind: 'user', text: 'これは何?' }],
+        });
+        await userEvent.click(undo());
+        expect(await screen.findByText('これは何?')).toBeInTheDocument();
+        await waitFor(() => expect(screen.getByLabelText('メッセージ')).toBeEnabled());
+        expect(screen.queryByRole('alert')).toBeNull();
+      });
+
       it('2 回目の取り直しに失敗しても、1 回目で版が進んでいたら、押し直しを勧めない', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         await show(changed);
