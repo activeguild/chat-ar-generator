@@ -238,3 +238,4 @@
 | [scene-tour-auto.md](./scene-tour-auto.md) | 触らないでいる間、景色めぐりを自動で次の景色へ進める（360 度） | 確定 |
 | [editor-narrow-width.md](./editor-narrow-width.md) | 編集画面を幅 768px などの狭い画面で開いたとき、右の設定の値やボタンが切れないようにする（360 度・画像トラッキング） | 確定 |
 | [publish-date-check.md](./publish-date-check.md) | 公開の前に、過ぎた日時と、日付に合わない曜日を自動で見つけて知らせる（360 度・画像トラッキング） | 確定 |
+| [ambient-balloon.md](./ambient-balloon.md) | 周囲の演出に、空へ昇る風船を足す（360 度・画像トラッキング） | 確定 |

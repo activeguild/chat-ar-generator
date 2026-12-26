@@ -257,6 +257,7 @@ describe('AMBIENT_DEFAULT_COLORS', () => {
       shootingStars: ['#FFFFFF', '#BFE3FF', '#FFE9B0'],
       rosePetals: ['#C8193C', '#E8607F', '#F9C6D0'],
       feathers: ['#FFFFFF', '#F6EEDF', '#DCE9F7'],
+      balloons: ['#E8384F', '#FFC93C', '#2F6FED'],
     });
   });
 });
