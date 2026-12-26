@@ -705,6 +705,22 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(undo()).toBeDisabled();
   });
 
+  it('季節・行事は続けて押しても 1 回ずつ戻り、同じものを押し直しても戻す回数は増えない', async () => {
+    stubMatchMedia(true);
+    setup({ target: 'scene' });
+    const button = (name: string) => screen.getByRole('button', { name });
+    await userEvent.click(button('季節・行事'));
+    await userEvent.click(button('お正月'));
+    await userEvent.click(button('お正月'));
+    await userEvent.click(button('紅葉'));
+    expect(button('紅葉')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(undo());
+    expect(button('お正月')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(undo());
+    expect(button('お正月')).toHaveAttribute('aria-pressed', 'false');
+    expect(undo()).toBeDisabled();
+  });
+
   it('画像トラッキングでも、配色は続けて押すと 1 回ずつ戻り、打ちかけの色の誤りも消える', async () => {
     stubMatchMedia(true);
     const at = { x: 0, y: 0, z: 0, size: 0.5, tilt: 90, appear: 'fade' } as const;
@@ -814,14 +830,17 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(screen.getByText(hint)).toBeInTheDocument();
   });
 
-  it('打ちかけの色の誤りは、配色を選ぶと消えて確定できる', async () => {
+  it.each([
+    ['配色', '海'],
+    ['季節・行事', 'あじさい'],
+  ])('打ちかけの色の誤りは、%sを選ぶと消えて確定できる', async (section, set) => {
     stubMatchMedia(true);
     const [first, ...rest] = editConfig.objects;
     const typing = { ...editConfig, objects: [{ ...first, color: '#FF' }, ...rest] };
     setup({ target: 'scene', config: typing as typeof editConfig });
     expect(screen.getByText('確定する前に直してください')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: '配色' }));
-    await userEvent.click(screen.getByRole('button', { name: '海' }));
+    await userEvent.click(screen.getByRole('button', { name: section }));
+    await userEvent.click(screen.getByRole('button', { name: set }));
     expect(screen.queryByText('確定する前に直してください')).toBeNull();
     expect(screen.getByRole('button', { name: '確定' })).toBeEnabled();
   });

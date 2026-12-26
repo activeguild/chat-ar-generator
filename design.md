@@ -173,7 +173,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | 形だけで伝わる操作 | `IconButton`（分け方は 6.3） |
 | 2〜4 個から、いつも 1 つを選ぶ（見え方・操作の切り替え） | `SwitchGroup` |
 | 値を選ぶ・打つ（編集画面の設定） | `EditFields` の各欄 |
-| 絵や色の見本を見て選ぶ | 会話では `SampleChoices`、編集画面では `ScenePicker`・`ShapePicker`・`LayoutPicker`・`MotionPicker`・`EntrancePicker`・`TapPicker`・`PalettePicker`・`LpThemePicker`、LP に足す部品は `LpLayers` の中の、LP の背景の模様・見出しの飾り・ボタンの動きは `LpInspector` の中の、周囲の演出は `SceneInspector` の `AmbientFields` の中の `SamplePicker`、画像の上の置き場所は `PlacePicker`、環境音・押したときの音・クリアの音は `FoldGroup` の中の `SampleChoices`、360 度の背景の正面の向きは `FoldGroup` の中の `FrontPicker`。新しく作るときも 6.4 の選択肢の状態にそろえる |
+| 絵や色の見本を見て選ぶ | 会話では `SampleChoices`、編集画面では `ScenePicker`・`ShapePicker`・`LayoutPicker`・`MotionPicker`・`EntrancePicker`・`TapPicker`・`PalettePicker`・`SeasonPicker`・`LpThemePicker`、LP に足す部品は `LpLayers` の中の、LP の背景の模様・見出しの飾り・ボタンの動きは `LpInspector` の中の、周囲の演出は `SceneInspector` の `AmbientFields` の中の `SamplePicker`、画像の上の置き場所は `PlacePicker`、環境音・押したときの音・クリアの音は `FoldGroup` の中の `SampleChoices`、360 度の背景の正面の向きは `FoldGroup` の中の `FrontPicker`。新しく作るときも 6.4 の選択肢の状態にそろえる |
 | たまに直す設定をしまう | 編集画面では `FoldGroup`、「公開する」の欄では `PublishFold` |
 | たまに使う機能をまるごとしまう | `SidePanel` |
 
@@ -290,6 +290,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | `TapPicker` | 3D の編集画面の「機能」の、360 度の「押したときの演出」と画像トラッキングの「タップの演出」。`EntrancePicker` と同じ形で、印は粒が弾ける（画像トラッキングは上から降る）のをくり返す（`SampleChoices` の押したときの演出の見本と同じ）。断りの文は、色と粒の量が例であることと、本物の色の決まり方。案内の文・タップの色の欄は `KeepHeight` で包んで見本の下に置く（`docs/specs/editor-tap-picker.md`） |
 | `PhotoSample` | 3D の編集画面（360 度）の「体験中の UI」の「写真の枠」のすぐ下の、撮った写真の見本。`$color-gray-200` の地・角丸 `$radius-card`・余白 `$spacing-md` の中央に、見本の絵（幅 `$size-photo-sample` まで）と「撮った写真の見本（置いた物は写りません）」（`$font-size-sm`・`$color-gray-700`）を縦に並べる（`docs/specs/editor-photo-sample.md`） |
 | `PalettePicker` | 3D の編集画面（360 度・画像トラッキング）の「配色」。色を変えられるものが無いときは案内の文だけを出す。名前（`$font-size-sm`）と色の見本（`$spacing-lg` 角・枠線 `$color-gray-200`）のボタンを縦に並べ、いまの配色は枠線と文字を `$color-primary` にする（`docs/specs/editor-palette.md`） |
+| `SeasonPicker` | 360 度の 3D の編集画面の「季節・行事」。景色の絵と名前を `SampleChoices`（`narrow`）で 1 年の順に並べ、押すと景色・周囲の演出・環境音・物の色・写真の枠がまとめて変わる。変わる物と、当てはまるときだけの断り（`$font-size-sm`・`$color-gray-600`）は見本の下に置く（`docs/specs/editor-season-sets.md`） |
 | `AlignOthers` | 3D の編集画面（360 度）の、選んだ物の設定のいちばん下の「ほかの物にもそろえる」（FoldGroup。1 段。`docs/specs/editor-align-objects.md`）。中身の `AlignButtons` は `AlignParts` と共有する。項目名の小さな丸いボタン（`$font-size-sm`・枠線 `$color-gray-200`・間隔 `$spacing-sm`）を折り返して並べ、もうそろっている項目は ✓ を付けて枠線と文字を `$color-primary` にする。段に分けるときは、段の上に見出し（`$font-size-sm`・太字）を置き、段の間を `$spacing-md` にする。✓ の有無で行の数が変わっても上の見本がずれないよう、並びを `KeepHeight` で包む |
 | `AlignParts` | 3D の編集画面（画像トラッキング）の、選んだ部品の設定のいちばん下の「ほかの部品にもそろえる」。`AlignOthers` の `AlignButtons` を「同じ種類」「種類を問わず」の 2 段に分ける（`docs/specs/editor-align-parts.md`） |
 | `PartsHierarchy` | 3D の編集画面（画像トラッキング）の左の一覧。部品とシーンの項目を EditorRow で並べ、種類ごとの「足す」を置く |
