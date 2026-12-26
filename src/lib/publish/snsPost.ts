@@ -64,7 +64,7 @@ export function drawScanBand(
   if (post.message !== '') drawText(g, post.message, shifted(MESSAGE, down), 700);
   drawText(g, picture?.kind === 'target' ? POINT : SCAN, shifted(CAPTION, textDown), 700);
   drawText(g, post.url, shifted(URL_TEXT, textDown), 400);
-  drawQr(g, post.url, { ...QR, centerY: QR.centerY + down });
+  drawQr(g, post.url, { ...QR, centerY: QR.centerY + down }, post.qrLogo);
 }
 
 /** SNS にそのまま投稿できる告知の画像の PNG（data URL）。絵を渡すと、絵の入った並びにする */

@@ -38,6 +38,7 @@
 | [publish-text-check.md](./publish-text-check.md) | 公開の前に、AR ページに出る文をまとめて確かめ、コピーする（360 度・画像トラッキング） | 確定 |
 | [ar-zip-download.md](./ar-zip-download.md) | 生成した AR ページを ZIP でダウンロードする（置き方の説明 `README.txt` を含む） | 確定 |
 | [print-qr-code.md](./print-qr-code.md) | AR ページを置いた先の URL から、印刷用の QR コード（PNG・SVG）を作る | 確定 |
+| [qr-logo.md](./qr-logo.md) | 印刷用の QR コードと、ポスター・カードなどの QR コードの真ん中に、LP のロゴを入れる（360 度・画像トラッキング） | 確定 |
 | [print-poster.md](./print-poster.md) | 印刷用の QR コードに見出しと案内を入れた、A4 のポスター（PNG）を作る | 確定 |
 | [print-poster-picture.md](./print-poster-picture.md) | 印刷するポスターに、背景の景色・かざす画像を入れる（360 度・画像トラッキング） | 確定 |
 | [print-cards.md](./print-cards.md) | 印刷用の QR コードから、名刺サイズの配るカード（A4 に 10 枚。PNG）を作る | 確定 |

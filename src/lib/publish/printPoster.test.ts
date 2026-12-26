@@ -24,8 +24,9 @@ afterEach(() => {
 });
 
 describe('posterStyle', () => {
-  const lp = { buttonColor: '#112233', buttonTextColor: '#ffffff' };
-  const style = (config: object) => posterStyle({ title: '宝探し', lp, ...config } as ArConfig);
+  const lp = { buttonColor: '#112233', buttonTextColor: '#ffffff', blocks: [] };
+  const style = (config: object) =>
+    posterStyle({ title: '宝探し', lp, ...config } as unknown as ArConfig);
 
   it('タイトルと、LP の開始ボタンの色と、360 度の背景の画像を使う', () => {
     expect(style({ background: { type: 'scene', scene: 'sakura-day' } })).toEqual({
@@ -38,6 +39,17 @@ describe('posterStyle', () => {
       kind: 'scene',
       file: 'image-2.png',
     });
+  });
+
+  it('LP のロゴは、いちばん上のものを渡す（qr-logo.md の R2）', () => {
+    const background = { type: 'scene', scene: 'sakura-day' };
+    const blocks = [
+      { type: 'heading', text: '宝探し' },
+      { type: 'logo', file: 'image-2.png', alt: '' },
+      { type: 'logo', file: 'image-3.png', alt: '' },
+    ];
+    expect(style({ background, lp: { ...lp, blocks } }).logo).toBe('image-2.png');
+    expect(style({ background }).logo).toBeUndefined();
   });
 
   it('選んだ正面の向きも渡す（background-front.md の R5）', () => {
