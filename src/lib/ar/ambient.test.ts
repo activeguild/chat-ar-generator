@@ -1264,7 +1264,7 @@ describe('風船（docs/specs/ambient-balloon.md）', () => {
     expect([...array.slice(0, 9)]).toEqual([1, 0, 0, 0, 0, 1, 1, 0, 0]);
   });
 
-  it('四方のどこを向いても昇っている（R2）', () => {
+  it('四方のどこを向いても見える（R2）', () => {
     const ambient = build('few');
     ambient.update(0, undefined);
     const sides = new Set(balloons(ambient).map(({ x, z }) => `${x > 0} ${z > 0}`));
@@ -1310,6 +1310,44 @@ describe('風船（docs/specs/ambient-balloon.md）', () => {
     expect(climbed.length).toBeGreaterThan(100);
     expect(Math.min(...climbed)).toBeGreaterThan(0.299);
     expect(Math.max(...climbed)).toBeLessThan(0.601);
+  });
+
+  it('東西にも南北にも 0.3 m ずつ揺れる（決定 4）', () => {
+    const ambient = build('few');
+    const paths = balloons(ambient).map((): Balloon[] => []);
+    for (let i = 0; i < 300; i++) {
+      ambient.update(0.05, undefined);
+      balloons(ambient).forEach((b, k) => {
+        paths[k]?.push(b);
+      });
+    }
+    const span = (values: number[]) => Math.max(...values) - Math.min(...values);
+    // 途中で下から出直したものは除く
+    const whole = paths.filter((path) =>
+      path.every((b, i) => i === 0 || b.y > (path[i - 1] as Balloon).y),
+    );
+    expect(whole.length).toBeGreaterThan(3);
+    for (const path of whole) {
+      expect(span(path.map((b) => b.x))).toBeCloseTo(0.6, 1);
+      expect(span(path.map((b) => b.z))).toBeCloseTo(0.6, 1);
+    }
+  });
+
+  it('1 コマごとの大きさの差が小さく、上の端で消えてから下の端に出直す（R4）', () => {
+    const ambient = build('many');
+    ambient.update(0, undefined);
+    let last = balloons(ambient);
+    let jump = 0;
+    for (let i = 0; i < 1200; i++) {
+      ambient.update(0.05, undefined);
+      const now = balloons(ambient);
+      now.forEach((b, k) => {
+        jump = Math.max(jump, Math.abs(b.size - (last[k] as Balloon).size));
+      });
+      last = now;
+    }
+    // 毎秒 0.6 m で 0.8 m の間に大きさが変わる
+    expect(jump).toBeLessThan(0.04);
   });
 
   it('下の端と上の端では小さく、間では元の大きさ（R4）', () => {
@@ -1358,9 +1396,15 @@ describe('風船（docs/specs/ambient-balloon.md）', () => {
     const shader = { fragmentShader: source };
     material.onBeforeCompile(shader);
     expect(shader.fragmentShader).not.toContain('diffuseColor.rgb * matcapColor.rgb');
-    expect(shader.fragmentShader).toContain(
+    // 明るい所（左上）と、全周の縁の陰と、照り（左上）
+    for (const line of [
+      'float lit = 1.0 - 0.42 * smoothstep( 0.35, 1.45, distance( facingUv, vec2( - 0.3, 0.4 ) ) );',
+      'lit *= 1.0 - 0.16 * smoothstep( 0.78, 0.98, length( facingUv ) );',
+      'distance( facingUv * vec2( 1.25, 1.0 ), vec2( - 0.5, 0.5 ) )',
       'vec3 outgoingLight = mix( diffuseColor.rgb * lit, vec3( 1.0 ), shine );',
-    );
+    ]) {
+      expect(shader.fragmentShader).toContain(line);
+    }
     const at = geometry.getAttribute('position').array;
     const normal = geometry.getAttribute('normal').array;
     const string = [...at.keys()].filter((k) => k % 3 === 1 && (at[k] as number) < -0.3);

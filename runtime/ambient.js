@@ -533,6 +533,7 @@ function balloonGeometry(THREE) {
 
 /**
  * 風船の材質。光の向きは見る人から決める（左上が明るく、縁が暗い。左上に小さな照り）。
+ * 白い背景でも白い風船の輪郭が分かるように、明るい左上の縁も少し暗くする。
  * 場面のライトを使うと、360 度・編集画面・画像トラッキングで明るさが変わり、選んだ色に見えなくなる
  */
 function balloonMaterial(THREE) {
@@ -543,6 +544,7 @@ function balloonMaterial(THREE) {
       'vec3 outgoingLight = diffuseColor.rgb * matcapColor.rgb;',
       `vec2 facingUv = ( uv - 0.5 ) * 2.0;
       float lit = 1.0 - 0.42 * smoothstep( 0.35, 1.45, distance( facingUv, vec2( - 0.3, 0.4 ) ) );
+      lit *= 1.0 - 0.16 * smoothstep( 0.78, 0.98, length( facingUv ) );
       float shine = 0.75 * ( 1.0 - smoothstep( 0.1, 0.24, distance( facingUv * vec2( 1.25, 1.0 ), vec2( - 0.5, 0.5 ) ) ) );
       vec3 outgoingLight = mix( diffuseColor.rgb * lit, vec3( 1.0 ), shine );`,
     );
