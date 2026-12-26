@@ -14,8 +14,9 @@ function commonKanji(): string {
 /**
  * 元の文字で書く文字。全角の英数字・半角のカタカナ・分かれた濁点・見えない文字・似た字のある「〇」「ヾ」などは、
  * 見たとおりに打っても別の URL になるので入れない
+ * 半角の文字のすぐ後の「ー」「・」も、「-」「･」と見分けられないので戻さない
  */
-const TYPEABLE = new RegExp(`^[ぁ-ゖゝゞァ-ヺ・ー々〆${commonKanji()}]+$`, 'u');
+const TYPEABLE = new RegExp(`^(?![・ー])[ぁ-ゖゝゞァ-ヺ・ー々〆${commonKanji()}]+$`, 'u');
 
 function decodeRun(encoded: string): string {
   const bytes = encoded.slice(1).split('%');

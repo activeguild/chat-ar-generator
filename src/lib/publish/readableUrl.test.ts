@@ -55,6 +55,8 @@ describe('readableUrl（R1・R2）', () => {
     ['「高」に似た「髙」', '%E9%AB%99%E6%A9%8B/', '%E9%AB%99%E6%A9%8B/'],
     ['「吉」に似た「𠮷」', '%F0%A0%AE%B7%E9%87%8E/', '%F0%A0%AE%B7%E9%87%8E/'],
     ['「ゞ」に似た「ヾ」', '%E3%83%9F%E3%82%B9%E3%83%BE/', '%E3%83%9F%E3%82%B9%E3%83%BE/'],
+    ['半角の後の「ー」「・」', '2026%E3%83%BC27/A%E3%83%BBB/', '2026%E3%83%BC27/A%E3%83%BBB/'],
+    ['かなの後の「ー」「・」', 'AR%E3%83%AB%E3%83%BC%E3%83%BB1/', 'ARルー・1/'],
     ['絵文字', '%F0%9F%8E%AA/', '%F0%9F%8E%AA/'],
   ])('かな・カタカナ・漢字だけを元に戻す（%s）', (_, path, expected) => {
     expect(readableUrl(`https://example.com/${path}`)).toBe(`https://example.com/${expected}`);
