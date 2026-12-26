@@ -425,6 +425,11 @@
     background: radial-gradient(closest-side, $color-primary 35%, transparent);
   }
 
+  // 音符の線は開いた形なので、塗ると旗の内側まで埋まる。塗るのは玉だけにする
+  > [data-piece="notes"] path {
+    fill: none;
+  }
+
   > [data-piece="petals"] {
     background: rgb($color-error, 55%);
     // 先に切れ込みのある、桜の花びらの形
