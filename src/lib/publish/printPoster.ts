@@ -3,6 +3,7 @@ import { type ArConfig, isImageTracking } from '../ar/config';
 import { frontCuts } from '../ar360/front';
 import { panoramaFile } from '../ar360/scenes';
 import { drawLogo, logoHole, MIN_LOGO_VERSION, type QrLogo, WHITE } from './qrLogo';
+import { readableUrl } from './readableUrl';
 
 /** QR コードの規格が求める余白（マスの数） */
 export const QUIET_ZONE = 4;
@@ -175,16 +176,17 @@ export function fitText(
 ): { size: number; lines: string[] } {
   const characters = splitCharacters(text);
   const { max, min, last = min } = box;
+  // 最後の手段では、上下の行間を除いた、文字のある高さだけで見る（入る大きさがあるのに、さらに小さくしない）
   const tries = [
-    { units: splitWords(text), sizes: sizesDown(max, min) },
-    { units: characters, sizes: sizesDown(max, min) },
-    { units: characters, sizes: sizesDown(min, last) },
+    { units: splitWords(text), sizes: sizesDown(max, min), outside: 0 },
+    { units: characters, sizes: sizesDown(max, min), outside: 0 },
+    { units: characters, sizes: sizesDown(min, last), outside: LINE_HEIGHT - 1 },
   ];
-  for (const { units, sizes } of tries) {
+  for (const { units, sizes, outside } of tries) {
     for (const size of sizes) {
       const fits = (line: string) => measure(line.trim(), size) <= box.width;
       const lines = wrap(units, fits);
-      if (lines.every(fits) && lines.length * size * LINE_HEIGHT <= box.height) {
+      if (lines.every(fits) && (lines.length * LINE_HEIGHT - outside) * size <= box.height) {
         return { size, lines };
       }
     }
@@ -277,7 +279,7 @@ function drawPlain(g: CanvasRenderingContext2D, poster: Poster) {
   g.fillStyle = BLACK;
   if (poster.message !== '') drawText(g, poster.message, MESSAGE, 700);
   drawText(g, SCAN, CAPTION, 700);
-  drawText(g, poster.url, URL_TEXT, 400);
+  drawText(g, readableUrl(poster.url), URL_TEXT, 400);
   drawQr(g, poster.url, QR, poster.qrLogo);
 }
 
@@ -351,7 +353,7 @@ function drawWithPicture(g: CanvasRenderingContext2D, poster: Poster, picture: L
   if (!noMessage) drawText(g, poster.message, PICTURE_MESSAGE, 700);
   if (kind === 'scene') drawText(g, SCAN, SIDE_CAPTION, 700);
   else for (const { text, box } of TARGET_STEPS) drawText(g, text, box, 700);
-  drawText(g, poster.url, SIDE_URL, 400);
+  drawText(g, readableUrl(poster.url), SIDE_URL, 400);
   drawQr(g, poster.url, PICTURE_QR, poster.qrLogo);
 }
 

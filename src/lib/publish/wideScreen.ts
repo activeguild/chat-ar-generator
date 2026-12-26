@@ -10,6 +10,7 @@ import {
   type QrBox,
   type TextBox,
 } from './printPoster';
+import { readableUrl } from './readableUrl';
 
 /** 店頭のテレビ・会場のスクリーン・スライドに出す画像の大きさ（横長 16:9） */
 export const SCREEN = { width: 1920, height: 1080 };
@@ -35,7 +36,7 @@ const MESSAGE: TextBox = { ...SIDE, centerY: 128, height: 160, max: 46, min: 30 
 const QR: QrBox = { centerX: SIDE.centerX, centerY: 520, size: 620 };
 const SCAN_CAPTION: TextBox = { ...SIDE, centerY: 875, height: 54, max: 40, min: 28 };
 const POINT_LINE = { ...SIDE, height: 45, max: 34, min: 28 };
-// 日本語のパスは %E3%81… に変わり、数字・大文字・% は小文字より幅が広い。300 文字がどれも収まる大きさまで縮める
+// 読める形に直せない %82%A0… は、小文字より幅が広い。300 文字がどれも収まる大きさまで縮める
 const URL_TEXT: TextBox = { ...SIDE, centerY: 977, height: 108, max: 30, min: 16, last: 12 };
 /** 案内の文が無いときに、残りを上下の真ん中に寄せる分 */
 const NO_MESSAGE_SHIFT = -80;
@@ -69,7 +70,7 @@ export function createWideScreen(post: Poster, picture: LoadedPicture | null): s
     for (const { text, box } of picture?.kind === 'target' ? POINT : SCAN) {
       drawText(g, text, shifted(box, up), 700);
     }
-    drawText(g, post.url, shifted(URL_TEXT, up), 400);
+    drawText(g, readableUrl(post.url), shifted(URL_TEXT, up), 400);
     drawQr(g, post.url, shifted(QR, up), post.qrLogo);
   });
 }
