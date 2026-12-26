@@ -320,7 +320,7 @@ export function createProjectService(options: ServiceOptions) {
           await readFile(join(options.examplesDir, sampleTarget)),
         );
         if (!saved.ok) throw new Error(`見本のかざす画像 ${sampleTarget} を使えません`);
-        begun.uploads = saved.value.uploads;
+        begun.uploads = saved.value.uploads.map((image) => ({ ...image, sample: true }));
       }
       await publisher(empty.id, begun.uploads)(config);
       if (notice === undefined) return begun;

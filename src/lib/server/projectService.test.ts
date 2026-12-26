@@ -193,7 +193,7 @@ describe('projectService', () => {
       title: '魚が泳ぎ出すカード',
       config,
       publishedVersion: 1,
-      uploads: [{ file: 'image-1.jpg', width: 1200, height: 1600 }],
+      uploads: [{ file: 'image-1.jpg', width: 1200, height: 1600, sample: true }],
       timeline: [{ kind: 'user', text: '例「魚が泳ぎ出すカード」から始めます' }],
       awaitingStart: true,
     });
@@ -212,6 +212,11 @@ describe('projectService', () => {
     expect(copied).toMatchObject({
       ok: true,
       value: { config, uploads: created.uploads, title: '魚が泳ぎ出すカード（コピー）' },
+    });
+    // 読み直しても見本の印が残る
+    expect(await service.get(created.id)).toMatchObject({
+      ok: true,
+      value: { uploads: [{ sample: true }] },
     });
   });
 
