@@ -62,8 +62,8 @@ function silhouette(THREE, material) {
   return copy;
 }
 
-/** 面からの角度 angle（ラジアン）と高さ z の部品が、影を落とすか */
-const casts = (type, angle, z) => type === 'shape' || angle > 1e-3 || z > GROUND;
+/** 影を落とす部品か。編集画面で動かしている間も合うよう、いまの角度と高さで決める */
+const casts = ({ type, z }, { tilt }) => type === 'shape' || tilt.rotation.x > 1e-3 || z > GROUND;
 
 /**
  * 板の影の、下へのずれに足す分（高さ 1 につき）。光が板とちょうど平行に当たる角度（76 度ほど）では、影が線に
@@ -125,10 +125,11 @@ export function createPartShadow(THREE, anchor) {
     return true;
   }
 
-  /** 画像の中心から、どの部品の影も入る長さ */
+  /** 画像の中心から、影を落とすどの部品の影も入る長さ。広いほど影の絵が粗くなるので、落とさない部品は数えない */
   function reach() {
     let far = 0;
-    for (const { place } of casters) {
+    for (const { spec, place } of casters) {
+      if (!casts(spec, place)) continue;
       const { position } = place.holder;
       const size = place.body.scale.x;
       const tall = size * Math.max(1, place.height);
@@ -162,7 +163,7 @@ export function createPartShadow(THREE, anchor) {
     let any = false;
     for (const { spec, place, twins } of casters) {
       const angle = place.tilt.rotation.x;
-      const cast = casts(spec.type, angle, spec.z);
+      const cast = casts(spec, place);
       lean.elements[9] = leanLight(spec.type, angle);
       for (const { mesh, twin } of twins) {
         twin.visible = cast && isShown(mesh);

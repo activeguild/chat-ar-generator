@@ -133,6 +133,16 @@ describe('敷く面の大きさと、ぼかし（R1・R2）', () => {
     expect(Math.abs(high.y) + 0.044).toBeLessThan(half);
   });
 
+  it('影を落とさない、寝かせた大きな部品では、敷く面を広げない', () => {
+    const { add, draw, shadow } = setup();
+    add(STANDING, { size: 0.3 });
+    draw();
+    const alone = shadow.object.scale.x;
+    add({ type: 'image', tilt: 0, z: 0 }, { x: 1.5, y: 1.5, size: 2, height: 1.4 });
+    draw();
+    expect(shadow.object.scale.x).toBe(alone);
+  });
+
   it('範囲が広くて影の絵が粗いときも、1 画素より細かくぼかさない', () => {
     const stride = (options: object) => {
       const { add, draw } = setup();
@@ -333,6 +343,7 @@ describe('書き出すページと Claude への説明（R8・R9）', () => {
   it('影が自動で付き、設定が無いことを伝える', () => {
     expect(SYSTEM_PROMPT).toContain('影は自動で付く');
     expect(SYSTEM_PROMPT).toContain('消す・濃さ・向きを変える設定は無い');
-    expect(SYSTEM_PROMPT).toContain('画像の面に寝かせた部品（tilt が 0 で z が 0.02 以下）');
+    expect(SYSTEM_PROMPT).toContain('3D の形にはいつも付く');
+    expect(SYSTEM_PROMPT).toContain('ほかの部品は、tilt が 0 で z が 0.02 以下なら付かない');
   });
 });
