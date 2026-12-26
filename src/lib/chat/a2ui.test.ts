@@ -727,6 +727,48 @@ describe('buildQuestionMessages', () => {
     });
   });
 
+  describe('季節・行事を選ぶ質問（season-choice-samples.md）', () => {
+    const christmas = { label: 'クリスマス：贈り物に合う', value: 'season-christmas' };
+    const festival = { label: '夏祭り', value: 'partseason-summerFestival' };
+    const moon = { label: '月', value: 'season-moon' };
+
+    it('360 度は景色の絵と物の色、画像トラッキングは演出の絵だけを付ける（R1）', () => {
+      const optionsOf = (options: { label: string; value: string }[]) => {
+        const [create, update] = buildQuestionMessages({ ...question, options });
+        expect(create).toMatchObject({ createSurface: { catalogId: SAMPLE_CHOICES_CATALOG_ID } });
+        const { components } = (
+          update as { updateComponents: { components: { id: string; options?: unknown }[] } }
+        ).updateComponents;
+        return components.find((c) => c.id === 'choices')?.options;
+      };
+      expect(optionsOf([christmas, moon])).toEqual([
+        {
+          ...christmas,
+          image: '/scenes/christmas-room.jpg',
+          colors: ['#C81E3A', '#1E8E3E', '#F4C542', '#FFFFFF'],
+        },
+        moon,
+      ]);
+      expect(optionsOf([festival])).toEqual([{ ...festival, image: '/ambients/lanterns.jpg' }]);
+    });
+
+    it('前置きの無い値・無いセットだけの質問と、まとめた質問は、いままでどおりのチップ（R3）', () => {
+      const part = { label: '雰囲気', text: 'どれ', multiple: false, allowText: true };
+      const parts = [
+        { ...part, options: [christmas] },
+        { ...part, label: '色', options: [christmas] },
+      ];
+      for (const q of [
+        { ...question, options: [{ ...christmas, value: 'christmas' }, moon] },
+        { ...question, options: [], allowText: false, parts },
+      ]) {
+        const text = JSON.stringify(buildQuestionMessages(q));
+        expect(text).toContain('"component":"ChoicePicker"');
+        expect(text).not.toContain('SampleChoices');
+      }
+    });
+  });
+
   describe('LP の見た目を選ぶ質問（look-choice-samples.md）', () => {
     const japanese = { label: '和：落ち着いた', value: 'look-japanese' };
     const night = { label: '夜空：星に合う', value: 'look-nightSky' };
@@ -995,6 +1037,20 @@ describe('sampleAnswerNote', () => {
       '\n（選んだ見本の周囲の演出の type: snow。ユーザーはこの演出の見本の絵を見て選んだので、選択肢の文よりこの type を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の色・量・景色は例なので、この絵からは決めない。type の値はユーザーに見せない）',
     );
     expect(sampleAnswerNote([], ['snow', 'particle-fog', 'particle-none', 'any'])).toBe('');
+  });
+
+  it('選んだ見本の季節・行事のセットの値を、Claude にだけ伝える文にする（season-choice-samples.md の R4）', () => {
+    const note = (value: string) => sampleAnswerNote([], [value, 'any']);
+    expect(note('season-christmas')).toBe(
+      '\n（選んだ見本の季節・行事のセット: {"background":{"type":"scene","scene":"christmas-room"},"features.ambient":{"type":"stars","colors":["#FFD84D","#FFFFFF"],"amount":"normal"},"features.ambientSound":"fire","objects[].color":["#C81E3A","#1E8E3E","#F4C542","#FFFFFF"],"ui.photoFrame":"gold"}。ユーザーはこのセットの見本の絵を見て、環境音も流れることを知って選んだので、選択肢の文よりこの値を優先し、「季節・行事のセット」の当て方のとおりに書き出す。自由に書いた直しがあれば、そこだけは書かれたとおりにする。値と色コードはユーザーに見せない）',
+    );
+    const part = note('partseason-christmas');
+    expect(part).toContain(
+      '"features.ambientSound":"fire","parts[].color・features.tap.colors":["#C81E3A","#1E8E3E","#F4C542","#FFFFFF"]}',
+    );
+    expect(part).not.toContain('christmas-room');
+    expect(part).not.toContain('photoFrame');
+    expect(sampleAnswerNote([], ['christmas', 'season-moon', 'any'])).toBe('');
   });
 
   it('選んだ見本の模様の値を、Claude にだけ伝える文にする（pattern-choice-samples.md の R4）', () => {
