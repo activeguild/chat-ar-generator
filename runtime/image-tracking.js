@@ -1234,6 +1234,12 @@ void main() {
     else part.dueAt = clock + delay;
   }
 
+  document.addEventListener('visibilitychange', () => {
+    const at = performance.now() / 1000;
+    if (document.hidden) foundLight?.pageHidden(at);
+    else foundLight?.pageShown(at);
+  });
+
   function onFound() {
     if (found) return;
     found = true;
@@ -1381,7 +1387,7 @@ void main() {
       firework();
       nextFirework = clock + FIREWORK_INTERVAL;
     }
-    foundLight?.update(clock, performance.now() / 1000);
+    foundLight?.update(clock);
     updateFireworks(dt);
     updateTap(dt, clock);
     if (ambient && anchor.visible) ambient.update(dt, undefined, viewFacing());

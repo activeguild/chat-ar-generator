@@ -7,8 +7,6 @@ export const LIGHT_SECONDS = 1.4;
 const LEAD_SECONDS = 0.7;
 /** 見失っていたのがこの秒数より短ければ、見つけ直しても光らせない */
 const AGAIN_SECONDS = 3;
-/** 描画がこの秒数より長く止まっていたら、別のアプリへ移っていたとみなす */
-const PAUSE_SECONDS = 1;
 /** 戻ってからこの秒数のうちに見失ったら、離れた時から見失っていたとみなす（エンジンは戻った後に見失ったと知らせる） */
 const RETURN_SECONDS = 2;
 /** 縁の光がにじむ、画像の外の幅 */
@@ -102,7 +100,14 @@ void main() {
 }`,
 };
 
-const NO_LIGHT = { object: null, found: () => 0, lost: () => {}, update: () => {} };
+const NO_LIGHT = {
+  object: null,
+  found: () => 0,
+  lost: () => {},
+  update: () => {},
+  pageHidden: () => {},
+  pageShown: () => {},
+};
 
 /**
  * object を画像の面に置いて使う。found(now, at) は光らせて、部品を待たせる秒数を返す。
@@ -133,19 +138,13 @@ export function createFoundLight(THREE, { type, color, aspect, reduceMotion }) {
   object.visible = false;
   let startedAt = 0;
   let lostAt = Number.NEGATIVE_INFINITY;
-  let drawnAt = Number.POSITIVE_INFINITY;
-  let leftAt = 0;
-  let returnedAt = Number.NEGATIVE_INFINITY;
-  const watchPause = (at) => {
-    if (at - drawnAt > PAUSE_SECONDS) {
-      leftAt = drawnAt;
-      returnedAt = at;
-    }
-    drawnAt = at;
-  };
+  /** 見つけたままページが隠れた時刻と、戻った時刻 */
+  let hiddenAt = null;
+  let shownAt = Number.POSITIVE_INFINITY;
   return {
     object,
     found(now, at) {
+      hiddenAt = null;
       if (at - lostAt < AGAIN_SECONDS) return 0;
       startedAt = now;
       progress.value = 0;
@@ -153,14 +152,20 @@ export function createFoundLight(THREE, { type, color, aspect, reduceMotion }) {
       return LEAD_SECONDS;
     },
     lost(at) {
-      watchPause(at);
-      lostAt = at - returnedAt < RETURN_SECONDS ? leftAt : at;
+      lostAt = hiddenAt !== null && at - shownAt < RETURN_SECONDS ? hiddenAt : at;
       object.visible = false;
     },
-    update(now, at) {
-      watchPause(at);
+    update(now) {
       progress.value = (now - startedAt) / LIGHT_SECONDS;
       if (progress.value >= 1) object.visible = false;
+    },
+    pageHidden(at) {
+      // 戻ってすぐまた隠れたときは、間に見えていたと言えないので、先に離れた時刻のままにする
+      if (hiddenAt === null || at - shownAt >= RETURN_SECONDS) hiddenAt = at;
+      shownAt = Number.POSITIVE_INFINITY;
+    },
+    pageShown(at) {
+      shownAt = at;
     },
   };
 }
