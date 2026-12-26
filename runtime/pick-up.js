@@ -296,9 +296,30 @@ export function createPartHand(T, { camera, anchor, dock, instant }) {
     }
   }
 
-  function pose() {
-    const { copy, from, to, turn, outline } = held;
+  /**
+   * 大きくした物が画面から消えない所へ寄せる。1 倍のときの画面の端が画面の端に来るか、
+   * 物のふちが画面の中央に来る所まで（docs/specs/part-pick-up-zoom.md の決定 6）
+   */
+  function keepSeen({ zoom, x, y }) {
+    if (zoom === 1) return { zoom, x: 0, y: 0 };
     readHand();
+    const { outline, to, turn } = held;
+    const seen = new T.Box2();
+    const at = new T.Vector2();
+    for (const point of outline.points) {
+      offset.copy(point).multiplyScalar(to.scale).applyQuaternion(turn).add(to.center);
+      seen.expandByPoint(at.copy(offset.applyMatrix4(camera.projectionMatrix)));
+    }
+    const within = (n, min, max) =>
+      Math.min(zoom - 1, -zoom * min, Math.max(1 - zoom, -zoom * max, n));
+    return { zoom, x: within(x, seen.min.x, seen.max.x), y: within(y, seen.min.y, seen.max.y) };
+  }
+
+  function pose() {
+    const { copy, from, to, turn, outline, key } = held;
+    readHand();
+    // 画面の向きが変わると、物の大きさも中央からの遠さも変わる
+    if (held.key !== key) held.lens = keepSeen(held.lens);
     keepWay();
     const e = smooth(held.k);
     const scale = from.scale + (to.scale - from.scale) * e;
@@ -347,8 +368,7 @@ export function createPartHand(T, { camera, anchor, dock, instant }) {
         resting: true, // 前のフレームで、画像の上か手元に着いていたか
         from: { center: new T.Vector3(), turn: new T.Quaternion(), scale: 1 },
         to: { center: new T.Vector3(), scale: 1 },
-        zoom: 1,
-        shift: { x: 0, y: 0 }, // 大きくしたときの、画面の中でのずれ（端までが 1）
+        lens: { zoom: 1, x: 0, y: 0 }, // 大きくした倍率と、画面の中でのずれ（端までが 1）
       };
       readPlace();
       pose();
@@ -368,22 +388,27 @@ export function createPartHand(T, { camera, anchor, dock, instant }) {
     turn(dx, dy) {
       if (!holding) return;
       // 大きくしたときも、表面が指と同じくらいの速さで動くようにする
-      const perPx = TURN_PER_PX / held.zoom;
+      const perPx = TURN_PER_PX / held.lens.zoom;
       held.turn
         .premultiply(drag.setFromAxisAngle(UP, dx * perPx))
         .premultiply(drag.setFromAxisAngle(RIGHT, dy * perPx));
+      held.lens = keepSeen(held.lens);
     },
-    /** 大きさを scale 倍し、画面の from に見えていた所を to へ動かす（中央が 0、端が ±1、上が +） */
-    zoom(scale, from, to = from) {
+    /** いまの大きさと位置。戻し終えていれば無し */
+    lens: () => held?.lens,
+    /**
+     * lens（省くといま）の大きさを scale 倍し、そのとき画面の from に見えていた所を to へ動かす
+     * （中央が 0、端が ±1、上が +）
+     */
+    zoom(scale, from, to = from, lens = held?.lens) {
       if (!holding) return;
-      const zoom = Math.min(MAX_ZOOM, Math.max(1, held.zoom * scale));
-      const ratio = zoom / held.zoom;
-      const { shift } = held;
-      // 1 倍のときの画面の端が、画面の端より内側に入らない範囲に収める
-      const within = (n) => Math.min(zoom - 1, Math.max(1 - zoom, n));
-      shift.x = within(to.x - ratio * (from.x - shift.x));
-      shift.y = within(to.y - ratio * (from.y - shift.y));
-      held.zoom = zoom;
+      const zoom = Math.min(MAX_ZOOM, Math.max(1, lens.zoom * scale));
+      const ratio = zoom / lens.zoom;
+      held.lens = keepSeen({
+        zoom,
+        x: to.x - ratio * (from.x - lens.x),
+        y: to.y - ratio * (from.y - lens.y),
+      });
     },
     /** 毎フレーム、部品と画像の置き場所を動かした後に呼ぶ */
     update(dt) {
@@ -400,8 +425,8 @@ export function createPartHand(T, { camera, anchor, dock, instant }) {
       if (!held) return;
       // 物を近づけたり大きくしたりすると、回したときに端が目の後ろへ抜けるので、映した後の絵を大きくする
       const e = smooth(held.k);
-      const zoom = 1 + (held.zoom - 1) * e;
-      const { x, y } = held.shift;
+      const { x, y } = held.lens;
+      const zoom = 1 + (held.lens.zoom - 1) * e;
       magnify.set(zoom, 0, 0, x * e, 0, zoom, 0, y * e, 0, 0, 1, 0, 0, 0, 0, 1);
       view.projectionMatrix.multiplyMatrices(magnify, camera.projectionMatrix);
       view.projectionMatrixInverse.copy(view.projectionMatrix).invert();

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { followFingers } from '../../../runtime/hand-fingers.js';
 import { createPartHand, PICK_SECONDS, TOUCH_AROUND } from '../../../runtime/pick-up.js';
 
 // three には型定義を入れていないので、文字列で読み込む
@@ -391,12 +392,111 @@ describe('手に取った物を大きくする（part-pick-up-zoom.md）', () =>
     expect(seen().y).toBeCloseTo(0.35, 5);
   });
 
+  it.each([
+    ['横長', 3, 1],
+    ['正方形', 1, 1],
+    ['縦長', 1, 4],
+  ])(
+    '%sの写真を 4 倍で端まで動かしても、ふちが画面の中央より外へ行かない（R2）',
+    (_, width, height) => {
+      for (const aspect of [0.5, 16 / 9]) {
+        const { hand, photo, run, looks } = setup({ aspect });
+        hand.take(photo(width, height));
+        run(1);
+        hand.zoom(4, CENTER);
+        for (const [x, y] of [
+          [10, 10],
+          [-10, -10],
+        ] as const) {
+          hand.zoom(1, CENTER, { x, y });
+          const { center, ...size } = looks();
+          expect(Math.abs(center.x)).toBeCloseTo(Math.min(3, size.width), 5);
+          expect(Math.abs(center.y)).toBeCloseTo(Math.min(3, size.height), 5);
+        }
+        document.querySelector('.hand-hint')?.remove();
+      }
+    },
+  );
+
+  it('端まで動かした写真を真横まで回しても、画面に残る（R2）', () => {
+    const { hand, looks, run } = holding();
+    hand.zoom(4, CENTER, { x: 3, y: 0 });
+    expect(looks().center.x).toBeCloseTo(3, 5);
+    for (let i = 0; i < 72; i++) {
+      hand.turn(10, 0);
+      run(1 / 60);
+      const { center, width } = looks();
+      expect(Math.abs(center.x)).toBeLessThanOrEqual(width + 1e-6);
+    }
+    expect(Math.abs(looks().center.x)).toBeLessThan(0.2);
+  });
+
+  it('大きくしたまま画面の向きを変えても、画面に残る（R2）', () => {
+    const { camera, hand, ball, run, looks } = setup({ aspect: 0.5 });
+    hand.take(ball());
+    run(1);
+    hand.zoom(4, CENTER, { x: 3, y: 0 });
+    camera.aspect = 16 / 9;
+    camera.updateProjectionMatrix();
+    run(1 / 60);
+    const { center, width } = looks();
+    expect(center.x).toBeCloseTo(width, 2);
+  });
+
+  it('2 本の指で触れたまま Esc で戻し終えても、指の動きで止まらない（R5）', () => {
+    const { hand, run, copy } = holding();
+    hand.putBack();
+    run(1);
+    expect(copy()).toBeUndefined();
+    expect(hand.lens()).toBeUndefined();
+    expect(() => hand.zoom(2, CENTER, CENTER, hand.lens())).not.toThrow();
+  });
+
+  it('大きくしたまま画像を見失っても残り、戻すとすぐ消える（R6）', () => {
+    const { anchor, hand, looks, run, copy } = holding();
+    hand.zoom(4, CENTER);
+    anchor.visible = false;
+    run(1);
+    expect(looks().width).toBeCloseTo(3.4, 3);
+    hand.putBack();
+    run(1 / 60);
+    expect(copy()).toBeUndefined();
+  });
+
+  it.each([
+    ['上限', 4],
+    ['中ほど', 2],
+    ['下限', 1],
+  ])('2 本の指を、間を変えずに一緒に動かしても、大きさは変わらない（%s。R2）', (_, scale) => {
+    const { hand, looks } = holding();
+    hand.zoom(scale, CENTER);
+    const { width } = looks();
+    const canvas = document.createElement('canvas');
+    canvas.setPointerCapture = () => {};
+    canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 800 }) as DOMRect;
+    followFingers(canvas, hand, { dragPx: 10, onDrag: () => {} });
+    const send = (type: string, pointerId: number, clientX: number) =>
+      canvas.dispatchEvent(new PointerEvent(type, { pointerId, clientX, clientY: 400 }));
+    send('pointerdown', 1, 140);
+    send('pointerdown', 2, 260);
+    // 動きは指ごとに 1 つずつ届くので、途中では間が変わって見える
+    for (const to of [40, 80, 20, 0]) {
+      send('pointermove', 1, 140 + to);
+      send('pointermove', 2, 260 + to);
+      expect(looks().width).toBeCloseTo(width, 5);
+      send('pointermove', 2, 260 - to);
+      send('pointermove', 1, 140 - to);
+      expect(looks().width).toBeCloseTo(width, 5);
+    }
+  });
+
   it('動かせるのは、1 倍のときの画面の端が画面の端に来るまで。1 倍に戻すと中央に戻る（R2）', () => {
     const { hand, looks } = holding();
     hand.zoom(3, CENTER);
     hand.zoom(1, CENTER, { x: -10, y: 10 });
     expect(looks().center.x).toBeCloseTo(-2, 5);
-    expect(looks().center.y).toBeCloseTo(2, 5);
+    // 高さは画面の 42.5% なので、下のふちが中央に来た所で止まる
+    expect(looks().center.y).toBeCloseTo(1.275, 5);
     hand.zoom(0.5, CENTER);
     expect(Math.abs(looks().center.x)).toBeLessThanOrEqual(0.5001);
     hand.zoom(0.1, { x: 0.9, y: -0.9 });

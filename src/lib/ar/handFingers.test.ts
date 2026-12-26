@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { followFingers } from '../../../runtime/hand-fingers.js';
 
 type Point = { x: number; y: number };
+/** 2 本の指で触れたときの、大きさと位置 */
+const LENS = { zoom: 2, x: 0, y: 0 };
 
 /** 200 × 400 px の画面の (100, 50) に置いた canvas */
 function setup({ holding = true } = {}) {
@@ -13,7 +15,8 @@ function setup({ holding = true } = {}) {
     holding,
     isHolding: () => hand.holding,
     turn: vi.fn(),
-    zoom: vi.fn<(scale: number, from: Point, to?: Point) => void>(),
+    lens: () => LENS,
+    zoom: vi.fn<(scale: number, from: Point, to?: Point, lens?: object) => void>(),
   };
   const drags: boolean[] = [];
   followFingers(canvas, hand, { dragPx: 10, onDrag: (d: boolean) => drags.push(d) });
@@ -23,7 +26,9 @@ function setup({ holding = true } = {}) {
     const isPrimary = touching.size === 0 || [...touching][0] === pointerId;
     if (type === 'pointerdown') touching.add(pointerId);
     else if (type !== 'pointermove') touching.delete(pointerId);
-    canvas.dispatchEvent(new PointerEvent(type, { pointerId, isPrimary, clientX, clientY }));
+    canvas.dispatchEvent(
+      new PointerEvent(type, { pointerId, pointerType: 'touch', isPrimary, clientX, clientY }),
+    );
   };
   /** 離した知らせが届かないまま、端末の上では指が離れる */
   const loseFingers = () => touching.clear();
@@ -68,11 +73,12 @@ describe('followFingers（手に取った物を指で動かす。part-pick-up.md
     expect(drags).toEqual([false, true]);
     send('pointermove', 2, 350, 250);
     // 間は 100 → 200 px。真ん中は canvas の中央 → 50 px 右（画面の幅の半分が 1）
-    expect(hand.zoom).toHaveBeenLastCalledWith(2, { x: 0, y: 0 }, { x: 0.5, y: 0 });
+    expect(hand.zoom).toHaveBeenLastCalledWith(2, { x: 0, y: 0 }, { x: 0.5, y: 0 }, LENS);
     send('pointermove', 1, 150, 450);
     const [scale, from, to] = hand.zoom.mock.lastCall as [number, Point, Point];
-    expect(scale).toBeCloseTo(Math.SQRT2, 5);
-    expect(from).toEqual({ x: 0.5, y: 0 });
+    // 前の動きからではなく、触れたときからの比
+    expect(scale).toBeCloseTo(2 * Math.SQRT2, 5);
+    expect(from).toEqual({ x: 0, y: 0 });
     expect(to).toEqual({ x: 0.5, y: -0.5 });
     expect(hand.turn).not.toHaveBeenCalled();
   });
@@ -112,7 +118,7 @@ describe('followFingers（手に取った物を指で動かす。part-pick-up.md
     send('pointerdown', 2, 250, 250);
     send('pointerdown', 3, 250, 350);
     send('pointermove', 3, 290, 390);
-    expect(hand.zoom).toHaveBeenLastCalledWith(1, { x: 0, y: 0 }, { x: 0, y: 0 });
+    expect(hand.zoom).toHaveBeenLastCalledWith(1, { x: 0, y: 0 }, { x: 0, y: 0 }, LENS);
   });
 
   it('端末が操作を取り上げて lostpointercapture だけが届いても、次の 1 本で回せる', () => {
@@ -134,6 +140,29 @@ describe('followFingers（手に取った物を指で動かす。part-pick-up.md
     send('pointermove', 3, 155, 250);
     expect(hand.turn).toHaveBeenLastCalledWith(5, 0);
     expect(hand.zoom).not.toHaveBeenCalled();
+  });
+
+  it('指で触れている間にマウスで押しても、指の記録は残り、押したことにしない（R5）', () => {
+    const { canvas, hand, drags, send } = setup();
+    send('pointerdown', 1, 150, 250);
+    send('pointerdown', 2, 250, 250);
+    canvas.dispatchEvent(
+      new PointerEvent('pointerdown', { pointerId: 9, pointerType: 'mouse', isPrimary: true }),
+    );
+    expect(drags).toEqual([false, true, true]);
+    send('pointermove', 2, 350, 250);
+    expect(hand.zoom).toHaveBeenLastCalledWith(2, { x: 0, y: 0 }, { x: 0.5, y: 0 }, LENS);
+  });
+
+  it('2 本の指で触れている間に Esc で戻しても、次に触れたら押したことにできる（R5）', () => {
+    const { hand, drags, send } = setup();
+    send('pointerdown', 1, 150, 250);
+    send('pointerdown', 2, 250, 250);
+    hand.holding = false;
+    send('pointerup', 1);
+    send('pointerup', 2);
+    send('pointerdown', 3, 150, 250);
+    expect(drags.at(-1)).toBe(false);
   });
 
   it('手に取っていないときは何もせず、前の「なぞった」だけを消す（R5・R6）', () => {

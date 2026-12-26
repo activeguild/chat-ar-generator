@@ -14,6 +14,8 @@ export function followFingers(canvas, hand, { dragPx, onDrag }) {
   const fingers = new Map();
   // 回している 1 本の指。2 本目を置いたら、すべて離すまで無し
   let turning = null;
+  // 2 本の指で触れたときの、指の間・真ん中と、物の大きさ・位置
+  let grip = null;
 
   /** 画面の位置（px）を、中央が 0・端が ±1（上が +）に直す */
   const spot = (x, y) => {
@@ -24,6 +26,7 @@ export function followFingers(canvas, hand, { dragPx, onDrag }) {
   const pinch = () => {
     const [a, b] = fingers.values();
     return {
+      lens: hand.lens(),
       gap: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
       middle: spot((a.x + b.x) / 2, (a.y + b.y) / 2),
     };
@@ -31,27 +34,33 @@ export function followFingers(canvas, hand, { dragPx, onDrag }) {
 
   canvas.addEventListener('pointerdown', (e) => {
     // 離した知らせが届かないことがある。残すと、次の 1 本が 2 本目になり、回すことも戻すこともできない
-    if (e.isPrimary) fingers.clear();
+    // isPrimary は指・マウス・ペンごとに付くので、同じ種類だけを消す
+    if (e.isPrimary) {
+      for (const [id, { kind }] of fingers) if (kind === e.pointerType) fingers.delete(id);
+    }
     if (fingers.size === 0) {
       onDrag(false);
       if (!hand.isHolding()) return;
     }
     const { clientX: x, clientY: y } = e;
     turning = fingers.size === 0 ? { x, y } : null;
-    fingers.set(e.pointerId, { x, y });
-    if (!turning) onDrag(true);
+    fingers.set(e.pointerId, { x, y, kind: e.pointerType });
+    if (!turning) {
+      onDrag(true);
+      grip = pinch();
+    }
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
     const finger = fingers.get(e.pointerId);
     if (!finger) return;
     const last = { ...finger };
-    const before = fingers.size > 1 && pinch();
     finger.x = e.clientX;
     finger.y = e.clientY;
-    if (before) {
-      const after = pinch();
-      hand.zoom(after.gap / before.gap, before.middle, after.middle);
+    if (fingers.size > 1) {
+      // 動きは指ごとに届き、途中では間が変わって見える。前の動きからの比を掛けていくと、上限・下限で大きさがずれる
+      const now = pinch();
+      hand.zoom(now.gap / grip.gap, grip.middle, now.middle, grip.lens);
     } else if (turning) {
       hand.turn(finger.x - last.x, finger.y - last.y);
       if (Math.hypot(finger.x - turning.x, finger.y - turning.y) > dragPx) onDrag(true);
@@ -59,7 +68,9 @@ export function followFingers(canvas, hand, { dragPx, onDrag }) {
   });
   // 端末が操作を取り上げると、pointerup も pointercancel も来ずに lostpointercapture だけが届くことがある
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    canvas.addEventListener(type, (e) => fingers.delete(e.pointerId));
+    canvas.addEventListener(type, (e) => {
+      if (fingers.delete(e.pointerId) && fingers.size > 1) grip = pinch();
+    });
   }
 
   canvas.addEventListener(
