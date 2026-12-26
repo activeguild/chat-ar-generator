@@ -16,6 +16,7 @@ type Props = {
 
 type Result = PrintQrImages & { url: string; localOnly: boolean; logo: QrLogo | null };
 
+const QR_FAILED = 'QR コードを作れませんでした。もう一度お試しください';
 const LOGO_FAILED =
   'ロゴを読み込めませんでした。もう一度お試しください。チェックを外すと、ロゴの無い QR コードを作れます';
 
@@ -24,7 +25,7 @@ export function PrintQr({ projectId, poster }: Props) {
   const errorId = useId();
   const [input, setInput] = useState('');
   const [result, setResult] = useState<Result | null>(null);
-  const [error, setError] = useState<{ message: string; ofUrl: boolean } | null>(null);
+  const [error, setError] = useState<{ message: string; of: 'url' | 'logo' | 'qr' } | null>(null);
   const [withLogo, setWithLogo] = useState(false);
   const [withGround, setWithGround] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -38,6 +39,8 @@ export function PrintQr({ projectId, poster }: Props) {
   // 書き出し直してロゴや、下に敷く色が変わったら、前の QR コードを保存させない
   const upToDate = result?.logo?.file === wanted?.file && result?.logo?.ground === wanted?.ground;
   const shown = upToDate ? result : null;
+  // 書き出し直してロゴが無くなったら、外すチェックも無いので、ロゴの失敗を出し続けない
+  const alert = error?.of === 'logo' && wanted === null ? null : error;
 
   const clear = () => {
     latest.current += 1;
@@ -50,25 +53,26 @@ export function PrintQr({ projectId, poster }: Props) {
     clear();
     const parsed = parsePublicUrl(input);
     if (!parsed.ok) {
-      setError({ message: parsed.message, ofUrl: true });
+      setError({ message: parsed.message, of: 'url' });
       return;
     }
     const request = latest.current;
-    let failed = 'QR コードを作れませんでした。もう一度お試しください';
+    let reading = false;
     try {
       let logo: QrLogo | null = null;
       if (wanted !== null) {
-        const making = failed;
-        failed = LOGO_FAILED;
+        reading = true;
         setLoading(true);
         logo = { ...wanted, image: await loadPicture(`/ar/${projectId}/${wanted.file}`) };
-        failed = making;
+        reading = false;
       }
       const images = await createPrintQr(parsed.url, logo);
       if (request === latest.current) setResult({ ...images, ...parsed, logo });
     } catch (cause) {
       console.error(cause);
-      if (request === latest.current) setError({ message: failed, ofUrl: false });
+      if (request === latest.current) {
+        setError(reading ? { message: LOGO_FAILED, of: 'logo' } : { message: QR_FAILED, of: 'qr' });
+      }
     } finally {
       setLoading(false);
     }
@@ -97,8 +101,8 @@ export function PrintQr({ projectId, poster }: Props) {
             autoComplete="off"
             placeholder="https://example.com/ar/"
             value={input}
-            aria-invalid={error?.ofUrl === true}
-            aria-describedby={error?.ofUrl ? errorId : undefined}
+            aria-invalid={error?.of === 'url'}
+            aria-describedby={error?.of === 'url' ? errorId : undefined}
             onChange={(event) => {
               setInput(event.target.value);
               clear();
@@ -134,9 +138,9 @@ export function PrintQr({ projectId, poster }: Props) {
             {submit}
           </>
         )}
-        {error !== null && (
+        {alert !== null && (
           <p id={errorId} className={styles.error} role="alert">
-            {error.message}
+            {alert.message}
           </p>
         )}
       </form>

@@ -230,20 +230,57 @@ describe('ポスターなどの QR コード（qr-logo.md の R3）', () => {
   };
   const picture: LoadedPicture = { kind: 'target', image: sized(300, 400) };
 
-  it.each<[string, number, (paper: Poster) => unknown]>([
-    ['ポスター', 1, (paper) => createPoster(paper)],
-    ['絵の入ったポスター', 1, (paper) => createPoster(paper, picture)],
-    ['配るカード', 10, createCards],
-    ['卓上 POP', 2, createPop],
-    ['SNS の画像', 1, (paper) => createSnsPost(paper, null)],
-    ['ストーリーズの画像', 1, (paper) => createSnsStory(paper, null)],
-    ['横長の画面の画像', 1, (paper) => createWideScreen(paper, null)],
-  ])('%s の QR コードのすべて（%s 個）に、ロゴを入れる', (_, count, create) => {
+  // size は、QR コードと余白が収まる幅（px）
+  it.each<[string, number, number, (paper: Poster) => unknown]>([
+    ['ポスター', 1, 1300, (paper) => createPoster(paper)],
+    ['絵の入ったポスター', 1, 800, (paper) => createPoster(paper, picture)],
+    ['配るカード', 10, 400, createCards],
+    ['卓上 POP', 2, 800, createPop],
+    ['SNS の画像', 1, 370, (paper) => createSnsPost(paper, null)],
+    ['絵の入った SNS の画像', 1, 370, (paper) => createSnsPost(paper, picture)],
+    ['ストーリーズの画像', 1, 370, (paper) => createSnsStory(paper, null)],
+    ['絵の入ったストーリーズの画像', 1, 370, (paper) => createSnsStory(paper, picture)],
+    ['横長の画面の画像', 1, 620, (paper) => createWideScreen(paper, null)],
+    ['絵の入った横長の画面の画像', 1, 620, (paper) => createWideScreen(paper, picture)],
+  ])('%s の QR コードのすべて（%s 個）の真ん中を空けて、ロゴを入れる', (_, count, size, create) => {
     const logo = logoOf(100, 100);
-    const { images } = stubCanvas();
+    const { images, rects } = stubCanvas();
     create({ ...poster, qrLogo: logo });
-    expect(images().filter(({ image }) => image === logo.image)).toHaveLength(count);
-    create({ ...poster, qrLogo: null });
-    expect(images().filter(({ image }) => image === logo.image)).toHaveLength(count);
+    const logos = images().filter(({ image }) => image === logo.image);
+    expect(logos).toHaveLength(count);
+    for (const { to } of logos) {
+      const [x = 0, y = 0, w = 0, h = 0] = to;
+      const [centerX, centerY] = [x + w / 2, y + h / 2];
+      const cells = rects()
+        .filter(({ fill }) => fill === '#000000')
+        .map(({ box: [left = 0, top = 0, side = 0] }) => ({ left, top, side }))
+        .filter(
+          ({ left, top }) =>
+            Math.abs(left - centerX) < size / 2 && Math.abs(top - centerY) < size / 2,
+        );
+      const side = cells[0]?.side ?? 0;
+      const lefts = cells.map(({ left }) => left);
+      const tops = cells.map(({ top }) => top);
+      expect((Math.min(...lefts) + Math.max(...lefts) + side) / 2).toBeCloseTo(centerX, 5);
+      expect((Math.min(...tops) + Math.max(...tops) + side) / 2).toBeCloseTo(centerY, 5);
+      const under = cells.filter(
+        ({ left, top }) => left < x + w && left + side > x && top < y + h && top + side > y,
+      );
+      expect(under).toEqual([]);
+    }
+  });
+
+  it('卓上 POP の裏の面では、ロゴも逆さに描く', () => {
+    const { images } = stubCanvas();
+    createPop({ ...poster, qrLogo: logoOf(100, 100) });
+    const [back, front] = [...images()].sort((a, b) => (a.to[1] ?? 0) - (b.to[1] ?? 0));
+    expect([back?.turned, front?.turned]).toEqual([true, false]);
+  });
+
+  it('ロゴを渡さなければ、絵を描かない', () => {
+    const { images } = stubCanvas();
+    createPoster({ ...poster, qrLogo: null });
+    createCards(poster);
+    expect(images()).toEqual([]);
   });
 });

@@ -260,8 +260,12 @@ describe('ロゴを入れる（qr-logo.md）', () => {
     await user.click(check);
     await user.type(input, 'https://example.com/{Enter}');
     await screen.findByRole('img', { name: '印刷用の QR コード' });
+    await user.click(screen.getByRole('checkbox', { name: /背景の景色を入れる/ }));
+    await user.click(screen.getByRole('button', { name: 'ポスターを作る' }));
+    expect(screen.getByRole('img', { name: 'A4 のポスターの見本' })).toBeInTheDocument();
     await user.click(check);
     expect(qr()).toBeNull();
+    expect(screen.queryByRole('img')).toBeNull();
     expect(screen.queryByRole('region')).toBeNull();
     await user.click(check);
     expect(qr()).toBeNull();
@@ -305,6 +309,50 @@ describe('ロゴを入れる（qr-logo.md）', () => {
     await act(async () => settle(image));
     expect(qr()).toBeNull();
     expect(screen.getByRole('button', { name: 'QR コードを作る' })).toBeEnabled();
+  });
+
+  it.each<[string, (tools: Awaited<ReturnType<typeof openWithLogo>>) => unknown]>([
+    ['チェックを外した', ({ user, check }) => user.click(check)],
+    ['書き出し直してロゴが変わった', ({ update }) => update({ ...poster, logo: 'image-2.png' })],
+  ])('ロゴを読む間に%sら、できた物を出さない', async (_, change) => {
+    let settle = (_image: HTMLImageElement) => {};
+    vi.mocked(loadPicture).mockReturnValueOnce(
+      new Promise((resolve) => {
+        settle = resolve;
+      }),
+    );
+    const tools = await openWithLogo();
+    await tools.user.click(tools.check);
+    await tools.user.type(tools.input, 'https://example.com/{Enter}');
+    await change(tools);
+    await act(async () => settle(image));
+    expect(qr()).toBeNull();
+    expect(screen.getByRole('button', { name: 'QR コードを作る' })).toBeEnabled();
+  });
+
+  it('ロゴを読めなくても、チェックを外せばロゴの無い QR コードを作れる', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(loadPicture).mockRejectedValueOnce(new Error('404'));
+    const { user, input, check } = await openWithLogo();
+    await user.click(check);
+    await user.type(input, 'https://example.com/{Enter}');
+    await screen.findByRole('alert');
+    await user.click(check);
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'QR コードを作る' }));
+    expect(await screen.findByRole('img', { name: '印刷用の QR コード' })).toBeInTheDocument();
+    expect(createPrintQr).toHaveBeenLastCalledWith('https://example.com/', null);
+  });
+
+  it('ロゴを読めなかった後、書き出し直してロゴが無くなったら、チェックを外す案内を消す', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(loadPicture).mockRejectedValueOnce(new Error('404'));
+    const { user, input, check, update } = await openWithLogo();
+    await user.click(check);
+    await user.type(input, 'https://example.com/{Enter}');
+    await screen.findByRole('alert');
+    update({ ...poster, logo: undefined });
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('ロゴを読めなければ理由を出し、URL の誤りとは言わず、もう一度作れる', async () => {
