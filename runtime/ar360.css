@@ -1704,6 +1704,61 @@ body:not(.by-pointer) .lp-share button:focus-visible {
 .lp-voices span::before {
   content: "— ";
 }
+/* 予定表（docs/specs/lp-schedule.md）。揃えが中央でも、日時と名前を縦にそろえて読めるよう左に揃える */
+.lp-schedule {
+  align-self: stretch;
+  margin: 0 0 0.9em;
+  padding: 0;
+  color: var(--lp-text);
+  font-size: 0.9rem;
+  line-height: 1.6;
+  text-align: left;
+  list-style: none;
+}
+.intro #go + .lp-schedule {
+  margin-top: 0.9em;
+}
+.lp-schedule > li {
+  position: relative;
+  padding: 0 0 18px 26px;
+  overflow-wrap: anywhere;
+}
+.lp-schedule > li:last-child {
+  padding-bottom: 0;
+}
+/* 丸は、日時の 1 行目の真ん中の高さに置く */
+.lp-schedule > li::before {
+  content: "";
+  position: absolute;
+  top: calc(0.8em - 6px);
+  left: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--lp-button);
+}
+/* となりの丸とつなぐ線。線の濃さだけを薄くする（流れと同じ理由） */
+.lp-schedule > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: calc(0.8em + 10px);
+  bottom: calc(10px - 0.8em);
+  left: 5px;
+  width: 2px;
+  background: var(--lp-text);
+  opacity: 0.35;
+}
+.lp-schedule span,
+.lp-schedule strong {
+  display: block;
+}
+.lp-schedule strong {
+  font-size: 1rem;
+}
+.intro .lp-schedule p {
+  margin: 2px 0 0;
+  white-space: pre-line;
+}
 /* ロゴの並び（docs/specs/lp-logos.md）。切らずに、同じ大きさの枠に全体を収める */
 .lp-logos {
   align-self: stretch;

@@ -13,11 +13,13 @@ import {
   MAX_LOGOS,
   MAX_OVERVIEW,
   MAX_PHOTOS,
+  MAX_PLANS,
   MAX_STATS,
   MAX_STEPS,
   MAX_VOICES,
   MIN_LOGOS,
   MIN_PHOTOS,
+  MIN_PLANS,
   MIN_STEPS,
   type StepIcon,
   takesLpPattern,
@@ -629,6 +631,8 @@ function BlockFields({
       return <StatsFields block={block} errors={errors} onChange={onChange} />;
     case 'voices':
       return <VoicesFields block={block} errors={errors} onChange={onChange} />;
+    case 'schedule':
+      return <ScheduleFields block={block} errors={errors} onChange={onChange} />;
     case 'lineup':
       return (
         <LineupFields
@@ -923,6 +927,67 @@ function VoicesFields({
       >
         <Plus size={16} aria-hidden="true" />
         声を足す
+      </Button>
+    </>
+  );
+}
+
+type ScheduleBlock = Extract<LpBlock, { type: 'schedule' }>;
+
+function ScheduleFields({
+  block,
+  errors,
+  onChange,
+}: {
+  block: ScheduleBlock;
+  errors: (key: string) => string[];
+  onChange: (block: ScheduleBlock) => void;
+}) {
+  const { plans } = block;
+  const set = (index: number, patch: Partial<ScheduleBlock['plans'][number]>) =>
+    onChange({ ...block, plans: plans.map((p, i) => (i === index ? { ...p, ...patch } : p)) });
+  return (
+    <>
+      {plans.map(({ time, title, detail }, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: 組に ID が無いため
+        <div key={i} className={styles.pair}>
+          <TextField
+            label={`日時 ${i + 1}（20 文字まで）`}
+            value={time}
+            errors={errors(`plans.${i}.time`)}
+            onChange={(value) => set(i, { time: value })}
+          />
+          <TextField
+            label={`名前 ${i + 1}（30 文字まで）`}
+            value={title}
+            errors={errors(`plans.${i}.title`)}
+            onChange={(value) => set(i, { title: value })}
+          />
+          <TextField
+            label={`説明 ${i + 1}（100 文字まで。空なら出さない）`}
+            multiline
+            value={detail}
+            errors={errors(`plans.${i}.detail`)}
+            onChange={(value) => set(i, { detail: value })}
+          />
+          <IconButton
+            variant="ghost"
+            icon={Trash2}
+            label={`${i + 1} つ目の予定を消す`}
+            disabled={plans.length <= MIN_PLANS}
+            onClick={() => onChange({ ...block, plans: plans.filter((_, k) => k !== i) })}
+          />
+        </div>
+      ))}
+      <Button
+        variant="soft"
+        disabled={plans.length >= MAX_PLANS}
+        onClick={() =>
+          onChange({ ...block, plans: [...plans, { time: '日時', title: '予定', detail: '' }] })
+        }
+      >
+        <Plus size={16} aria-hidden="true" />
+        予定を足す
       </Button>
     </>
   );
