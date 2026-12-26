@@ -30,6 +30,8 @@ export function followFingers(canvas, hand, { dragPx, onDrag }) {
   };
 
   canvas.addEventListener('pointerdown', (e) => {
+    // 離した知らせが届かないことがある。残すと、次の 1 本が 2 本目になり、回すことも戻すこともできない
+    if (e.isPrimary) fingers.clear();
     if (fingers.size === 0) {
       onDrag(false);
       if (!hand.isHolding()) return;

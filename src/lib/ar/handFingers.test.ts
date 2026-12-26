@@ -17,8 +17,16 @@ function setup({ holding = true } = {}) {
   };
   const drags: boolean[] = [];
   followFingers(canvas, hand, { dragPx: 10, onDrag: (d: boolean) => drags.push(d) });
-  const send = (type: string, pointerId: number, clientX = 0, clientY = 0) =>
-    canvas.dispatchEvent(new PointerEvent(type, { pointerId, clientX, clientY }));
+  // 端末と同じく、ほかに触れている指が無いときの 1 本目を isPrimary にする
+  const touching = new Set<number>();
+  const send = (type: string, pointerId: number, clientX = 0, clientY = 0) => {
+    const isPrimary = touching.size === 0 || [...touching][0] === pointerId;
+    if (type === 'pointerdown') touching.add(pointerId);
+    else if (type !== 'pointermove') touching.delete(pointerId);
+    canvas.dispatchEvent(new PointerEvent(type, { pointerId, isPrimary, clientX, clientY }));
+  };
+  /** 離した知らせが届かないまま、端末の上では指が離れる */
+  const loseFingers = () => touching.clear();
   const wheel = (init: WheelEventInit) => {
     const event = new WheelEvent('wheel', { cancelable: true, ...init });
     canvas.dispatchEvent(event);
@@ -29,7 +37,7 @@ function setup({ holding = true } = {}) {
     canvas.dispatchEvent(event);
     return event;
   };
-  return { canvas, hand, drags, send, wheel, gesture };
+  return { canvas, hand, drags, send, loseFingers, wheel, gesture };
 }
 
 beforeEach(() => {
@@ -114,6 +122,18 @@ describe('followFingers（手に取った物を指で動かす。part-pick-up.md
     send('pointerdown', 2, 150, 250);
     send('pointermove', 2, 170, 250);
     expect(hand.turn).toHaveBeenCalledWith(20, 0);
+  });
+
+  it('離した知らせがどれも届かなくても、次の 1 本で回せて、押せば戻せる', () => {
+    const { hand, drags, send, loseFingers } = setup();
+    send('pointerdown', 1, 150, 250);
+    send('pointerdown', 2, 250, 250);
+    loseFingers();
+    send('pointerdown', 3, 150, 250);
+    expect(drags.at(-1)).toBe(false);
+    send('pointermove', 3, 155, 250);
+    expect(hand.turn).toHaveBeenLastCalledWith(5, 0);
+    expect(hand.zoom).not.toHaveBeenCalled();
   });
 
   it('手に取っていないときは何もせず、前の「なぞった」だけを消す（R5・R6）', () => {
