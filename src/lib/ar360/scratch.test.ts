@@ -294,6 +294,20 @@ describe('startScratch（コードを隠す銀色の面。同）', () => {
     expect(context.fillRect).toHaveBeenCalledTimes(2);
   });
 
+  it('ブラウザが描いた物を捨てて作り直したら、面を敷き直す。出した後は敷かない（R2・R8）', () => {
+    startScratch(resized).fit();
+    swipe(20);
+    $('doneCover').dispatchEvent(new Event('contextrestored'));
+    expect(context.fillRect).toHaveBeenCalledTimes(2);
+    // 前にこすった分は数えない
+    swipe(52);
+    expect(isCovered()).toBe(true);
+    $('doneReveal').click();
+    $('doneCover').dispatchEvent(new Event('contextrestored'));
+    expect(context.fillRect).toHaveBeenCalledTimes(2);
+    expect(isCovered()).toBe(false);
+  });
+
   it('描けない端末では、始めから見せ、遊び直しても隠さない（R9）', () => {
     vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(null);
     vi.stubGlobal('ResizeObserver', undefined);

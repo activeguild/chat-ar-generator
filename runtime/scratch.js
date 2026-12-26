@@ -144,6 +144,11 @@ export function startScratch(resized) {
   };
   canvas.addEventListener('pointerup', release);
   canvas.addEventListener('pointercancel', release);
+  // 別のアプリから戻ったときなどに、ブラウザが描いた物を捨てて作り直すと、面は透明に、線の描き方は元に戻る
+  canvas.addEventListener('contextrestored', () => {
+    painted = '';
+    fit();
+  });
   reveal.addEventListener('click', uncover);
   if (window.ResizeObserver) new ResizeObserver(fit).observe(canvas);
   return { fit, cover: () => setCovered(true) };
