@@ -145,16 +145,20 @@ gizmo.setSize(0.9);
 scene.add(gizmo.getHelper());
 // 最後に知らせた、見ている向き（tellFacing）
 let facing;
-// ギズモで掴んでいる間に届いた state。描き直すとギズモが外れて、ついて来なくなるので、離すまで待たせる
-let heldState = null;
+// 押したポインターと、ギズモを掴んでいるポインター（掴んでいなければ null）。別の指が触れることもあるので区別する
+let pressed = null;
+let grabbing = null;
+window.addEventListener(
+  'pointerdown',
+  (e) => {
+    pressed = e.pointerId;
+  },
+  true,
+);
 gizmo.addEventListener('dragging-changed', (e) => {
   orbit.enabled = !e.value;
+  grabbing = e.value ? pressed : null;
   tellFacing();
-  if (e.value || heldState === null) return;
-  state = heldState;
-  heldState = null;
-  show();
-  buildAmbient();
 });
 
 function makeLabel(text) {
@@ -204,13 +208,6 @@ function emissiveOf(i) {
 function pose({ holder, body }, i) {
   const spec = state.objects[i];
   const place = state.placements[i];
-  setPlace(holder, spec, place);
-  body.scale.setScalar(place.scale);
-  const turn = spec.rotation ?? { x: 0, y: 0, z: 0 };
-  body.rotation.set(turn.x * DEG, turn.y * DEG, turn.z * DEG);
-}
-
-function setPlace(holder, spec, place) {
   const rad = place.azimuth * DEG;
   holder.position.set(
     Math.sin(rad) * place.distance,
@@ -218,6 +215,9 @@ function setPlace(holder, spec, place) {
     -Math.cos(rad) * place.distance,
   );
   faceViewer(spec.shape, holder);
+  body.scale.setScalar(place.scale);
+  const turn = spec.rotation ?? { x: 0, y: 0, z: 0 };
+  body.rotation.set(turn.x * DEG, turn.y * DEG, turn.z * DEG);
 }
 
 /** 場所と向きのほかに、物を作り直す値（形・色・ラベル・大きさなど） */
@@ -344,11 +344,7 @@ function rayAt(e) {
   );
   ray.setFromCamera(pointer, camera);
 }
-// ギズモを掴んだポインター。掴んでいる間に触れた別の指とは区別する
-let grabbing = null;
 renderer.domElement.addEventListener('pointerdown', (e) => {
-  // ギズモの受け口が先に働くので、2 本目の指のときはもう掴んでいる
-  if (grabbing === null) grabbing = e.pointerId;
   // ギズモの矢印・輪を掴んでいるときは TransformControls に任せる
   if (gizmo.axis !== null) return;
   rayAt(e);
@@ -380,7 +376,6 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   faceViewer(state.objects[press.index].shape, holder);
 });
 window.addEventListener('pointerup', (e) => {
-  if (e.pointerId === grabbing) grabbing = null;
   if (press === null) return;
   const { index, moved, x, y } = press;
   press = null;
@@ -397,10 +392,7 @@ window.addEventListener('pointerup', (e) => {
 
 // タッチやペンの操作を OS に取り消されると pointerup が来ない。掴んだままにせず、いまの場所で離したことにする
 window.addEventListener('pointercancel', (e) => {
-  if (e.pointerId === grabbing) {
-    grabbing = null;
-    if (gizmo.dragging) gizmo.pointerUp(null);
-  }
+  if (e.pointerId === grabbing) gizmo.pointerUp(null);
   if (press?.id !== e.pointerId) return;
   const { index, moved } = press;
   press = null;
@@ -449,21 +441,8 @@ window.addEventListener('message', (event) => {
   if (data?.source !== 'ar360-editor-host' || data.type !== 'state') return;
   // ドラッグの途中で元に戻した。掴んでいた番号が別の物を指すこともあるので、離すまで何も動かさない
   if (press !== null && press.index !== null && data.state.revision !== state.revision) {
-    press = { x: Number.POSITIVE_INFINITY, y: 0, index: null, moved: false };
+    press = { ...press, x: Number.POSITIVE_INFINITY, index: null, moved: false };
   }
-  // 元に戻したとき（revision が違う）は、掴んだままにせず描き直す
-  if (gizmo.dragging && data.state.revision === state.revision) {
-    heldState = data.state;
-    // 向き・大きさを変えている間は、場所だけ先に合わせる（離したときに、古い場所を送り返さないように）
-    if (state.mode !== 'translate') {
-      items.forEach(({ holder }, i) => {
-        const place = heldState.placements[i];
-        if (place) setPlace(holder, state.objects[i], place);
-      });
-    }
-    return;
-  }
-  heldState = null;
   state = data.state;
   show();
   buildAmbient();
@@ -483,13 +462,20 @@ buildAmbient();
 
 // 矢印キーで物を動かす向きを、チャット画面が決めるために、見ている向きを知らせる（変わったときだけ）。
 // 手前から見るのが 0 で、右へ 90 度回るごとに 1。物をドラッグしている間は null で、キーでは動かさせない
+// 並べる（tell）と、押し続けているキーより後に届いて、掴んだ後も物が動くことがあるので、その場で渡す
 function tellFacing() {
   const dragging = gizmo.dragging || (press !== null && press.index !== null);
   const quarter = Math.round(orbit.getAzimuthalAngle() / (Math.PI / 2));
   const turn = dragging ? null : (quarter + 4) % 4;
   if (turn === facing) return;
   facing = turn;
-  tell({ type: 'facing', turn });
+  window.parent.dispatchEvent(
+    new MessageEvent('message', {
+      data: { source: 'ar360-editor', type: 'facing', turn },
+      origin: window.origin,
+      source: window,
+    }),
+  );
 }
 
 // THREE.Clock は three 0.187 で非推奨になり、作るたびに警告を出すため performance.now() で測る
