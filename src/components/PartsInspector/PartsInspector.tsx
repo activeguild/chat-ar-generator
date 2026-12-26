@@ -793,6 +793,9 @@ function TapFields({
       <KeepHeight resetKey="tap">
         {tap.type === 'none' ? null : (
           <div className={styles.fields}>
+            <p className={styles.note}>
+              3D ビューでは出ません。書き出したページで、画像が見えている間に画面を押すと降ります
+            </p>
             {tap.colors.map((color, i) => (
               <ColorField
                 // biome-ignore lint/suspicious/noArrayIndexKey: 同じ色を 2 つ置けるので、並び順のほかに区別するものが無い

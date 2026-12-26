@@ -1159,6 +1159,10 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     await userEvent.click(undo());
     expect(screen.getByLabelText('押したときの演出')).toHaveValue('none');
     expect(undo()).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: '背景' }));
+    expect(screen.queryByRole('list', { name: '押したときの演出の見本' })).toBeNull();
+    await open();
+    expect(sample('出さない')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByRole('list', { name: '登場のしかたの見本' })).toBeNull();
     unmount();
     setup({ target: 'scene' });

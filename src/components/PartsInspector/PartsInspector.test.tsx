@@ -1317,7 +1317,17 @@ describe('PartsInspector', () => {
     const { rerender } = render(inspector(itConfig));
     await userEvent.click(toggleOf('class~="tapFall"'));
     const list = screen.getByRole('list', { name: 'タップの演出の見本' });
-    expect(within(list).getAllByRole('button')).toHaveLength(5);
+    expect(
+      within(list)
+        .getAllByRole('button')
+        .map((b) => [b.textContent, b.getAttribute('aria-pressed')]),
+    ).toEqual([
+      ['出さない', 'true'],
+      ['紙吹雪', 'false'],
+      ['きらめき', 'false'],
+      ['ハート', 'false'],
+      ['星', 'false'],
+    ]);
     expect(list.querySelectorAll('.tapFall')).toHaveLength(5);
     await userEvent.click(within(list).getByRole('button', { name: 'ハート' }));
     const hearts: ImageTrackingConfig = {
@@ -1330,7 +1340,17 @@ describe('PartsInspector', () => {
     expect(list.compareDocumentPosition(color)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     const kept = color.closest('[style*="min-height"]');
     expect(kept).toHaveStyle({ minHeight: '200px' });
+    const note = screen.getByText(
+      '3D ビューでは出ません。書き出したページで、画像が見えている間に画面を押すと降ります',
+    );
+    expect(list.compareDocumentPosition(note)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     // いまの演出を押しても、直した色を既定に戻さない
+    rerender(
+      inspector({
+        ...hearts,
+        features: { ...hearts.features, tap: { type: 'hearts', colors: ['#00FF00'] } },
+      }),
+    );
     await userEvent.click(within(list).getByRole('button', { name: 'ハート' }));
     expect(onChange).toHaveBeenCalledTimes(1);
     rerender(inspector(itConfig));
