@@ -1,4 +1,4 @@
-import type { ArConfig } from '../ar/config';
+import { type ArConfig, isImageTracking } from '../ar/config';
 import { countdownNotice } from '../ar360/countdown';
 import { lpNotice } from './lpNotice';
 
@@ -9,11 +9,22 @@ const COLOR =
   'LP の色を直して書き出し直してから、もう一度質問してください。ユーザーが指定した色なら変えずに、読みにくいことと代わりの色を伝えてから、もう一度質問してください。';
 const COUNTDOWN =
   'カウントダウンの日時（年も）がユーザーの話と合っているかを確かめ、違っていれば直して書き出し直してから、もう一度質問してください。';
+const ON_PC =
+  'かざす画像を見本から替えて target.showOnPc（true）を外したので、ユーザーが付けた・望んでいたものかを確かめ、そうなら true を書いて書き出し直してから、もう一度質問してください。分からなければ、その質問も一緒に聞いてください。';
 
-/** 書き出しの失敗（lp-step-icons.md の R8）・読みにくい色（docs/specs/chat-lp-readable.md の R9）・カウントダウンの日時（lp-countdown.md の R8）を断る文 */
+/** 書き出しの失敗（lp-step-icons.md の R8）・読みにくい色（docs/specs/chat-lp-readable.md の R9）・カウントダウンの日時（lp-countdown.md の R8）・見本から替えて外した showOnPc（start-from-image-example.md の R4）を断る文 */
 export const READ_FAILURE_FIRST = WAIT + FAILED;
 export const READ_COLOR_FIRST = WAIT + COLOR;
 export const READ_COUNTDOWN_FIRST = WAIT + COUNTDOWN;
+export const READ_ON_PC_FIRST = WAIT + ON_PC;
+
+/** この返答の書き出しで、サーバーが showOnPc を外したか（省いた true を外すのは、見本から替えたときだけ。showOnPc.ts） */
+const droppedOnPc = (before: ArConfig | null, now: ArConfig): boolean =>
+  before !== null &&
+  isImageTracking(before) &&
+  isImageTracking(now) &&
+  before.target.showOnPc === true &&
+  now.target.showOnPc === undefined;
 
 /**
  * 書き出しの結果を読む前に質問を出そうとしていたら、断る文を返す（出してよければ null）。質問を出すとそこで返答が終わり、
@@ -31,6 +42,7 @@ export function readFirst(
   const previous = before?.lp ?? null;
   const color = lpNotice(previous, now.lp) === '' ? '' : COLOR;
   const countdown = countdownNotice(previous, now.lp, Date.now()) === '' ? '' : COUNTDOWN;
-  const reasons = failure + color + countdown;
+  const onPc = droppedOnPc(before, now) ? ON_PC : '';
+  const reasons = failure + color + countdown + onPc;
   return reasons === '' ? null : WAIT + reasons;
 }
