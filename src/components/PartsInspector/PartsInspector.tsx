@@ -43,6 +43,7 @@ import { MotionPicker } from '../MotionPicker/MotionPicker';
 import { PalettePicker } from '../PalettePicker/PalettePicker';
 import type { PartsSelection } from '../PartsHierarchy/PartsHierarchy';
 import { PlacePicker } from '../PlacePicker/PlacePicker';
+import { SamplePicker } from '../SamplePicker/SamplePicker';
 import {
   AmbientFields,
   AmbientSoundFields,
@@ -122,6 +123,7 @@ const FOUND_LIGHT_NAMES: Record<FoundLight, string> = {
 const FOUND_LIGHT_OPTIONS = FOUND_LIGHTS.map((value) => ({
   value,
   label: FOUND_LIGHT_NAMES[value],
+  foundLight: value,
 }));
 
 const TAPS = [
@@ -183,12 +185,13 @@ export function PartsInspector({
   if (selection.section === 'features') {
     return (
       <FieldGroup title="機能">
-        <SelectField
+        <SamplePicker
           label="見つけたときの光"
           value={config.features.foundLight ?? 'none'}
           options={FOUND_LIGHT_OPTIONS}
-          onChange={(foundLight) =>
-            onChange({ ...config, features: { ...config.features, foundLight } })
+          note="濃い四角が、かざす画像です。見本の色と中身の印は例です"
+          onChange={(foundLight, separate) =>
+            onChange({ ...config, features: { ...config.features, foundLight } }, separate)
           }
         />
         <p className={styles.note}>

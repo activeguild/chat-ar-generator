@@ -245,3 +245,4 @@
 | [wizard-mascot.md](./wizard-mascot.md) | カメレオンを魔法使いの姿にする（トップのロゴ・チャットのマスコット・タブのアイコン） | 確定 |
 | [lp-schedule.md](./lp-schedule.md) | LP（開始画面）に、時刻・日付と予定を順に並べる「予定表」を置く（360 度・画像トラッキング） | 確定 |
 | [found-light-choice-samples.md](./found-light-choice-samples.md) | チャットで、画像を見つけたときの光を、動く見本を見て選べるようにする（画像トラッキング） | 確定 |
+| [editor-found-light-picker.md](./editor-found-light-picker.md) | 3D の編集画面で、画像を見つけたときの光を動く見本から選ぶ（画像トラッキング） | 確定 |
