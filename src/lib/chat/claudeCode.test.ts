@@ -830,7 +830,7 @@ describe('runClaudeCodeTurn', () => {
     });
     const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
     expect(results[0]).toEqual({
-      text: '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・tapsound-・layout-・season-・partseason-・lpblock-・lphead-・lpgo-・tapburst-・tapfall-・motion-・entrance-・appear-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・tapsound-・layout-・season-・partseason-・lphead-・lpgo-・tapburst-・tapfall-・motion-・entrance-・appear- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・tapsound-・layout-・season-・partseason-・lpblock-・lphead-・lpgo-・tapburst-・tapfall-・motion-・entrance-・appear- の選択肢には colors を付けず、season- と partseason-、lphead- と lpgo-、tapburst- と tapfall- は 1 つの質問に混ぜない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+      text: '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look-・season-・partseason- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・tapsound-・layout-・season-・partseason-・lpblock-・lphead-・lpgo-・tapburst-・tapfall-・motion-・entrance-・appear-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・tapsound-・layout-・season-・partseason-・lphead-・lpgo-・tapburst-・tapfall-・motion-・entrance-・appear- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・tapsound-・layout-・season-・partseason-・lpblock-・lphead-・lpgo-・tapburst-・tapfall-・motion-・entrance-・appear- の選択肢には colors を付けず、season- と partseason-、lphead- と lpgo-、tapburst- と tapfall- は 1 つの質問に混ぜない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
       isError: true,
       stop: false,
     });
@@ -1071,6 +1071,26 @@ describe('runClaudeCodeTurn', () => {
     ]);
     expect(result.pendingQuestion).toBeNull();
     expect(result.pendingToolUseId).toBeNull();
+  });
+
+  it('季節・行事を選ぶ質問には、音も流れることを足して出す（season-choice-samples.md の R5）', async () => {
+    const { sdk } = fakeSdk(async function* ({ callTool }) {
+      await callTool('ask_user', {
+        text: 'どの季節に合わせますか？',
+        options: [{ label: 'クリスマス', value: 'season-christmas' }],
+        multiple: false,
+        allowText: true,
+      });
+      yield success;
+    });
+    const result = await runClaudeCodeTurn(
+      { ...project(), config: exampleConfig('aquarium') },
+      { kind: 'text', text: '季節に合わせたい' },
+      deps(sdk),
+    );
+    expect(result.pendingQuestion?.text).toContain(
+      'どの季節に合わせますか？ 季節に合う音も流れます。',
+    );
   });
 
   it('手で置いた物の並べ方を選ぶ質問には、位置が変わることを足して出す（layout-choice-samples.md の R5）', async () => {

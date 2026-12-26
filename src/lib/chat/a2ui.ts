@@ -458,7 +458,7 @@ function layoutNote(choices: string[]): string {
 function seasonNote(choices: string[]): string {
   const [picked] = choices.flatMap((value) => sampleSeason(value) ?? []);
   if (picked === undefined) return '';
-  return `\n（選んだ見本の季節・行事のセット: ${JSON.stringify(seasonSettings(picked))}。ユーザーはこのセットの見本の絵を見て、環境音も流れることを知って選んだので、選択肢の文よりこの値を優先し、「季節・行事のセット」の当て方のとおりに書き出す。自由に書いた直しがあれば、そこだけは書かれたとおりにする。値と色コードはユーザーに見せない）`;
+  return `\n（選んだ見本の季節・行事のセット: ${JSON.stringify(seasonSettings(picked))}。ユーザーはこのセットの見本の絵を見て選んだので、選択肢の文よりこの値を優先し、「季節・行事のセット」の当て方のとおりに書き出す。環境音も流れることは、質問の画面で伝えてある。自由に書いた直しがあれば、そこだけは書かれたとおりにする。値と色コードはユーザーに見せない）`;
 }
 
 function lpPartNote(choices: string[]): string {

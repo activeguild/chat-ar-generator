@@ -312,8 +312,9 @@ describe('TOOLS', () => {
       '360 度・画像トラッキングのどちらでも',
       'questions は使わず、multiple は false・allowText は true',
       '360 度の AR なら season- に、画像トラッキングの AR なら partseason- に',
-      '季節の音も流れることを伝える',
-      '絵は演出の例で、かざす画像は変わらないことも伝え',
+      '当てはまるときにサーバーが質問の文の最後に足すので書かない',
+      'きらめきが明るい画像の上ではほとんど見えないことも伝える',
+      'かざす画像が暗い色だとユーザーが話したときだけ候補に入れる',
       '環境音がまだ無ければ付けずに、季節の音も付けられることを伝える',
       '背景がアップロードした画像なら、聞かずに書き出さず、景色が替わることを伝えて選んでもらう',
       '開始画面も同じ季節の「LP の見た目のセット」に合わせられることを一言伝える',
@@ -324,6 +325,8 @@ describe('TOOLS', () => {
     const how = lines.find((l) => l.startsWith('当て方: '));
     expect(how).toContain('ui.photoFrame は撮影ボタン（ui.photo）があるときだけ書く');
     expect(how).toContain('音のボタンが無ければ、ui.sound も一緒に付ける');
+    expect(how).toContain('LP の背景も新しい景色に替わる');
+    expect(how).toContain('文字が読めるかをプレビューで確かめてほしいことを伝える');
     expect(how).toContain('花火、LP など）は変えない');
     // LP の雰囲気を選ぶ決まりと、どちらを使うかがぶつからない
     expect(lines.find((l) => l.includes('LP の小さな見本'))).toContain(
@@ -1882,7 +1885,7 @@ describe('BAD_QUESTION', () => {
 
   it('選択肢の文字数の上限も伝える（上限を超えた質問を Claude が直せるように）', () => {
     expect(BAD_QUESTION).toBe(
-      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・tapsound-・layout-・season-・partseason-・lpblock-・lphead-・lpgo-・tapburst-・tapfall-・motion-・entrance-・appear-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・tapsound-・layout-・season-・partseason-・lphead-・lpgo-・tapburst-・tapfall-・motion-・entrance-・appear- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・tapsound-・layout-・season-・partseason-・lpblock-・lphead-・lpgo-・tapburst-・tapfall-・motion-・entrance-・appear- の選択肢には colors を付けず、season- と partseason-、lphead- と lpgo-、tapburst- と tapfall- は 1 つの質問に混ぜない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look-・season-・partseason- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・tapsound-・layout-・season-・partseason-・lpblock-・lphead-・lpgo-・tapburst-・tapfall-・motion-・entrance-・appear-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・tapsound-・layout-・season-・partseason-・lphead-・lpgo-・tapburst-・tapfall-・motion-・entrance-・appear- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・tapsound-・layout-・season-・partseason-・lpblock-・lphead-・lpgo-・tapburst-・tapfall-・motion-・entrance-・appear- の選択肢には colors を付けず、season- と partseason-、lphead- と lpgo-、tapburst- と tapfall- は 1 つの質問に混ぜない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
     );
     const label = (n: number) => ({
       text: '？',
@@ -2600,6 +2603,7 @@ describe('parseQuestion', () => {
     expect(ask('どれにしますか', 'クリスマス')).toMatchObject({ text: 'どれにしますか' });
     expect(ask('どれにしますか', 'クリスマス', 'partseason-christmas')).not.toBeNull();
     expect(ask('どれにしますか', 'クリスマス（season-christmas）')).toBeNull();
+    expect(ask('どれにしますか', 'クリスマス（#C81E3A の赤）')).toBeNull();
     expect(ask('partseason-snow でよいですか', '雪', 'partseason-snow')).toBeNull();
     expect(ask('どれにしますか', '雪', 'season-snow', { multiple: true })).toBeNull();
     const snow = { label: '雪', value: 'season-snow' };

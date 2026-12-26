@@ -1042,7 +1042,7 @@ describe('sampleAnswerNote', () => {
   it('選んだ見本の季節・行事のセットの値を、Claude にだけ伝える文にする（season-choice-samples.md の R4）', () => {
     const note = (value: string) => sampleAnswerNote([], [value, 'any']);
     expect(note('season-christmas')).toBe(
-      '\n（選んだ見本の季節・行事のセット: {"background":{"type":"scene","scene":"christmas-room"},"features.ambient":{"type":"stars","colors":["#FFD84D","#FFFFFF"],"amount":"normal"},"features.ambientSound":"fire","objects[].color":["#C81E3A","#1E8E3E","#F4C542","#FFFFFF"],"ui.photoFrame":"gold"}。ユーザーはこのセットの見本の絵を見て、環境音も流れることを知って選んだので、選択肢の文よりこの値を優先し、「季節・行事のセット」の当て方のとおりに書き出す。自由に書いた直しがあれば、そこだけは書かれたとおりにする。値と色コードはユーザーに見せない）',
+      '\n（選んだ見本の季節・行事のセット: {"background":{"type":"scene","scene":"christmas-room"},"features.ambient":{"type":"stars","colors":["#FFD84D","#FFFFFF"],"amount":"normal"},"features.ambientSound":"fire","objects[].color":["#C81E3A","#1E8E3E","#F4C542","#FFFFFF"],"ui.photoFrame":"gold"}。ユーザーはこのセットの見本の絵を見て選んだので、選択肢の文よりこの値を優先し、「季節・行事のセット」の当て方のとおりに書き出す。環境音も流れることは、質問の画面で伝えてある。自由に書いた直しがあれば、そこだけは書かれたとおりにする。値と色コードはユーザーに見せない）',
     );
     const part = note('partseason-christmas');
     expect(part).toContain(
