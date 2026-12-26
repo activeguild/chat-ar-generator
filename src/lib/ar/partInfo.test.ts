@@ -807,6 +807,17 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       expect(order()).toEqual(['H2', 'IMG']);
     });
 
+    it('見出しの高さを測って渡す（折り返した分だけ写真を縮め、文を見せる。R2）', () => {
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return this.tagName === 'H2' && this.closest('[hidden]') === null ? 84 : 0;
+      });
+      const { infos, add } = scene();
+      infos.open(add({ info: PLANT }).part);
+      expect(card()?.style.getPropertyValue('--heading')).toBe('84px');
+    });
+
     it('登場した後に 1 度だけ先に読む。登場する前・写真の無い説明では読まない（R4）', () => {
       const loaded = watchImages();
       const { infos, add } = scene();

@@ -2483,7 +2483,8 @@ li:not(.found) > .found-mark .icon {
   margin-top: 8px;
   white-space: pre-line;
 }
-/* 説明の写真（docs/specs/info-photo.md）。切り取らずに収める。225px は、番号・見出し・文の 2 行・ボタンの高さ。
+/* 説明の写真（docs/specs/info-photo.md）。切り取らずに収める。197px は番号・文の 2 行・ボタンの高さ、
+   --heading は見出しの高さ（折り返すと増えるので part-info.js が測る）。
    小さい埋め込みでも何の写真か分かる大きさは残す（入らない文はカードの中でスクロールする） */
 .part-info.with-photo {
   max-height: 60vh;
@@ -2491,7 +2492,7 @@ li:not(.found) > .found-mark .icon {
 .part-info-photo {
   display: block;
   max-width: 100%;
-  max-height: max(96px, min(26vh, 60vh - 225px));
+  max-height: max(96px, min(26vh, 60vh - 197px - var(--heading, 28px)));
   margin-top: 8px;
   border-radius: var(--radius-item);
 }

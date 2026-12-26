@@ -200,6 +200,8 @@ export function createPartInfo(
     if (item.photo) body.append(item.photo);
     if (text !== '') body.append(element('p', { textContent: text }));
     card.hidden = false;
+    // 見出しが折り返した分だけ写真を縮め、文が見えるようにする（ar360.css の .part-info-photo）
+    card.style.setProperty('--heading', `${card.querySelector('h2').offsetHeight}px`);
     body.scrollTop = 0;
   }
 
