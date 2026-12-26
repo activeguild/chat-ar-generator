@@ -188,6 +188,16 @@ describe('resolveAnswer', () => {
     );
   });
 
+  it('1 問で選んだ形に型を選んだ後の使い方を添えるのは、まだ書き出していないときだけ（first-card-shape-samples.md の R4）', () => {
+    const single = { ...question, options: [{ label: '星', value: 'shape-star' }] };
+    const sent = (current: typeof config | null) =>
+      resolveAnswer(single, { choices: ['shape-star'], text: '' }, current);
+    const early = expect.stringContaining('型を選んでもらった後の書き出しで使う');
+    expect(sent(null)).toHaveProperty('sent', early);
+    expect(sent(config)).toHaveProperty('sent', expect.stringContaining('の shape: star。'));
+    expect(sent(config)).not.toHaveProperty('sent', early);
+  });
+
   it('長すぎる記述・質問に無い選択肢は、お任せでも断る', () => {
     expect(
       resolveAnswer(question, { choices: [], text: 'あ'.repeat(2001), finish: true }, config),

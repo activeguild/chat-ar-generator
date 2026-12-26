@@ -1339,13 +1339,15 @@ describe('まとめた質問', () => {
       expect(note).toContain('（選んだ見本の形の shape: star。');
       expect(note).toContain('自由に書いた直しがあれば、そこだけは書かれたとおりにする');
       expect(note).toContain('見本の絵の色は例なので');
-      expect(note).toContain('この形は、型を選んでもらった後の書き出しで使う');
+      expect(note).toContain(
+        '型がまだ決まっていなければ、この形は、型を選んでもらった後の書き出しで使う',
+      );
       expect(note).toContain('見える形に替えて、替えたことを伝える');
       expect(note).not.toContain('snow');
       const none = { choices: [], parts: [blank, { choices: ['photo'], text: '' }] };
       expect(answerNote(withShapes, none, true)).toBe('');
-      // 書き出した後なら、型は決まっているので形の値だけを伝える
-      expect(answerNote(withShapes, picked, false)).toBe(sampleAnswerNote([], ['shape-star']));
+      // 例から始めて作り直すときは、書き出し済みでも型を選ぶ前にカードが出る
+      expect(answerNote(withShapes, picked, false)).toBe(note);
       // 形の合わない回答（質問ごとの答えが無い）は formatAnswer が断る
       expect(answerNote(withShapes, { choices: ['shape-star'] }, true)).toBe('');
     });
@@ -1355,7 +1357,9 @@ describe('まとめた質問', () => {
       const usual = sampleAnswerNote([star], ['shape-star']);
       const early = answerNote(single, { choices: ['shape-star'] }, true);
       expect(early.startsWith(usual)).toBe(true);
-      expect(early).toContain('この形は、型を選んでもらった後の書き出しで使う');
+      expect(early).toContain(
+        '型がまだ決まっていなければ、この形は、型を選んでもらった後の書き出しで使う',
+      );
       expect(answerNote(single, { choices: ['shape-star'] }, false)).toBe(usual);
       expect(answerNote(single, { choices: ['photo'] }, true)).toBe('');
     });

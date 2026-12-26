@@ -375,23 +375,25 @@ export function sampleAnswerNote(options: QuestionOption[], choices: string[]): 
   );
 }
 
-/** まだ型が決まる前の答えに、形をいつ使い、型に合わないときにどうするかを添える */
+/** 型が決まる前かもしれない答えに、形をいつ使い、型に合わないときにどうするかを添える */
 const EARLY_SHAPE_NOTE =
-  '\n（この形は、型を選んでもらった後の書き出しで使う。画像に重ねる AR になり、かざす画像の見方ではその形が見本のように見えないときは、見える形に替えて、替えたことを伝える）';
+  '\n（型がまだ決まっていなければ、この形は、型を選んでもらった後の書き出しで使う。画像に重ねる AR になり、かざす画像の見方ではその形が見本のように見えないときは、見える形に替えて、替えたことを伝える）';
 
 /**
  * 選んだ見本を Claude に伝える文。まとめた質問では、質問ごとの答えから形だけを見る（docs/specs/first-card-shape-samples.md の R4）。
- * early は型が決まる前か。作りたいものを書いて始めると、形だけを 1 問で聞くこともある
+ * まとめた質問は型を選ぶ前に出る（例から始めて作り直すときは、書き出し済みでも出る）。
+ * 作りたいものを書いて始めると、形だけを 1 問で聞くこともあるので、書き出す前（unpublished）の 1 問も同じに扱う
  */
 export function answerNote(
   question: Question,
   answer: Pick<Answer, 'choices' | 'parts'>,
-  early: boolean,
+  unpublished: boolean,
 ): string {
   const choices = question.parts
     ? (answer.parts ?? []).flatMap((part) => part.choices)
     : answer.choices;
   const note = question.parts ? shapeNote(choices) : sampleAnswerNote(question.options, choices);
+  const early = question.parts !== undefined || unpublished;
   return early && shapeNote(choices) !== '' ? note + EARLY_SHAPE_NOTE : note;
 }
 

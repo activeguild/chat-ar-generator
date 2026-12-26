@@ -472,4 +472,46 @@ describe('SampleChoices', () => {
     );
     expect(pressed()).toEqual(['海の中']);
   });
+
+  it('まとめた質問で押した形は、その質問の答えにだけ入る（first-card-shape-samples.md の R1・R3）', async () => {
+    const part = (label: string, options: { label: string; value: string }[]) => ({
+      label,
+      text: `${label}は？`,
+      options,
+      multiple: true,
+      allowText: false,
+    });
+    const question = {
+      id: 'q2',
+      text: '教えてください',
+      options: [],
+      multiple: false,
+      allowText: false,
+      image: false,
+      parts: [
+        part('用途', [{ label: 'イベント', value: 'event' }]),
+        part('オブジェクト', [
+          { label: '星', value: 'shape-star' },
+          { label: 'プレゼント箱', value: 'shape-gift' },
+        ]),
+      ],
+    };
+    const processor = new MessageProcessor([sampleChoicesCatalog]);
+    processor.processMessages(buildQuestionMessages(question));
+    const surface = processor.getSurface(surfaceIdFor(question)) as NonNullable<
+      ReturnType<typeof processor.getSurface>
+    >;
+    await act(async () => {
+      render(<A2uiSurface surface={surface} />);
+    });
+    await userEvent.click(await screen.findByRole('button', { name: '星' }));
+    await userEvent.click(screen.getByRole('button', { name: 'プレゼント箱' }));
+    await userEvent.click(screen.getByRole('button', { name: '星' }));
+    expect(surface.dataModel.get('/parts/0/choices')).toEqual([]);
+    expect(surface.dataModel.get('/parts/1/choices')).toEqual(['shape-gift']);
+    expect(screen.getByRole('button', { name: '星' }).querySelector('img')).toHaveAttribute(
+      'src',
+      '/shapes/star.jpg',
+    );
+  });
 });
