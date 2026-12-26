@@ -15,6 +15,7 @@ import { createPlayback } from './come-back.js';
 import { createContextGuard } from './context-lost.js';
 import { createFireworks } from './firework-shapes.js';
 import { createFoundLight, foundLightColor } from './found-light.js';
+import { followFingers } from './hand-fingers.js';
 import { startLpCompare } from './lp-compare.js';
 import { startLpCountdown } from './lp-countdown.js';
 import { revealOnScroll } from './lp-scroll-in.js';
@@ -1447,29 +1448,12 @@ void main() {
   let dragged = false;
 
   if (hand) {
-    // 手に取っている間のなぞり。始めに触れた 1 本の指だけで回す
-    let finger = null;
-    const gl = $('gl');
-    gl.addEventListener('pointerdown', (e) => {
-      if (finger || !hand.isHolding()) return;
-      finger = { id: e.pointerId, x: e.clientX, y: e.clientY, from: [e.clientX, e.clientY] };
-      dragged = false;
-      gl.setPointerCapture(e.pointerId);
+    followFingers($('gl'), hand, {
+      dragPx: DRAG_PX,
+      onDrag: (isDrag) => {
+        dragged = isDrag;
+      },
     });
-    gl.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== finger?.id) return;
-      hand.turn(e.clientX - finger.x, e.clientY - finger.y);
-      finger.x = e.clientX;
-      finger.y = e.clientY;
-      if (Math.hypot(e.clientX - finger.from[0], e.clientY - finger.from[1]) > DRAG_PX) {
-        dragged = true;
-      }
-    });
-    const release = (e) => {
-      if (e.pointerId === finger?.id) finger = null;
-    };
-    gl.addEventListener('pointerup', release);
-    gl.addEventListener('pointercancel', release);
   }
 
   /** 押した所（hits）にある、手に取れる部品。around（まわりの少し離れた所に当てる関数）は、何も無い所を押したときだけ渡す */
@@ -1742,6 +1726,8 @@ void main() {
     gl.addEventListener(
       'wheel',
       (e) => {
+        // 手に取った物を大きくしている間は、遠さを変えない（hand-fingers.js）
+        if (hand?.isHolding()) return;
         e.preventDefault();
         // 横へのスクロールだけでは、遠さを決めたことにしない
         if (e.deltaY === 0) return;

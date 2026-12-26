@@ -78,6 +78,7 @@ const NESTED_SCRIPTS = [
   'context-lost.js',
   'firework-shapes.js',
   'found-light.js',
+  'hand-fingers.js',
   'lp-compare.js',
   'lp-countdown.js',
   'lp-scroll-in.js',
