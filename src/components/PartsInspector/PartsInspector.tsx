@@ -794,7 +794,8 @@ function TapFields({
         {tap.type === 'none' ? null : (
           <div className={styles.fields}>
             <p className={styles.note}>
-              3D ビューでは出ません。書き出したページで、画像が見えている間に画面を押すと降ります
+              「再生」を押すと 1
+              回降ります。書き出したページでは、画像が見えている間に画面を押すと降ります
             </p>
             {tap.colors.map((color, i) => (
               <ColorField

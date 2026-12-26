@@ -1341,7 +1341,7 @@ describe('PartsInspector', () => {
     const kept = color.closest('[style*="min-height"]');
     expect(kept).toHaveStyle({ minHeight: '200px' });
     const note = screen.getByText(
-      '3D ビューでは出ません。書き出したページで、画像が見えている間に画面を押すと降ります',
+      '「再生」を押すと 1 回降ります。書き出したページでは、画像が見えている間に画面を押すと降ります',
     );
     expect(list.compareDocumentPosition(note)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     // いまの演出を押しても、直した色を既定に戻さない
