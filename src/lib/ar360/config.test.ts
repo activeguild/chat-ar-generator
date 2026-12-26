@@ -8,6 +8,7 @@ import {
   parseAr360Config,
   STEP_ICONS,
 } from './config';
+import { sameConfig } from './editing';
 
 const valid: Ar360Config = {
   title: '夜の森で探そう',
@@ -1107,6 +1108,72 @@ describe('クリアのカードのコード（find-game-clear-code.md）', () =>
     }
     // 空を引き継いでも、カードには出ていないので伝えない
     expect(keptNotice(withCode(''), withCode())).toBe('');
+  });
+
+  /** コードと、こすって出す（docs/specs/find-game-scratch-code.md） */
+  const withScratch = (
+    codeScratch?: unknown,
+    code: string | undefined = 'AKI-2026',
+  ): Ar360Config => {
+    const base = withCode(code);
+    const completion = {
+      ...base.features.completion,
+      ...(codeScratch !== undefined && { codeScratch }),
+    };
+    return { ...base, features: { ...base.features, completion } } as Ar360Config;
+  };
+  const SCRATCH_KEPT =
+    'features.completion.codeScratch（true）は書かれていなかったので、前の値を残しました。コードを始めから見せるときは features.completion.codeScratch に false を書いてください。';
+
+  it('こすって出すかは真偽値だけを受け付け、コードが空でも断らない（find-game-scratch-code.md の R1）', () => {
+    for (const config of [withScratch(true), withScratch(false), withScratch(true, '')]) {
+      expect(parseAr360Config(config)).toEqual({ ok: true, config });
+    }
+    const wrong = parseAr360Config(withScratch('yes'));
+    expect(wrong.ok).toBe(false);
+    expect(!wrong.ok && wrong.errors).toEqual([
+      expect.stringContaining('features.completion.codeScratch: '),
+    ]);
+  });
+
+  it('こすって出すかだけを書き忘れたら前の値を残し、残したことと消し方を伝える（同 R10）', () => {
+    expect(keepOmitted(withScratch(true), withScratch())).toEqual(withScratch(true));
+    expect(keptNotice(withScratch(true), withScratch())).toBe(SCRATCH_KEPT);
+    // 別のコードに書き換えたとき
+    const next = withScratch(undefined, 'HARU');
+    expect(keepOmitted(withScratch(true), next)).toEqual(withScratch(true, 'HARU'));
+    expect(keptNotice(withScratch(true), next)).toBe(SCRATCH_KEPT);
+  });
+
+  it('コードと両方を書き忘れたら、両方残して両方伝える（同 R10）', () => {
+    expect(keepOmitted(withScratch(true), withCode())).toEqual(withScratch(true));
+    expect(keptNotice(withScratch(true), withCode())).toBe(
+      'features.completion.code（AKI-2026）と features.completion.codeScratch（true）は書かれていなかったので、前の値を残しました。クリアのカードのコードを消すときは features.completion.code に "" を書いてください。コードを始めから見せるときは features.completion.codeScratch に false を書いてください。',
+    );
+  });
+
+  it('やめる・コードを消す・前が OFF・メッセージをやめるなら、伝えない（同 R10）', () => {
+    const none = {
+      ...valid,
+      features: { ...valid.features, findGame: true, completion: { type: 'none' } },
+    } as Ar360Config;
+    for (const [previous, next] of [
+      [withScratch(true), withScratch(false)],
+      [withScratch(true), withScratch(undefined, '')],
+      [withScratch(true), none],
+      [none, withScratch()],
+      [withScratch(), withScratch()],
+    ] as const) {
+      expect(keepOmitted(previous, next)).toEqual(next);
+      expect(keptNotice(previous, next)).toBe('');
+    }
+    expect(keptNotice(withScratch(false), withScratch())).toBe('');
+  });
+
+  it('こすって出さない設定は、無いのと同じとみなす（同 R10）', () => {
+    expect(sameConfig(withScratch(false), withScratch())).toBe(true);
+    expect(sameConfig(withScratch(false, ''), withCode())).toBe(true);
+    expect(sameConfig(withScratch(true), withScratch())).toBe(false);
   });
 });
 

@@ -35,6 +35,7 @@ import { loadPhotoQr } from './photo-qr-load.js';
 import { bindPhotoButtons, bindPhotoTimer } from './photo-timer.js';
 import { createHand, handGuide } from './pick-up.js';
 import { createSceneTour, createTourGuide } from './scenery-tour.js';
+import { startScratch } from './scratch.js';
 import {
   addAccents,
   balloonGeometry,
@@ -2299,6 +2300,7 @@ export function startAr360(THREE, config) {
     doneMovedAt = performance.now();
   }
   const clearDoneNotes = startDoneNotes(noteChanged);
+  const scratch = startScratch(noteChanged);
   function openDoneCard() {
     clearDoneNotes();
     // 操作をしまうとフォーカスが外れるので、先に控える
@@ -2308,6 +2310,8 @@ export function startAr360(THREE, config) {
     document.body.classList.add('done-open');
     doneOpenedAt = performance.now();
     fitDoneCard();
+    // 収めると列の幅が変わることがあるので、その後に敷く
+    scratch.fit();
     // 利用者がこのページを操作していない（チャット画面のプレビューの iframe など）ときはフォーカスを奪わない（決定 178）
     if (document.hasFocus()) {
       focusBeforeDone =
@@ -2335,6 +2339,7 @@ export function startAr360(THREE, config) {
   // 背景・音・拡大は体験する人が選んだものなので残す
   function replay() {
     closeDoneCard();
+    scratch.cover();
     stopFinale();
     clearRing?.stop();
     sceneChange.reset();

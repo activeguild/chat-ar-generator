@@ -78,3 +78,4 @@
 
 - 2026-12-24 作成（定期実行）
 - 2026-12-25 カードの見た目を替えた。コードとコピーの動きは変えていない（`ar-page-look.md`。https://github.com/activeguild/chat-ar-generator/pull/235）
+- 2026-12-26 コードの枠を銀色の面で隠し、こすって出す見せ方を選べるようにした（既定は、いままでどおり始めから見せる。`find-game-scratch-code.md`）

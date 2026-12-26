@@ -918,6 +918,39 @@ describe('renderAr360Page のクリアのメッセージ（R27）', () => {
     expect(doc.getElementById('doneCopy')).toBeNull();
   });
 
+  const withScratch = (codeScratch: boolean | undefined, code = 'AKI-2026') =>
+    render({
+      features: {
+        ...config.features,
+        completion: { type: 'message', heading: 'クリア！', text: '', code, codeScratch },
+      },
+    });
+
+  it('こすって出すなら、コードの枠に重ねる面と「こすらずに見る」を持つ（find-game-scratch-code.md の R2）', () => {
+    const doc = withScratch(true);
+    const cover = doc.getElementById('doneCover');
+    expect(cover?.tagName).toBe('CANVAS');
+    expect(cover?.getAttribute('aria-hidden')).toBe('true');
+    expect(cover?.previousElementSibling?.className).toBe('done-code');
+    expect(cover?.previousElementSibling?.querySelector('#doneCopy')).not.toBeNull();
+    const reveal = doc.querySelector('.done-body > .done-scratch + #doneReveal');
+    expect(reveal?.textContent).toBe('こすらずに見る');
+    expect(reveal?.getAttribute('type')).toBe('button');
+  });
+
+  it.each([
+    [undefined, 'AKI-2026'],
+    [false, 'AKI-2026'],
+    [true, ''],
+  ])(
+    'codeScratch が %j・コードが %j なら、面も「こすらずに見る」も置かない（同 R1）',
+    (on, code) => {
+      const doc = withScratch(on, code);
+      expect(doc.querySelector('#doneCover, #doneReveal, .done-scratch')).toBeNull();
+      expect(doc.querySelectorAll('.done-body > .done-code')).toHaveLength(code ? 1 : 0);
+    },
+  );
+
   it('メッセージが無い・「なし」なら、いままでどおり 3 秒の表示だけを置く', () => {
     for (const doc of [
       render(),
