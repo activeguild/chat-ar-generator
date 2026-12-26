@@ -16,6 +16,7 @@ import {
   IDEA_START,
   ideaBubble,
   isStartMessage,
+  makesFromIdea,
   missedStart,
   startTexts,
 } from './start';
@@ -270,17 +271,21 @@ describe('作りたいものを書いて始めたときの文', () => {
 
   it('Claude に、進め方の文と、書いた文をそのまま分けて伝える', () => {
     expect(startTexts(record)).toEqual([IDEA_START, idea]);
-    expect(IDEA_START).toContain('書いた文から分かることは聞き直さず');
+    expect(IDEA_START).toContain('質問や型の提案をせず');
+    expect(IDEA_START).toContain('1 回で書き出す');
     for (const label of ['用途', '雰囲気', 'オブジェクト', '機能']) {
       expect(IDEA_START).toContain(label);
     }
-    expect(IDEA_START).toContain('4 問とも分かるときは聞かずに 2 へ進む');
+    expect(IDEA_START).toContain('purpose: "target" で 1 回だけ呼んで');
+    // 事実は作らず、何があれば足せるかを伝える（R9）
+    expect(IDEA_START).toContain('などの事実は作らず');
+    expect(IDEA_START).toContain('何があれば足せるか');
     expect(IDEA_START).toContain('読み取れないとき');
   });
 
   it('システムプロンプトにも、伝えられた文の進め方に従うと書いてある', () => {
     expect(SYSTEM_PROMPT).toContain(
-      '作りたいものを書いて始めたと伝えられたときは、下の 1 の代わりに、伝えられた文の進め方に従う',
+      '作りたいものを書いて始めたと伝えられたときは、下の 1・2 をせず、伝えられた文の進め方に従って、質問せずに 1 回で作りきる',
     );
   });
 
@@ -304,6 +309,58 @@ describe('作りたいものを書いて始めたときの文', () => {
 
   it('進め方の文はこちらが作った文、書いた文はユーザーの文として扱う', () => {
     expect(isStartMessage(IDEA_START)).toBe(true);
+    // 前の版で始めた会話に残っている文
+    const legacy =
+      'ユーザーは作りたいものを自分の言葉で書いて、AR を作り始めました。書いた文は、この次に続きます。\n書いた文から分かることは聞き直さず、次のように進めてください。';
+    expect(isStartMessage(legacy)).toBe(true);
     expect(isStartMessage(idea)).toBe(false);
+  });
+
+  it('書いた文がまだ伝わっていない開始と文の送信だけ、質問せずに作りきる（R3・R5）', () => {
+    const start = { kind: 'start' } as const;
+    const typed = { kind: 'text', text: '色は青で' } as const;
+    const image = { file: 'image-1.jpg', width: 100, height: 100, bytes: 1 };
+    const attached = { kind: 'upload', image, questionId: null } as const;
+    const fresh = projectRecord({ timeline });
+    expect(makesFromIdea(fresh, start)).toBe(true);
+    expect(makesFromIdea(fresh, typed)).toBe(true);
+    // 添付した画像は、用途を聞いてから使う
+    expect(makesFromIdea(fresh, attached)).toBe(false);
+    // 届かずに失敗した添付が残っていれば、続きの文でも用途を聞けるようにする
+    const notice = { kind: 'notice', text: '画像（100×100）をアップロードしました' } as const;
+    expect(makesFromIdea(projectRecord({ timeline: [...timeline, notice] }), typed)).toBe(false);
+    expect(IDEA_START).toContain('用途');
+    expect(IDEA_START).toContain('添付した画像の用途は聞いてよい');
+    const heard = [...timeline, { kind: 'assistant', text: 'はい' } as const];
+    expect(makesFromIdea(projectRecord({ timeline: heard }), typed)).toBe(false);
+    expect(makesFromIdea(projectRecord(), start)).toBe(false);
+  });
+
+  it('作りきる途中で、まだ書き出していなければ、続きも質問せずに作りきる（R5・R10）', () => {
+    const typed = { kind: 'text', text: '画像は無いです' } as const;
+    const image = { file: 'image-1.jpg', width: 100, height: 100, bytes: 1 };
+    const sent = { kind: 'upload', image, questionId: 'q1' } as const;
+    const card = {
+      id: 'q1',
+      text: 'かざす画像を送ってください',
+      options: [],
+      multiple: false,
+      allowText: false,
+      image: true,
+    };
+    const heard = [...timeline, { kind: 'assistant', text: 'はい' } as const];
+    const pendingQuestion = { ...card, purpose: 'target' as const };
+    const waiting = projectRecord({ timeline: heard, finishing: true, pendingQuestion });
+    expect(makesFromIdea(waiting, sent)).toBe(true);
+    expect(makesFromIdea(waiting, typed)).toBe(true);
+    // 失敗した・断られた・文だけで終わった後
+    expect(makesFromIdea({ ...waiting, pendingQuestion: null }, typed)).toBe(true);
+    // 「質問に答えながら作る」で始めた会話の、かざす画像のカード
+    expect(makesFromIdea({ ...waiting, finishing: undefined }, sent)).toBe(false);
+    // 最初の 4 問に答えた後は、いつもどおり質問する
+    expect(makesFromIdea({ ...waiting, pendingQuestion: card }, typed)).toBe(false);
+    // 書き出した後の「残りはお任せ」の失敗の続きは、質問してよい（chat-leave-rest.md の R5）
+    const made = { ...waiting, config: exampleConfig('aquarium'), pendingQuestion: null };
+    expect(makesFromIdea(made, typed)).toBe(false);
   });
 });

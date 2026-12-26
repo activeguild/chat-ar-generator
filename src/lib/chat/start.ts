@@ -88,12 +88,19 @@ const IDEA_BUBBLE = /^作りたいもの: (.+)$/s;
  * 作りたいものを書いて始めたことを Claude に伝える文（docs/specs/start-from-idea.md）。書いた文は別の発言として続ける。
  * 書いた文が断られたときは、その発言だけを会話から外すので、続きが無くても意味が通る文にする
  */
+const IDEA_BEGIN =
+  'ユーザーは作りたいものを自分の言葉で書いて、AR を作り始めました。書いた文は、この次に続きます。';
+
 export const IDEA_START =
-  'ユーザーは作りたいものを自分の言葉で書いて、AR を作り始めました。書いた文は、この次に続きます。\n' +
-  '書いた文から分かることは聞き直さず、次のように進めてください。\n' +
-  '1. 受け取った内容を 1 文で言い直してから、「進め方（共通）」の 1 の 4 問（用途・雰囲気・オブジェクト・機能）のうち、書いた文から分からないものだけを、同じ見出しと決まりで 1 枚の ask_user にまとめて聞く（questions は 2〜4 問のときに使い、1 問だけなら使わずに text で聞く）。選択肢は、書いた文の内容に合うものにする。4 問とも分かるときは聞かずに 2 へ進む\n' +
-  '2. 「進め方（共通）」の 2（プリセットの提案）から、いつもどおり進める。書いた文にあった希望は、聞かなかったものも含めて設定に入れる\n' +
-  '書いた文が無いとき・何を作りたいか読み取れないときは、「進め方（共通）」の 1 から始めてください。';
+  `${IDEA_BEGIN}\n` +
+  'ユーザーは、足りない所をすべてあなたに任せています。質問や型の提案をせず、この返答で次のように作りきってください。\n' +
+  '1. 書いた文に合うプリセットを 1 つ自分で選び、用途・雰囲気・オブジェクト・機能・LP・体験中の画面のうち書いていないことも、用途と体験に合うものにまとめて決めて、1 回で書き出す。書いた文にあった希望（数・色・場面・機能など）は、すべて設定に入れる\n' +
+  '2. 店名・日付・期間・場所・料金・景品・URL などの事実は作らず、無くても成り立つ文にする。届いていない画像・動画・声は使わない（動画などの代わりは 3D の形や文字で組む）。先に同意が要る設定（環境音など）は、書いた文で頼まれているときだけ入れる\n' +
+  '3. 書き出したら ask_user は呼ばず、何をどう決めたかと、どれも後から変えられることを 2〜3 文で伝えて終える。事実や素材が足りずに入れられなかったものがあれば、何があれば足せるかも伝える\n' +
+  '質問してよいのは、書いた文が、ポスター・チラシ・商品のパッケージなど決めた画像にカメラをかざす AR を求めているときの、かざす画像だけです。書き出す前に ask_user を image: true・purpose: "target" で 1 回だけ呼んで頼み、届いたら、動画やリンクの URL など、ほかの素材・事実は聞かずに上の 1〜3 のとおり作りきる。画像を送る前に質問されたら、文で答えてから、同じカードをもう 1 度だけ出す。画像が無いと言われたら、カードは出さずに 360 度の AR で作りきり、画像があればかざす AR に作り直せると伝える。\n' +
+  'ユーザーがチャット欄から画像も添付していたら、添付した画像の用途は聞いてよい。\n' +
+  '作りきった後にユーザーが何かを送ったら、この決まりは終わりで、いつもどおり質問してよい。\n' +
+  '書いた文が無いとき・何を作りたいか読み取れないとき・使い方などの質問だけのときは、作らずに（質問には短く答えてから）、「進め方（共通）」の 1 の 4 問（用途・雰囲気・オブジェクト・機能）から始めてください。';
 
 type Published = Pick<ProjectRecord, 'config' | 'publishedVersion' | 'timeline'>;
 
@@ -107,6 +114,10 @@ function beganWith(timeline: ProjectRecord['timeline'], bubble: RegExp): boolean
 function ideaOf([first]: ProjectRecord['timeline']): string | null {
   return first?.kind === 'user' ? (IDEA_BUBBLE.exec(first.text)?.[1] ?? null) : null;
 }
+
+/** 作りたいものを書いて始めたプロジェクトか */
+export const fromIdea = ({ timeline }: Pick<ProjectRecord, 'timeline'>): boolean =>
+  ideaOf(timeline) !== null;
 
 /**
  * 会話を始めるときに Claude に送る文（1 つずつ別の発言にする）。
@@ -147,17 +158,40 @@ export function heardStart({
   timeline,
   publishedVersion,
 }: Pick<ProjectRecord, 'timeline' | 'publishedVersion'>): boolean {
-  const fromIdea = ideaOf(timeline) !== null;
-  if (!fromIdea && !beganWith(timeline, EXAMPLE_BUBBLE) && !beganWith(timeline, COPY_BUBBLE)) {
+  const idea = ideaOf(timeline) !== null;
+  if (!idea && !beganWith(timeline, EXAMPLE_BUBBLE) && !beganWith(timeline, COPY_BUBBLE)) {
     return true;
   }
   if (timeline.some((item) => item.kind === 'assistant' || item.kind === 'question')) return true;
   // 断ったのも、書いた文を読んだ返答。次の送信にまた付けると、同じ理由で断られ続ける
-  if (fromIdea && timeline.some((t) => t.kind === 'error' && t.text === REFUSAL_MESSAGE))
-    return true;
+  if (idea && timeline.some((t) => t.kind === 'error' && t.text === REFUSAL_MESSAGE)) return true;
   // 文を出さずに書き出しだけをした回もある。最初の書き出し（1。書いた文から始めたときは無い）と、手の編集・前の内容に戻した分より版が進んでいれば、Claude が書き出している
   const edits = timeline.filter((item) => item.kind === 'user' && isEditBubble(item.text));
-  return publishedVersion > (fromIdea ? 0 : 1) + edits.length;
+  return publishedVersion > (idea ? 0 : 1) + edits.length;
+}
+
+/**
+ * この送信で、書いた文から質問せずに作りきるか。record は送信を入れる前のプロジェクト。
+ * まだ伝わっていない書いた文を伝えるときと、作りきる返答がまだ書き出していない（かざす画像を待っている・失敗した・
+ * 断られた・文だけで終わった）ときの続き。最初の 4 問のカードが出ていれば、答えた後はいつもどおり質問する
+ */
+export function makesFromIdea(
+  record: Pick<
+    ProjectRecord,
+    'config' | 'timeline' | 'publishedVersion' | 'finishing' | 'pendingQuestion'
+  >,
+  input: TurnInput,
+): boolean {
+  if (input.kind !== 'start' && input.kind !== 'text') {
+    // チャット欄から添付した画像（questionId が null）は、用途を聞いてから使う
+    if (input.kind !== 'upload' || input.questionId === null) return false;
+  }
+  const { config, finishing, pendingQuestion } = record;
+  const unmade = pendingQuestion === null || pendingQuestion.purpose === 'target';
+  if (finishing === true && config === null && unmade) return true;
+  // 知らせは、添付したまま届いていない画像。用途を聞いてから使うので、質問できるようにする
+  const attached = record.timeline.some((item) => item.kind === 'notice');
+  return fromIdea(record) && !heardStart(record) && !attached;
 }
 
 /** 開始の文としてこちらが作った文か（断られた送信を外すとき、こちらが作った文として残す） */
@@ -165,7 +199,7 @@ export function isStartMessage(text: string): boolean {
   return (
     text === START_MESSAGE ||
     LEGACY_START_MESSAGES.includes(text) ||
-    text === IDEA_START ||
+    text.startsWith(IDEA_BEGIN) ||
     text.startsWith(EXAMPLE_START) ||
     text.startsWith(COPY_START)
   );
