@@ -229,3 +229,4 @@
 | [ar360-link-line.md](./ar360-link-line.md) | 360 度の体験で、置いた物どうしを順に線でつなぐ | 確定 |
 | [info-photo.md](./info-photo.md) | 「押すと出る説明」に、写真を 1 枚付けられるようにする（360 度・画像トラッキング） | 確定 |
 | [scene-tour-auto.md](./scene-tour-auto.md) | 触らないでいる間、景色めぐりを自動で次の景色へ進める（360 度） | 確定 |
+| [editor-narrow-width.md](./editor-narrow-width.md) | 編集画面を幅 768px などの狭い画面で開いたとき、右の設定の値やボタンが切れないようにする（360 度・画像トラッキング） | 確定 |

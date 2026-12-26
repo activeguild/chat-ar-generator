@@ -51,7 +51,8 @@ export type PartsEditor = {
   selected: number | null;
   gizmo: GizmoMode;
   /** 組み直す前に見ていた視点（null なら既定の視点） */
-  orbit: { azimuth: number; elevation: number; distance: number } | null;
+  // distance が null なら、遠さは自分で決めていない（ビューの大きさから決める）
+  orbit: { azimuth: number; elevation: number; distance: number | null } | null;
   /** 部品を登場し終えた姿で止めて出す（false で登場から流す。R19） */
   still: boolean;
   /** 元に戻す・やり直すをした回数。ページから届く知らせに付け、戻す前のページで直した分を見分ける */
