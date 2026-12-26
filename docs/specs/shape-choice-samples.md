@@ -77,4 +77,4 @@
 
 - 2026-12-24 作成（activeguild/chat-ar-generator#163）
 - 2026-12-25 編集画面の形の欄の見本を `editor-shape-picker.md` で足した
-- 2026-12-26 まとめた質問でも形の見本を出すようにした（R3 を変更。`first-card-shape-samples.md`）
+- 2026-12-26 まとめた質問でも形の見本を出すようにした（R3 を変更。`first-card-shape-samples.md`・activeguild/chat-ar-generator#298）
