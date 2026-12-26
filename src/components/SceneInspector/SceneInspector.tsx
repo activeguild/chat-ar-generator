@@ -1,5 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { type ComponentProps, Fragment, useState } from 'react';
+import { ambientSampleImage } from '../../lib/ar/ambientSamples';
 import {
   AMBIENT_SOUNDS,
   type AmbientSound,
@@ -62,6 +63,7 @@ import { MotionPicker } from '../MotionPicker/MotionPicker';
 import { PalettePicker } from '../PalettePicker/PalettePicker';
 import { PhotoSample } from '../PhotoSample/PhotoSample';
 import { SampleChoices } from '../SampleChoices/SampleChoices';
+import { SamplePicker } from '../SamplePicker/SamplePicker';
 import { objectName, type SceneSelection } from '../SceneHierarchy/SceneHierarchy';
 import { ScenePicker } from '../ScenePicker/ScenePicker';
 import { ShapePicker } from '../ShapePicker/ShapePicker';
@@ -123,24 +125,33 @@ const FEATURES = [
   { key: 'walking', label: '歩いて近づく' },
 ] as const;
 
+const ambientSample = <T extends Exclude<AmbientSetting['type'], 'none'>>(
+  value: T,
+  label: string,
+) => ({
+  value,
+  label,
+  image: ambientSampleImage(value),
+});
+
 const AMBIENTS = [
-  { value: 'none', label: 'なし' },
-  { value: 'snow', label: '雪' },
-  { value: 'petals', label: '桜' },
-  { value: 'confetti', label: '紙吹雪' },
-  { value: 'sparkle', label: 'きらめき' },
-  { value: 'bubbles', label: 'シャボン玉' },
-  { value: 'hearts', label: 'ハート' },
-  { value: 'leaves', label: '落ち葉' },
-  { value: 'notes', label: '音符' },
-  { value: 'stars', label: '星' },
-  { value: 'rain', label: '雨' },
-  { value: 'lanterns', label: 'ランタン' },
-  { value: 'butterflies', label: '蝶' },
-  { value: 'fireflies', label: 'ホタル' },
-  { value: 'shootingStars', label: '流れ星' },
-  { value: 'rosePetals', label: 'バラの花びら' },
-  { value: 'feathers', label: '羽' },
+  { value: 'none', label: 'なし', blank: true },
+  ambientSample('snow', '雪'),
+  ambientSample('petals', '桜'),
+  ambientSample('confetti', '紙吹雪'),
+  ambientSample('sparkle', 'きらめき'),
+  ambientSample('bubbles', 'シャボン玉'),
+  ambientSample('hearts', 'ハート'),
+  ambientSample('leaves', '落ち葉'),
+  ambientSample('notes', '音符'),
+  ambientSample('stars', '星'),
+  ambientSample('rain', '雨'),
+  ambientSample('lanterns', 'ランタン'),
+  ambientSample('butterflies', '蝶'),
+  ambientSample('fireflies', 'ホタル'),
+  ambientSample('shootingStars', '流れ星'),
+  ambientSample('rosePetals', 'バラの花びら'),
+  ambientSample('feathers', '羽'),
 ] as const;
 
 const PHOTO_FRAME_NAMES: Record<(typeof PHOTO_FRAMES)[number], string> = {
@@ -472,8 +483,8 @@ export function SceneInspector({
           <AmbientFields
             ambient={config.features.ambient ?? { type: 'none' }}
             errorsAt={errorsAt}
-            onChange={(ambient) =>
-              onChange({ ...config, features: { ...config.features, ambient } })
+            onChange={(ambient, separate) =>
+              onChange({ ...config, features: { ...config.features, ambient } }, separate)
             }
           />
           <TapPicker
@@ -949,71 +960,77 @@ export function AmbientFields({
   ambient: AmbientSetting;
   /** features.ambient.colors.<番号> の誤りを引く */
   errorsAt: (path: string) => string[];
-  onChange: (ambient: AmbientSetting) => void;
+  /** separate なら、続けて選んでも「元に戻す」の別の 1 回分にする */
+  onChange: (ambient: AmbientSetting, separate?: boolean) => void;
 }) {
   const setAmbient = onChange;
   return (
     <>
-      <SelectField
+      <SamplePicker
         label="周囲の演出"
         value={ambient.type}
         options={AMBIENTS}
-        onChange={(type) => setAmbient(type === 'none' ? { type } : ambientOf(type))}
+        note="見本の景色・色・粒の量は例です。別の演出を選ぶと、下の色と量も、その演出に合うものに変わります。きらめき・ホタル・流れ星は、暗い景色や画像の上で映えます"
+        onChange={(type, separate) =>
+          setAmbient(type === 'none' ? { type } : ambientOf(type), separate)
+        }
       />
-      {ambient.type !== 'none' && (
-        <>
-          {ambient.colors.map((color, i) => (
-            <ColorField
-              // biome-ignore lint/suspicious/noArrayIndexKey: 同じ色を 2 つ置けるので、並び順のほかに区別するものが無い
-              key={i}
-              label={`色 ${i + 1}`}
-              value={color}
-              errors={errorsAt(`features.ambient.colors.${i}`)}
-              onChange={(value) =>
+      <KeepHeight resetKey="ambient">
+        {ambient.type === 'none' ? null : (
+          <div className={styles.panel}>
+            {ambient.colors.map((color, i) => (
+              <ColorField
+                // biome-ignore lint/suspicious/noArrayIndexKey: 同じ色を 2 つ置けるので、並び順のほかに区別するものが無い
+                key={i}
+                label={`色 ${i + 1}`}
+                value={color}
+                errors={errorsAt(`features.ambient.colors.${i}`)}
+                onChange={(value) =>
+                  setAmbient({
+                    ...ambient,
+                    colors: ambient.colors.map((c, j) => (j === i ? value : c)),
+                  })
+                }
+                action={
+                  <IconButton
+                    variant="ghost"
+                    icon={Trash2}
+                    label={`色 ${i + 1} を消す`}
+                    disabled={ambient.colors.length <= 1}
+                    onClick={() =>
+                      setAmbient({ ...ambient, colors: ambient.colors.filter((_, j) => j !== i) })
+                    }
+                  />
+                }
+              />
+            ))}
+            <Button
+              variant="soft"
+              disabled={ambient.colors.length >= MAX_AMBIENT_COLORS}
+              onClick={() =>
                 setAmbient({
                   ...ambient,
-                  colors: ambient.colors.map((c, j) => (j === i ? value : c)),
+                  // 打っている途中の色を写すと直す欄が増えるので、最後の正しい色（無ければ既定の色）を写す
+                  colors: [
+                    ...ambient.colors,
+                    ambient.colors.findLast((c) => HEX_COLOR.test(c)) ??
+                      (AMBIENT_DEFAULT_COLORS[ambient.type][0] as string),
+                  ],
                 })
               }
-              action={
-                <IconButton
-                  variant="ghost"
-                  icon={Trash2}
-                  label={`色 ${i + 1} を消す`}
-                  disabled={ambient.colors.length <= 1}
-                  onClick={() =>
-                    setAmbient({ ...ambient, colors: ambient.colors.filter((_, j) => j !== i) })
-                  }
-                />
-              }
+            >
+              <Plus size={16} aria-hidden="true" />
+              色を足す
+            </Button>
+            <SelectField
+              label="量"
+              value={ambient.amount}
+              options={AMOUNTS}
+              onChange={(amount) => setAmbient({ ...ambient, amount })}
             />
-          ))}
-          <Button
-            variant="soft"
-            disabled={ambient.colors.length >= MAX_AMBIENT_COLORS}
-            onClick={() =>
-              setAmbient({
-                ...ambient,
-                // 打っている途中の色を写すと直す欄が増えるので、最後の正しい色（無ければ既定の色）を写す
-                colors: [
-                  ...ambient.colors,
-                  ambient.colors.findLast((c) => HEX_COLOR.test(c)) ??
-                    (AMBIENT_DEFAULT_COLORS[ambient.type][0] as string),
-                ],
-              })
-            }
-          >
-            <Plus size={16} aria-hidden="true" />
-            色を足す
-          </Button>
-          <SelectField
-            label="量"
-            value={ambient.amount}
-            options={AMOUNTS}
-            onChange={(amount) => setAmbient({ ...ambient, amount })}
-          />
-        </>
-      )}
+          </div>
+        )}
+      </KeepHeight>
     </>
   );
 }
