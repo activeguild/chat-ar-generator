@@ -1192,14 +1192,14 @@ describe('ChatScreen', () => {
         async (_, cause) => {
           vi.spyOn(console, 'error').mockImplementation(() => {});
           await show(changed);
-          vi.useFakeTimers();
+          vi.useFakeTimers({ shouldAdvanceTime: true });
           vi.mocked(restoreVersion).mockRejectedValueOnce(cause);
           vi.mocked(fetchProject).mockResolvedValue({ ...changed, waiting: true });
           fireEvent.click(undo());
-          expect(await screen.findByRole('alert')).toHaveTextContent(
+          await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS));
+          expect(screen.getByRole('alert')).toHaveTextContent(
             '前の返答を待っているため、戻しませんでした。終わってから、戻す版を選んでください',
           );
-          vi.useRealTimers();
         },
       );
 
@@ -1211,7 +1211,7 @@ describe('ChatScreen', () => {
         async (_, cause) => {
           vi.spyOn(console, 'error').mockImplementation(() => {});
           await show(changed);
-          vi.useFakeTimers();
+          vi.useFakeTimers({ shouldAdvanceTime: true });
           vi.mocked(restoreVersion).mockRejectedValueOnce(cause);
           vi.mocked(fetchProject).mockResolvedValue({
             ...changed,
@@ -1224,10 +1224,10 @@ describe('ChatScreen', () => {
             ],
           });
           fireEvent.click(undo());
-          expect(await screen.findByRole('alert')).toHaveTextContent(
+          await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS));
+          expect(screen.getByRole('alert')).toHaveTextContent(
             'この後に内容が変わったため、戻しませんでした。戻す版を選んでください',
           );
-          vi.useRealTimers();
         },
       );
 
@@ -1267,6 +1267,40 @@ describe('ChatScreen', () => {
           'この後に内容が変わったため、戻しませんでした',
         );
       });
+
+      it('断られた理由が版そのものにあるときは、別の依頼が処理中でも、その理由を出す', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        await show(changed);
+        vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError('決まりに合いません', 400));
+        vi.mocked(fetchProject).mockResolvedValue({ ...changed, waiting: true });
+        await userEvent.click(undo());
+        expect(await screen.findByRole('alert')).toHaveTextContent('決まりに合いません');
+      });
+
+      it.each([
+        ['進んでいなければ、もう一度試すよう', 2, '戻せませんでした。もう一度お試しください'],
+        [
+          '進んでいたら、内容が変わったと',
+          3,
+          'この後に内容が変わったため、戻しませんでした。戻す版を選んでください',
+        ],
+      ])(
+        '待っている間にサーバーが失敗したとき、版が%s伝える',
+        async (_, publishedVersion, message) => {
+          vi.spyOn(console, 'error').mockImplementation(() => {});
+          await show(changed);
+          vi.useFakeTimers({ shouldAdvanceTime: true });
+          vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError(NETWORK_ERROR, null));
+          vi.mocked(fetchProject)
+            .mockResolvedValueOnce({ ...changed, waiting: true, restoring: 1 })
+            .mockResolvedValue({ ...changed, publishedVersion });
+          fireEvent.click(undo());
+          // 1 回目で待ち状態になり、画面の描画の後に始まる取り直しを 2 回目で進める
+          await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS));
+          await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS));
+          expect(screen.getByRole('alert')).toHaveTextContent(message);
+        },
+      );
 
       it('別のタブの依頼を待っている間は押せない', async () => {
         await show({ ...changed, waiting: true });
@@ -2294,7 +2328,7 @@ describe('ChatScreen', () => {
     await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
     expect(await screen.findByRole('button', { name: '質問カード:時間帯は？' })).toBeEnabled();
     expect(screen.queryByRole('status')).toBeNull();
-    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 2);
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
     expect(fetchProject).toHaveBeenCalledTimes(3);
     expect(sendMessage).not.toHaveBeenCalled();
     vi.useRealTimers();
@@ -2405,7 +2439,7 @@ describe('ChatScreen', () => {
     await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
     await waitFor(() => expect(fetchProject).toHaveBeenCalledTimes(2));
     unmount();
-    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 2);
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
     expect(console.error).not.toHaveBeenCalled();
     expect(fetchProject).toHaveBeenCalledTimes(2);
     vi.useRealTimers();

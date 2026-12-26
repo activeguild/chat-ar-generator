@@ -111,20 +111,22 @@ type Sent = Pick<ProjectView, 'updatedAt' | 'publishedVersion'> & {
 type Restoring = { version: number; baseVersion?: number };
 
 /**
- * 戻せなかった理由。latest は取り直した内容（取り直せなければ null）。
- * 「この変更を元に戻す」は、版が進むと別の変更を戻すボタンに替わるので、どの失敗でも押し直しを勧めない
+ * 「この変更を元に戻す」（baseVersion のある操作）で戻せなかったとき、押し直しを勧めてはいけない理由。無ければ null。
+ * 版が進むと、ボタンは別の変更を戻すものに替わる
  */
-function restoreProblem(
-  cause: unknown,
-  { baseVersion }: Restoring,
-  latest: ProjectView | null,
-): string {
-  if (latest !== null && baseVersion !== undefined) {
-    if (latest.publishedVersion !== baseVersion) return STALE_UNDO;
-    if (latest.waiting) return UNDO_REFUSED;
-  }
-  const busy = latest?.waiting && cause instanceof ApiError && cause.status === 409;
-  return busy ? RESTORE_REFUSED : messageOf(cause);
+function undoProblem({ baseVersion }: Restoring, latest: ProjectView): string | null {
+  if (baseVersion === undefined) return null;
+  if (latest.publishedVersion !== baseVersion) return STALE_UNDO;
+  return latest.waiting ? UNDO_REFUSED : null;
+}
+
+/** 戻せなかった理由。latest は取り直した内容（取り直せなければ null） */
+function restoreProblem(cause: unknown, restored: Restoring, latest: ProjectView | null): string {
+  const status = cause instanceof ApiError ? cause.status : null;
+  // 400 は戻す版そのものの問題なので、ほかの依頼の状態に関わらず、その理由を出す
+  if (latest === null || status === 400) return messageOf(cause);
+  const busy = latest.waiting && status === 409 ? RESTORE_REFUSED : messageOf(cause);
+  return undoProblem(restored, latest) ?? busy;
 }
 
 type Place = 'chat' | 'history';
@@ -236,7 +238,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const [place, setPlace] = useState<Place>('chat');
   const [error, setError] = useState<string | null>(null);
   // 押してから、終わるのを待っている戻す操作（応答が切れて取り直しで待つ間も）
-  const [awaited, setAwaited] = useState<{ version: number; sent: Sent } | null>(null);
+  const [awaited, setAwaited] = useState<(Restoring & { sent: Sent }) | null>(null);
   const [draft, setDraft] = useState('');
   // 「次に頼めること」で最後に入れた文。入力欄がこのままなら、自分で書いた文ではない
   const [picked, setPicked] = useState('');
@@ -449,7 +451,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     setAwaited(null);
     if (error !== null || said(restoreBubble(awaited.version))(load.project, awaited.sent)) return;
     setPlace('history');
-    setError(RESTORE_FAILED);
+    setError(undoProblem(awaited, load.project) ?? RESTORE_FAILED);
   }, [awaited, busy, load, error]);
 
   // LAN に公開するサーバーが起動中なら、公開できるまで（または失敗が分かるまで）取り直す
@@ -539,7 +541,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   };
 
   const restore = (version: number, baseVersion?: number) => {
-    setAwaited({ version, sent: shown.current });
+    setAwaited({ version, baseVersion, sent: shown.current });
     void run(
       async () => {
         setProject(await restoreVersion(projectId, version, baseVersion));
