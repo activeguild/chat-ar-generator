@@ -1242,9 +1242,12 @@ export function startAr360(THREE, config) {
       index: i,
       spec,
       place: { holder: o.holder, body: o.body, height: 0 },
+      get arrived() {
+        return o.enterAt === null;
+      },
       get settled() {
         // 見つけるゲームでは、答え終えるまで印を付けない（説明のある物の場所が分かってしまう）
-        return o.enterAt === null && (!features.findGame || o.found || o.missed === true);
+        return this.arrived && (!features.findGame || o.found || o.missed === true);
       },
     };
     infos.add(o.explained, true);

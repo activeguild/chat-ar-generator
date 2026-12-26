@@ -1,5 +1,5 @@
 // 置いた物を押すと画面の下に出る説明（画像トラッキングは docs/specs/part-tap-info.md、360 度は ar360-tap-info.md。
-// 前へ・次へは info-tour.md、見つけるゲームは find-game-info.md）。
+// 前へ・次へは info-tour.md、見つけるゲームは find-game-info.md、写真は info-photo.md）。
 // 「＋」の印は物の子にせず anchor に置く（編集画面の選択の枠と、押した物の判定に入れないため）。
 
 /** 物が見えていて、まだ 1 度も開いていない間に出す案内 */
@@ -74,7 +74,7 @@ function keyedOut(video, uv) {
 /**
  * dock は説明と案内を出す領域（画面の下の .hud）、viewport は画面の大きさ（CSS の px）を返す関数。
  * 部品（part）は image-tracking.js のもの（360 度は ar360.js が同じ形で渡す）で、settled（登場し終えたか）と
- * place（holder・body・height）を読む。isShown が false の間は印と案内を隠す。
+ * place（holder・body・height）を読む。見つけるゲームのように、登場しても開けない間があるなら、登場し終えたかを arrived で渡す。isShown が false の間は印と案内を隠す。
  * hintsBehind なら、印がカメラの後ろにあっても案内を出す。
  * steps が false なら、説明のある部品が 2 つ以上でも「前へ」「次へ」と番号を出さない。
  * onStep は「前へ」「次へ」で開いた部品を受け取る。pointAt は、毎コマ、説明の出ている部品とカードの上の端の位置（px）を
@@ -168,6 +168,24 @@ export function createPartInfo(
     return true;
   }
 
+  /**
+   * 説明の写真（docs/specs/info-photo.md）を読み始める。押したときに待たせないよう、登場したら先に読んでおく。
+   * 読めなければ外し、次に開いたときに読み直す（毎コマは読み直さない）
+   */
+  function loadPhoto(item) {
+    const { heading, photo } = item.part.spec.info;
+    if (!photo || item.photo) return;
+    const img = element('img', { className: 'part-info-photo', alt: `${heading}の写真` });
+    img.draggable = false;
+    img.addEventListener('error', () => {
+      if (img.isConnected) card.classList.remove('with-photo');
+      img.remove();
+      item.photo = null;
+    });
+    img.src = `./${photo}`;
+    item.photo = img;
+  }
+
   function show(item) {
     current = item;
     const several = steps && items.length > 1;
@@ -175,10 +193,15 @@ export function createPartInfo(
     place.number.textContent = `${items.indexOf(item) + 1} / ${items.length}`;
     const { heading, text } = item.part.spec.info;
     card.querySelector('h2').textContent = heading;
-    card.querySelector('p')?.remove();
+    for (const old of card.querySelectorAll('.part-info-photo, p')) old.remove();
     const body = card.querySelector('.part-info-body');
+    loadPhoto(item);
+    card.classList.toggle('with-photo', Boolean(item.photo));
+    if (item.photo) body.append(item.photo);
     if (text !== '') body.append(element('p', { textContent: text }));
     card.hidden = false;
+    // 見出しが折り返した分だけ写真を縮め、文が見えるようにする（ar360.css の .part-info-photo）
+    card.style.setProperty('--heading', `${card.querySelector('h2').offsetHeight}px`);
     body.scrollTop = 0;
   }
 
@@ -225,7 +248,17 @@ export function createPartInfo(
     mark.renderOrder = 100;
     mark.visible = false;
     anchor.add(mark);
-    items.push({ part, solid, mark, x: 0, y: 0, radius: 0, appeared: false });
+    items.push({
+      part,
+      solid,
+      mark,
+      x: 0,
+      y: 0,
+      radius: 0,
+      appeared: false,
+      preloaded: false,
+      photo: null,
+    });
   }
 
   /** 印の置き場所と大きさを、物とカメラに合わせる。画面での位置（px）も控える（押した所との比較に使う） */
@@ -396,6 +429,10 @@ export function createPartInfo(
       for (const item of items) {
         // かざす画像を見失うと、登場は始めに戻る。スマホを下ろして読んでいる間も移れるよう、別に覚える
         item.appeared ||= item.part.settled;
+        if (!item.preloaded && (item.part.arrived ?? item.part.settled)) {
+          item.preloaded = true;
+          loadPhoto(item);
+        }
         if (shown) placeMark(item, time);
         else item.mark.visible = false;
         item.mark.material.map = item === current ? textures.current : textures.plain;

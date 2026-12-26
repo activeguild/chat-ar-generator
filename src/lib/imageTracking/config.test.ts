@@ -411,6 +411,10 @@ describe('parseImageTrackingConfig', () => {
     expect(wrong({ text: 'い'.repeat(201) })).toEqual([
       expect.stringMatching(/^parts\.0\.info\.text: .*200/),
     ]);
+    expect(wrong({ photo: 'image-1.jpg' })).toEqual([]);
+    expect(wrong({ photo: 'https://example.com/a.jpg' })).toEqual([
+      expect.stringMatching(/^parts\.0\.info\.photo: アップロードした画像の名前/),
+    ]);
     const others = [
       itConfig.parts[1],
       { type: 'video', file: 'video-1.mp4', fitImage: false, loop: true, ...at },

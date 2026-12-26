@@ -41,6 +41,7 @@ import {
   sceneName,
 } from '../../lib/ar360/scenes';
 import type { ImagePurpose, UploadedImage } from '../../lib/projects/types';
+import { inheritKey, itemKey } from '../../lib/ui/itemKey';
 import { AlignOthers } from '../AlignOthers/AlignOthers';
 import { Button } from '../Button/Button';
 import {
@@ -297,8 +298,10 @@ export function SceneInspector({
         config={config}
         index={index}
         object={current}
+        uploads={uploads}
         errorsAt={errorsAt}
         onChange={onChange}
+        onUpload={onUpload}
       />
     );
   }
@@ -1054,20 +1057,22 @@ function ObjectFields({
   config,
   index,
   object,
+  uploads,
   errorsAt,
   onChange,
-}: {
-  config: Ar360Config;
+  onUpload,
+}: Pick<Props, 'config' | 'uploads' | 'onChange' | 'onUpload'> & {
   index: number;
   object: ObjectSpec;
   errorsAt: (path: string, exact?: boolean) => string[];
-  onChange: (config: Ar360Config, separate?: boolean) => void;
 }) {
   const setObject = (patch: Partial<ObjectSpec>, separate?: boolean) =>
     onChange(
       {
         ...config,
-        objects: config.objects.map((o, i) => (i === index ? { ...o, ...patch } : o)),
+        objects: config.objects.map((o, i) =>
+          i === index ? inheritKey(o, { ...o, ...patch }) : o,
+        ),
       },
       separate,
     );
@@ -1138,11 +1143,15 @@ function ObjectFields({
           errors={errorsAt(`${path}.label`)}
           onChange={(label) => setObject({ label })}
         />
+        {/* 選び替えた・消したら、前の物のアップロードの誤りを残さない */}
         <InfoFields
+          key={itemKey(object)}
           info={object.info ?? null}
           note={config.features.findGame ? foundNote(object.decoy === true) : INFO_NOTE}
+          uploads={uploads}
           errorsAt={(key) => errorsAt(`${path}.info.${key}`)}
           onChange={(info) => setObject({ info })}
+          onUpload={onUpload}
         />
         <NumberField
           label="大きさ（0.2〜3 倍）"

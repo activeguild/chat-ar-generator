@@ -552,6 +552,39 @@ describe('SceneInspector', () => {
     expect(latest.objects[0]).toEqual(editConfig.objects[0]);
   });
 
+  it('説明の写真は、選んだ物にだけ付く。断られた理由は、別の物を選んだら出さない（info-photo.md の R6）', async () => {
+    const info = { heading: '工場', text: '' };
+    const initial = { ...editConfig, objects: editConfig.objects.map((o) => ({ ...o, info })) };
+    render(<Harness initial={initial} start={object(0)} />);
+    fireEvent.change(screen.getByLabelText('説明の写真（無くてもよい）をアップロード'), {
+      target: { files: [new File(['a'], 'a.txt', { type: 'text/plain' })] },
+    });
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '2. 円すい' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    const picker = screen.getByRole('combobox', { name: '説明の写真（無くてもよい）' });
+    await userEvent.selectOptions(picker, 'image-2.png');
+    expect(latest.objects.map((o) => o.info)).toEqual(
+      initial.objects.map((_, i) => (i === 1 ? { ...info, photo: 'image-2.png' } : info)),
+    );
+  });
+
+  it('写真を断られた物を消しても、その理由を次の物の欄に残さない（info-photo.md の R6）', async () => {
+    const info = { heading: '工場', text: '' };
+    const initial = { ...editConfig, objects: editConfig.objects.map((o) => ({ ...o, info })) };
+    render(<Harness initial={initial} start={object(0)} />);
+    // 直した後も同じ物なので、理由は残る
+    fireEvent.change(screen.getByLabelText('説明の写真（無くてもよい）をアップロード'), {
+      target: { files: [new File(['a'], 'a.txt', { type: 'text/plain' })] },
+    });
+    await userEvent.type(screen.getByLabelText('説明の文（200 文字まで）'), '文');
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '選んだオブジェクトを削除' }));
+    expect(latest.objects).toHaveLength(3);
+    expect(screen.getByLabelText('ラベル（12 文字まで）')).toHaveValue('');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('見つけるゲームが ON なら、いつ説明が出るかを、はずれかどうかで書き分ける（find-game-info.md の R9）', async () => {
     const initial = {
       ...editConfig,
