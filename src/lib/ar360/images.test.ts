@@ -7,6 +7,7 @@ const MB = 1024 * 1024;
 
 const base = {
   background: { type: 'scene', scene: 'beach-day' },
+  objects: [],
   lp: { background: { type: 'solid', color: '#000000' }, blocks: [{ type: 'button', text: 'a' }] },
 } as unknown as Ar360Config;
 
@@ -72,6 +73,29 @@ describe('写真の並びの画像（lp-photos.md の R1）', () => {
     expect(checkImages(withPhotos, [big])).toEqual([
       'LP の画像 image-4.jpg はアップロードされていません',
       'LP の画像 image-5.png は 5 MB 以下・4096×4096 画素以下にしてください（この画像は 4097×10・0.0 MB）',
+    ]);
+  });
+});
+
+describe('説明の写真（info-photo.md の R1・R8）', () => {
+  const withInfo = (...photos: (string | undefined)[]) =>
+    ({
+      ...config({}),
+      objects: [{}, { info: null }, ...photos.map((photo) => ({ info: { photo } }))],
+    }) as unknown as Ar360Config;
+
+  it('書き出すフォルダに、重ねずに入れる。写真の無い説明・空の文字は入れない', () => {
+    const files = ['image-1.jpg', undefined, '', 'image-2.png', 'image-1.jpg'];
+    expect(imageFiles(withInfo(...files))).toEqual(['image-1.jpg', 'image-2.png']);
+  });
+
+  it('アップロードされていない写真・LP の上限を超えた写真は断る', () => {
+    expect(checkImages(withInfo('image-1.jpg'), [image('image-1.jpg', 4096, 4096)])).toEqual([]);
+    expect(
+      checkImages(withInfo('image-9.jpg', 'image-2.jpg'), [image('image-2.jpg', 6000, 3000)]),
+    ).toEqual([
+      '説明の写真 image-9.jpg はアップロードされていません',
+      '説明の写真 image-2.jpg は 5 MB 以下・4096×4096 画素以下にしてください（この画像は 6000×3000・1.0 MB）',
     ]);
   });
 });

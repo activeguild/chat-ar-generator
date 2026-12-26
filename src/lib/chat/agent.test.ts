@@ -898,7 +898,7 @@ describe('runTurn', () => {
       },
       {
         type: 'text',
-        text: 'ユーザーがチャット欄から画像をアップロードしました（ファイル名 image-2.png、4096×2048、3.0 MB）。横:縦が 2:1 なので 360 度背景に使えます。用途（360 度背景にするか・LP に使うか・使わないか）を ask_user で確認してから使ってください。360 度背景なら background を { "type": "image", "file": "image-2.png" }、LP なら lp の image・logo の部品や背景の file に "image-2.png" を指定します。',
+        text: 'ユーザーがチャット欄から画像をアップロードしました（ファイル名 image-2.png、4096×2048、3.0 MB）。横:縦が 2:1 なので 360 度背景に使えます。用途（360 度背景にするか・LP に使うか・押すと出る説明の写真にするか・使わないか）を ask_user で確認してから使ってください。360 度背景なら background を { "type": "image", "file": "image-2.png" }、LP なら lp の image・logo の部品や背景の file に "image-2.png"、説明の写真なら置いた物・部品の info の photo に "image-2.png" を指定します。',
       },
     ]);
     expect(result.timeline[0]).toMatchObject({ kind: 'question', answer: null });
@@ -913,12 +913,12 @@ describe('runTurn', () => {
     expect(
       uploadMessage({ file: 'image-3.jpg', width: 1200, height: 800, bytes: 200 * 1024 }),
     ).toBe(
-      'ユーザーがチャット欄から画像をアップロードしました（ファイル名 image-3.jpg、1200×800、200 KB）。横:縦が 2:1 ではないので、360 度背景にするとゆがみます。用途（360 度背景にするか・LP に使うか・使わないか）を ask_user で確認してから使ってください。360 度背景なら background を { "type": "image", "file": "image-3.jpg" }、LP なら lp の image・logo の部品や背景の file に "image-3.jpg" を指定します。',
+      'ユーザーがチャット欄から画像をアップロードしました（ファイル名 image-3.jpg、1200×800、200 KB）。横:縦が 2:1 ではないので、360 度背景にするとゆがみます。用途（360 度背景にするか・LP に使うか・押すと出る説明の写真にするか・使わないか）を ask_user で確認してから使ってください。360 度背景なら background を { "type": "image", "file": "image-3.jpg" }、LP なら lp の image・logo の部品や背景の file に "image-3.jpg"、説明の写真なら置いた物・部品の info の photo に "image-3.jpg" を指定します。',
     );
     expect(
       uploadMessage({ file: 'image-4.jpg', width: 8192, height: 4096, bytes: 6 * 1024 * 1024 }),
     ).toContain(
-      '"image-4.jpg" を指定します。この画像は LP の上限（5 MB 以下・4096×4096 画素以下）を超えるので、LP には使えません。',
+      '"image-4.jpg" を指定します。この画像は LP の上限（5 MB 以下・4096×4096 画素以下）を超えるので、LP にも説明の写真にも使えません。',
     );
     expect(uploadMessage({ file: 'image-5.jpg', width: 2, height: 1, bytes: 1023 })).toContain(
       '2×1、1 KB）',
@@ -975,7 +975,7 @@ describe('runTurn', () => {
         type: 'tool_result',
         tool_use_id: 'toolu_q',
         content:
-          '画像がアップロードされました（ファイル名 image-2.png、512×512）。この質問の用途に、file に "image-2.png" を指定して使ってください。',
+          '画像がアップロードされました（ファイル名 image-2.png、512×512）。この質問の用途に、file に "image-2.png" を指定して使ってください。押すと出る説明の写真なら、file ではなく info の photo に指定します。',
       },
     ]);
     expect(result.timeline).toEqual([
@@ -1032,7 +1032,7 @@ describe('runTurn', () => {
       '2:1 なので',
     );
     expect(uploadAnswer(wide, 'lp')).toBe(
-      '画像がアップロードされました（ファイル名 image-3.jpg、4000×3000）。この質問の用途に、file に "image-3.jpg" を指定して使ってください。',
+      '画像がアップロードされました（ファイル名 image-3.jpg、4000×3000）。この質問の用途に、file に "image-3.jpg" を指定して使ってください。押すと出る説明の写真なら、file ではなく info の photo に指定します。',
     );
   });
 
@@ -1053,7 +1053,7 @@ describe('runTurn', () => {
     const main =
       '画像の主な色は、広い順に #FFFFFF（70%）・#D7263D（30%） です（画素から読み取った値。文字の縁や影の色も混ざります）。';
     const edge =
-      'まわりは #FFFFFF で塗られていて透けていません。LP の背景がこれと違う色だと、四角い地が見えます。';
+      'まわりは #FFFFFF で塗られていて透けていません。LP に置くとき、LP の背景がこれと違う色だと、四角い地が見えます。';
 
     it('LP のカードとチャット欄では、主な色と、まわりの色を伝える', () => {
       const { colors, ...plain } = image;

@@ -158,4 +158,10 @@ describe('lostByKind（AR の種類を変えたとき）', () => {
       BY_KIND('月のランプ'),
     );
   });
+
+  it('写真だけをやめた・替えた説明は、残っているとみなす（info-photo.md の R7）', () => {
+    const before = [{ info: { ...MOON, photo: 'image-1.jpg' } }];
+    expect(lostByKind(before, [{ info: MOON }])).toBe('');
+    expect(lostByKind(before, [{ info: { ...MOON, photo: 'image-2.jpg' } }])).toBe('');
+  });
 });

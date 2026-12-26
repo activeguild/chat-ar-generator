@@ -296,7 +296,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | `PartsHierarchy` | 3D の編集画面（画像トラッキング）の左の一覧。部品とシーンの項目を EditorRow で並べ、種類ごとの「足す」を置く |
 | `PartsView` | 3D の編集画面（画像トラッキング）の中央。上に操作の切り替え（SwitchGroup）と「再生」、下にページ（`$radius-composer`） |
 | `PartsInspector` | 3D の編集画面（画像トラッキング）の右の設定。作りは SceneInspector と同じ |
-| `InfoFields` | 編集画面の、押すと出る説明の欄（見出し・本文）。360 度と画像トラッキングの右の設定で共有する（`docs/specs/part-tap-info.md`・`docs/specs/ar360-tap-info.md`） |
+| `InfoFields` | 編集画面の、押すと出る説明の欄（見出し・本文・写真）。360 度と画像トラッキングの右の設定で共有する（`docs/specs/part-tap-info.md`・`docs/specs/ar360-tap-info.md`・`docs/specs/info-photo.md`） |
 | `ImagePicker` | 編集画面の、画像を選ぶ欄。選択欄と「新しくアップロード」（soft）の下の段に、ロゴ・ロゴの並び・画像・キャラクターの欄だけ「背景を透明にする」（soft）を出す。透明にした直後は「元の画像に戻す」と「囲まれた所も透明にする」に替わる（`docs/specs/image-cutout.md`） |
 | `MediaPicker` | 編集画面の、動画・声を選ぶ欄。作りは ImagePicker と同じ（選択欄と「新しくアップロード」） |
 

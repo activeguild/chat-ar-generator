@@ -45,22 +45,36 @@ export const OBJECT_ORBITS = ['slow', 'normal', 'fast'] as const;
 /** オブジェクトの揺れ方（docs/specs/ar360-object-motion.md）。float がいままでの浮き沈みで、省略と同じ */
 export const OBJECT_MOTIONS = ['float', 'bounce', 'sway', 'pulse', 'still'] as const;
 
-/** 物を押すと画面の下に出る説明（docs/specs/ar360-tap-info.md。画像トラッキングの部品は part-tap-info.md） */
-export const Info = z
-  .object({ heading: z.string().min(1).max(30), text: z.string().max(200) })
-  .strict();
-export type Info = z.infer<typeof Info>;
-
-/** Claude に渡す objects[].info の説明。zod の説明は Claude Code の経路、ツールの定義は API の経路で届く */
-export const OBJECT_INFO_DESCRIPTION =
-  '押すと出る説明（省略は付けない。前に付けた説明は、ラベルが同じなら省いても残る。やめるときは null を書く）。「＋」の印が付き、押すと画面の下に見出しと文が出る。説明のある物が 2 つ以上なら「前へ」「次へ」で、objects に書いた順に読み進められる。見つけるゲームが ON なら、見つけたとき（はずれは押したとき）に出て、「＋」はその後に付く（「前へ」「次へ」は出ない）。heading は 1〜30 文字、text は 0〜200 文字';
-
 /** アップロードした画像の名前。生成ページのフォルダ内のファイルだけを指す（パスや URL を書かせない） */
 export const IMAGE_FILE = /^image-[1-9][0-9]*\.(jpg|png)$/;
 
 export const ImageFile = z
   .string()
   .regex(IMAGE_FILE, 'アップロードした画像の名前（例 image-1.jpg）にしてください');
+
+/** 物を押すと画面の下に出る説明（docs/specs/ar360-tap-info.md。画像トラッキングの部品は part-tap-info.md） */
+export const Info = z
+  .object({
+    heading: z.string().min(1).max(30),
+    text: z.string().max(200),
+    /** 見出しと文の間に出す写真（docs/specs/info-photo.md）。空の文字は「やめる」で、書き出すときに項目ごと消す（src/lib/chat/infoPhoto.ts） */
+    photo: z
+      .string()
+      .refine((file) => file === '' || IMAGE_FILE.test(file), {
+        message:
+          'アップロードした画像の名前（例 image-1.jpg）か、写真をやめるなら空の文字にしてください',
+      })
+      .optional(),
+  })
+  .strict();
+export type Info = z.infer<typeof Info>;
+
+/** Claude に渡す info.photo の説明。押すと出る説明の説明文（360 度・画像トラッキング）の終わりに付ける */
+export const INFO_PHOTO_DESCRIPTION =
+  'photo は、見出しと文の間に出す写真（アップロードした画像の名前。省略可。LP の画像と同じ 5 MB 以下・4096×4096 画素以下）。見出しが同じなら、省いても前の写真が残る。やめるときは空の文字を書く';
+
+/** Claude に渡す objects[].info の説明。zod の説明は Claude Code の経路、ツールの定義は API の経路で届く */
+export const OBJECT_INFO_DESCRIPTION = `押すと出る説明（省略は付けない。前に付けた説明は、ラベルが同じなら省いても残る。やめるときは null を書く）。「＋」の印が付き、押すと画面の下に見出しと文が出る。説明のある物が 2 つ以上なら「前へ」「次へ」で、objects に書いた順に読み進められる。見つけるゲームが ON なら、見つけたとき（はずれは押したとき）に出て、「＋」はその後に付く（「前へ」「次へ」は出ない）。heading は 1〜30 文字、text は 0〜200 文字。${INFO_PHOTO_DESCRIPTION}`;
 
 /** 背景の画像の、正面にする向き。中央から右へ何度か（docs/specs/background-front.md） */
 const BackgroundTurn = z.number().int().min(-MAX_TURN).max(MAX_TURN).optional();
