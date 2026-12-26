@@ -1266,7 +1266,7 @@ describe('PartsInspector', () => {
       screen.getByText('音を消せるように、体験中の UI で「音のボタン」を出すのがおすすめです'),
     ).toBeInTheDocument();
     const samples = screen.getByRole('list', { name: '環境音の見本', hidden: true });
-    expect(within(samples).getAllByRole('button', { name: /聞く/, hidden: true })).toHaveLength(10);
+    expect(within(samples).getAllByRole('button', { name: /聞く/, hidden: true })).toHaveLength(13);
     await userEvent.selectOptions(field, 'なし');
     expect(latest.features.ambientSound).toBe('none');
     expect(latest.ui.sound).toBe('none');
