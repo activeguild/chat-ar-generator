@@ -57,11 +57,11 @@ const TIME = '(?:午前|午後|AM|PM)? ?\\d{1,2}(?::\\d{2}|時(?:\\d{1,2}分|半
 const RANGE = new RegExp(`^ ?(?:${TIME})? ?(?:(?<mark>[〜~\\-–—])|から|より)\\s*$`, 'i');
 /** 前の日付との間がこれだけなら、並べて書いた日付 */
 const LIST = new RegExp(`^ ?(?:${TIME}(?: ?[〜~\\-–—] ?${TIME})?)? ?[・、] ?$`, 'i');
-/** 終わりの日を読めない期間。「10:00〜17:00」は時間の幅なので、読めている */
-const OPEN_ENDED = new RegExp(`^ ?(?:${TIME})? ?(?:[〜~\\-–—]|から|より|以降)(?! ?${TIME})`, 'i');
-const TIMES = new RegExp(TIME, 'gi');
-/** 読めなかった日付（「翌年1月10日」「次は27日」など）。「月曜休館」「日本橋」「1日2回」は日付ではない */
-const UNREAD = /\d ?月(?!曜)|(?<!\d)(?!1日\d+回)\d{1,2} ?日(?![間目前後曜]|以[内上]|本橋)|\d\/\d/;
+const TIMES = new RegExp(`${TIME}(?: ?(?:[〜~\\-–—]|から) ?${TIME})?`, 'gi');
+/** 日付として読めなかった年。これがあるときは、年の無い日付の年を決められない */
+const UNREAD_YEAR = /(?<![\d-])(?:19|20)\d{2}(?![\d-])|\d ?年|元年|[来翌昨去今]年/;
+/** 終わりの日を読み切れていないかもしれない文（「〜」「3日間」「20（日）」「12.27」など） */
+const UNREAD = /\d|[〜~\-–—]|から|より|以降|年/;
 /** 過ぎていて当たり前の日付の項目 */
 const PAST_BY_NATURE = /開始|発売|設立|創業|創立|竣工|オープン|開店|公開日|誕生/;
 
@@ -230,14 +230,33 @@ function resolve(all: Written[], today: Day): Day[][] {
   return (readings[0] as { days: Day[][] }).days;
 }
 
+/** 読んだ日付（曜日と、期間の間の「〜」も）と時刻を除いた、残りの文 */
+function restOf(text: string, all: Written[]): string {
+  let rest = '';
+  let end = 0;
+  for (const written of all) {
+    rest += written.ranged ? ' ' : `${text.slice(end, written.start)} `;
+    end = written.end;
+  }
+  return (rest + text.slice(end)).replace(TIMES, ' ');
+}
+
+/** 年の無い日付の年を決められないか */
+const isVague = (all: Written[], rest: string) =>
+  UNREAD_YEAR.test(rest) ||
+  all.some(({ year, month, date }) => year !== null && !exists(year, month, date));
+
 /** 日付と曜日の食い違いと、暦に無い日付 */
 export function dateNotes(source: string, now: number): string[] {
-  const all = readWritten(evened(source));
+  const text = evened(source);
+  const all = readWritten(text);
+  const vague = isVague(all, restOf(text, all));
   const notes = resolve(all, todayOf(now)).flatMap(([day], i) => {
     const written = all[i] as Written;
+    const { year, month, date } = written;
+    if (vague && year === null && exists(LEAP_YEAR, month, date)) return [];
     if (day === undefined) {
-      const year = written.year === null ? '' : `${written.year}年`;
-      return [`${year}${written.month}月${written.date}日という日付はありません`];
+      return [`${year === null ? '' : `${year}年`}${month}月${date}日という日付はありません`];
     }
     return fits(day, written)
       ? []
@@ -246,17 +265,14 @@ export function dateNotes(source: string, now: number): string[] {
   return [...new Set(notes)];
 }
 
-/** 開催概要の 1 行が、終わった催しのままかもしれないか。終わりの日を読み切れない書き方では、知らせない */
+/** 開催概要の 1 行が、終わった催しのままかもしれないか。読み切れない書き方では、知らせない */
 function isOver(label: string, value: string, today: Day): boolean {
   if (PAST_BY_NATURE.test(label)) return false;
   const text = evened(value);
   const all = readWritten(text);
-  const open = all.some(
-    ({ end }, i) => all[i + 1]?.ranged !== true && OPEN_ENDED.test(text.slice(end)),
-  );
-  const rest = all.reduceRight((left, w) => `${left.slice(0, w.start)} ${left.slice(w.end)}`, text);
+  const rest = restOf(text, all);
   const days = resolve(all, today).flat();
-  if (days.length === 0 || open || UNREAD.test(rest.replace(TIMES, ' '))) return false;
+  if (days.length === 0 || UNREAD.test(rest) || isVague(all, rest)) return false;
   const last = Math.max(...days);
   const { year, month, date } = partsOf(today);
   return last < today && last >= dayOf(year - 2, month, date);
