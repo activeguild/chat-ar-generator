@@ -65,10 +65,9 @@ function cellOrder({ size, reservedBit }: QRCode.BitMatrix): number[] {
 }
 
 /** 覆った所にかかる語の数を、いちばん多いまとまりで数え、直せる数に対する割合にする */
-function worstLoss(version: number, aspect: number): number {
+function worstLoss(version: number, { width, height }: ReturnType<typeof logoHole>): number {
   const { modules } = QRCode.create('https://example.com/', { errorCorrectionLevel: 'H', version });
   const { size } = modules;
-  const { width, height } = logoHole(size, aspect);
   const [blocks, spare] = H_BLOCKS[version] ?? [0, 0];
   const order = cellOrder(modules);
   const words = Math.floor(order.length / 8);
@@ -109,7 +108,15 @@ describe('logoHole', () => {
   it.each(versions)(
     '型番 %s のどのまとまりでも、直せる量の 3 分の 1 以上を、汚れや反射の分に残す',
     (version) => {
-      const losses = aspects.map((aspect) => worstLoss(version, aspect));
+      // 余裕の足りない穴は、縦横の比の狭い範囲だけに出ることがある。取り得る穴をすべて調べる
+      const holes = new Map(
+        Array.from({ length: 401 }, (_, i) => {
+          const hole = logoHole(17 + version * 4, 1.02 ** (i - 200));
+          return [`${hole.width}x${hole.height}`, hole] as const;
+        }),
+      );
+      expect(holes.size).toBeGreaterThan(5);
+      const losses = [...holes.values()].map((hole) => worstLoss(version, hole));
       expect(Math.min(...losses)).toBeGreaterThan(0);
       expect(Math.max(...losses)).toBeLessThanOrEqual(2 / 3);
     },
