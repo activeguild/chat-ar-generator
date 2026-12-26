@@ -1,0 +1,130 @@
+import QRCode from 'qrcode';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fontSize, square, stubCanvas } from '../../../test/canvas';
+import { createPoster, type LoadedPicture, type Poster } from './printPoster';
+import { parsePublicUrl } from './printQr';
+import { readableUrl } from './readableUrl';
+import { createSnsPost } from './snsPost';
+import { createSnsStory } from './snsStory';
+import { createWideScreen } from './wideScreen';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+/** 入力欄に入れた URL を、画像に渡る形（% の形）にする */
+function published(input: string): string {
+  const parsed = parsePublicUrl(input);
+  if (!parsed.ok) throw new Error(parsed.message);
+  return parsed.url;
+}
+
+describe('readableUrl（R1・R2）', () => {
+  it.each([
+    'https://example.com/秋祭り/',
+    'https://example.com/ar/',
+    'https://example.com/カフェ/だがし屋/?店=渋谷#地図',
+    'https://example.com/🎪/',
+  ])('入れた文字のまま書く（%s）', (input) => {
+    expect(readableUrl(published(input))).toBe(input);
+  });
+
+  it.each([
+    ['半角の記号・空白', '%E7%A7%8B%20%2F/?q=%25', '秋%20%2F/?q=%25'],
+    ['小文字の % の形', '%e7%a7%8b/', '秋/'],
+    ['UTF-8 でない文字', '%82%A0/%E7%A7%8B/', '%82%A0/秋/'],
+    ['途中で切れた文字', '%E7%A7/', '%E7%A7/'],
+    ['全角の空白', '%E7%A7%8B%E3%80%80%E7%A5%AD/%E7%A7%8B/', '%E7%A7%8B%E3%80%80%E7%A5%AD/秋/'],
+    ['ゼロ幅の空白', '%E7%A7%8B%E2%80%8B/', '%E7%A7%8B%E2%80%8B/'],
+    ['先頭の BOM', '%EF%BB%BF%E7%A7%8B/', '%EF%BB%BF%E7%A7%8B/'],
+    ['文字の向きを変える制御文字', '%E2%80%AE%E7%A7%8B/', '%E2%80%AE%E7%A7%8B/'],
+    ['分かれた濁点', '%E3%81%8B%E3%82%99/', '%E3%81%8B%E3%82%99/'],
+  ])('打てる・見える文字だけを元に戻す（%s）', (_, path, expected) => {
+    expect(readableUrl(`https://example.com/${path}`)).toBe(`https://example.com/${expected}`);
+  });
+
+  it.each([
+    'https://example.com/%E7%A7%8B%20%2F/?q=%25',
+    'https://example.com/%E3%81%8B%E3%82%99/',
+    'https://example.com/%E7%A7%8B%E3%80%80/%E7%A5%AD/',
+    'https://example.com/%82%A0/%E3%81%8C/',
+  ])('書いた形を打つと、同じ URL になる（%s）', (url) => {
+    // キーボードで打った文字は、濁点が合わさった形（NFC）になる
+    expect(new URL(readableUrl(url).normalize('NFC')).href).toBe(url);
+  });
+});
+
+const poster: Poster = {
+  heading: 'みんなの宝探し',
+  message: '会場は中央公園',
+  url: 'https://example.com/ar/',
+  color: '#e52e2e',
+  textColor: '#fffbe6',
+};
+const scene: LoadedPicture = {
+  kind: 'scene',
+  image: { width: 4096, height: 2048 } as HTMLImageElement,
+};
+
+const PAPERS: [name: string, make: (post: Poster) => string, height: number][] = [
+  ['ポスター', (post) => createPoster(post), 3508],
+  ['絵の入ったポスター', (post) => createPoster(post, scene), 3508],
+  ['SNS の画像', (post) => createSnsPost(post, scene), 1350],
+  ['ストーリーズの画像', (post) => createSnsStory(post, scene), 1550],
+  ['横長の画像', (post) => createWideScreen(post, scene), 1080],
+];
+
+const START = 'https://example.com/';
+const long = (unit: string) => {
+  const count = Math.floor((300 - START.length) / encodeURI(unit).length);
+  return published(START + unit.repeat(count));
+};
+const LONGEST: [name: string, url: string][] = [
+  ['幅の広い半角', long('W')],
+  ['日本語', long('秋')],
+  ['% の形のまま残る文字', `${START}${'%82%A0'.repeat(46)}`],
+];
+
+describe.each(PAPERS)('%s に書く URL', (_name, make, height) => {
+  it('日本語を元の文字で書く（R1）', () => {
+    const { texts } = stubCanvas();
+    make({ ...poster, url: published('https://example.com/秋祭り/') });
+    const written = texts().map((t) => t.text);
+    expect(written.join('')).toContain('https://example.com/秋祭り/');
+    expect(written.join('')).not.toContain('%');
+  });
+
+  it.each(LONGEST)('いちばん長くても、全部の文字が場所に収まる（R4・%s）', (_kind, url) => {
+    expect(url.length).toBeGreaterThan(290);
+    for (const message of ['', '案'.repeat(60)]) {
+      const { texts } = stubCanvas();
+      make({ ...poster, message, url });
+      const all = texts();
+      const first = all.findIndex((t) => t.text.startsWith('https:'));
+      const lines = all.slice(first);
+      expect(lines.map((t) => t.text).join('')).toBe(readableUrl(url));
+      let bottom = (all[first - 1]?.y ?? 0) + fontSize(all[first - 1]?.font ?? '') / 2;
+      const center = lines[0]?.x ?? 0;
+      // 右に置く紙は、QR コードと紙の端の間に収まる
+      const half = { 1240: 1040, 1690: 590, 720: 320, 1560: 310 }[center] ?? 0;
+      for (const { text, font, y } of lines) {
+        const size = fontSize(font);
+        expect(square(text, size) / 2).toBeLessThanOrEqual(half);
+        expect(y - size / 2).toBeGreaterThanOrEqual(bottom);
+        bottom = y + size / 2;
+      }
+      expect(bottom).toBeLessThan(height - 20);
+    }
+  });
+});
+
+it.each(PAPERS)('QR コードの中身は % の形のまま（R3・%s）', (_, make) => {
+  const { rects } = stubCanvas();
+  const url = published('https://example.com/秋祭り/');
+  make({ ...poster, url });
+  const black = rects().filter((r) => r.fill === '#000000');
+  const { data } = QRCode.create(url, { errorCorrectionLevel: 'M' }).modules;
+  expect(black.length).toBe(data.filter((dark) => dark).length);
+  const read = QRCode.create(readableUrl(url), { errorCorrectionLevel: 'M' }).modules.data;
+  expect(black.length).not.toBe(read.filter((dark) => dark).length);
+});

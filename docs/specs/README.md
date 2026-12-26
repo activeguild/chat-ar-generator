@@ -47,6 +47,7 @@
 | [announce-text.md](./announce-text.md) | AR ページの内容から、SNS・LINE・メールに貼る告知の文を作ってコピーする（360 度・画像トラッキング） | 確定 |
 | [wide-screen-image.md](./wide-screen-image.md) | 店頭のテレビや会場のスクリーンに出せる、横長 16:9 の告知の画像（PNG）を作る（360 度・画像トラッキング） | 確定 |
 | [sns-story-image.md](./sns-story-image.md) | ストーリーズや縦型の画面に出せる、縦長 9:16 の告知の画像（PNG）を作る（360 度・画像トラッキング） | 確定 |
+| [readable-url.md](./readable-url.md) | ポスター・SNS・横長の画像に入る URL を、日本語のまま読める形で書く（360 度・画像トラッキング） | 確定 |
 | [embed-code.md](./embed-code.md) | AR ページを置いた先の URL から、自分のサイトに埋め込むコード（iframe）を作る | 確定 |
 | [chat-change-summary.md](./chat-change-summary.md) | Claude が書き出し直すたびに、前の内容から変わった所をチャットに出す | 確定 |
 | [next-requests.md](./next-requests.md) | 書き出した後のチャットに、次に頼めること（まだ使っていない機能）を出す | 確定 |

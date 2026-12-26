@@ -9,6 +9,7 @@ import {
   paintPng,
   type TextBox,
 } from './printPoster';
+import { readableUrl } from './readableUrl';
 
 /** SNS に投稿する画像の大きさ（縦長 4:5） */
 export const POST = { width: 1080, height: 1350 };
@@ -39,7 +40,8 @@ const QR = { centerX: 200, centerY: 1155, size: 370 };
 const INFO = { centerX: 720, width: 640 };
 const MESSAGE: TextBox = { ...INFO, centerY: 1065, height: 150, max: 40, min: 26 };
 const CAPTION: TextBox = { ...INFO, centerY: 1185, height: 60, max: 34, min: 24 };
-const URL_TEXT: TextBox = { ...INFO, centerY: 1275, height: 100, max: 28, min: 16 };
+// 読める形に直せない %82%A0… は、小文字より幅が広い。300 文字がどれも収まる大きさまで縮める
+const URL_TEXT: TextBox = { ...INFO, centerY: 1275, height: 100, max: 28, min: 16, last: 12 };
 /** 案内の文が無いときに、残りの文を QR コードの真ん中の高さに寄せる分 */
 const NO_MESSAGE_SHIFT = QR.centerY - (CAPTION.centerY + URL_TEXT.centerY) / 2;
 
@@ -63,7 +65,7 @@ export function drawScanBand(
   g.fillStyle = BLACK;
   if (post.message !== '') drawText(g, post.message, shifted(MESSAGE, down), 700);
   drawText(g, picture?.kind === 'target' ? POINT : SCAN, shifted(CAPTION, textDown), 700);
-  drawText(g, post.url, shifted(URL_TEXT, textDown), 400);
+  drawText(g, readableUrl(post.url), shifted(URL_TEXT, textDown), 400);
   drawQr(g, post.url, { ...QR, centerY: QR.centerY + down }, post.qrLogo);
 }
 
