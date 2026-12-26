@@ -11,6 +11,8 @@ type Props = {
   projectId: string;
   /** 書き出した回数。変わったら、日付を確かめ直す */
   version: number;
+  /** この欄のある横の欄を開いている。開くたびに、日付を確かめ直す */
+  open: boolean;
   /** 書き出した設定 */
   config: ArConfig;
   /** 返答を待っている。AR ページは返答の途中で先に新しくなり、設定は返答の後に届く */
@@ -18,9 +20,9 @@ type Props = {
 };
 
 /** AR ページに出る文を、公開の前にまとめて確かめる欄（docs/specs/publish-text-check.md） */
-export function PageTexts({ projectId, version, config, updating }: Props) {
+export function PageTexts({ projectId, version, open, config, updating }: Props) {
   const { copyState, copy } = useCopy();
-  const { marks, failed, recheck } = useDateMarks(projectId, version);
+  const { marks, failed, recheck } = useDateMarks(projectId, version, open);
   const sections = pageTexts(config);
   const notesAt = (heading: string, index: number) =>
     marks.find((mark) => mark.heading === heading && mark.index === index)?.notes ?? [];

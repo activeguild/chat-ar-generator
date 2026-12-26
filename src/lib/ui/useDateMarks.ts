@@ -7,9 +7,10 @@ const NONE: DateMark[] = [];
 
 /**
  * 書き出した文の、おかしい日付の印（docs/specs/publish-date-check.md）。判定はサーバーがする。
- * 開いたとき・書き出し直したときに確かめ、recheck でもう一度確かめる
+ * open（印の見える欄を開いている）の間だけ、開いたとき・書き出し直したときに確かめる。画面を開いたままにすると
+ * 時間が過ぎるので、開くたびに確かめ直す
  */
-export function useDateMarks(projectId: string, version: number) {
+export function useDateMarks(projectId: string, version: number, open: boolean) {
   const [checked, setChecked] = useState<DateMarksResponse | null>(null);
   const [failed, setFailed] = useState(false);
   const abort = useRef<AbortController | null>(null);
@@ -34,9 +35,9 @@ export function useDateMarks(projectId: string, version: number) {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: 書き出し直したら（version が変わったら）確かめ直す
   useEffect(() => {
-    recheck();
+    if (open) recheck();
     return () => abort.current?.abort();
-  }, [recheck, version]);
+  }, [recheck, version, open]);
 
   // 文が書き換わると番号がずれるので、見せている版の印だけを使う
   return { marks: checked?.version === version ? checked.marks : NONE, failed, recheck };

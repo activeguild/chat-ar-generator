@@ -15,6 +15,8 @@ type Props = {
   projectId: string;
   /** 書き出した回数 */
   version: number;
+  /** 横の欄を開いている */
+  open: boolean;
   /** ポスターとカードの見た目。設定を読めないプロジェクトでは渡さず、使う欄を出さない */
   poster?: PosterStyle;
   /** 書き出した設定。読めないプロジェクトでは null にして、文を確かめる欄と告知の文の欄を出さない */
@@ -24,12 +26,18 @@ type Props = {
 };
 
 /** 作った AR を外に出す操作。横の欄の「公開する」の中身（docs/specs/create-screen-look.md） */
-export function PublishPanel({ projectId, version, poster, config, updating }: Props) {
+export function PublishPanel({ projectId, version, open, poster, config, updating }: Props) {
   const { downloading, downloadError, download } = useZipDownload();
   return (
     <>
       {config !== null && (
-        <PageTexts projectId={projectId} version={version} config={config} updating={updating} />
+        <PageTexts
+          projectId={projectId}
+          version={version}
+          open={open}
+          config={config}
+          updating={updating}
+        />
       )}
       <div className={styles.download}>
         <Button

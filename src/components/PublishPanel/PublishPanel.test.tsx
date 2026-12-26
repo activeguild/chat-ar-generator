@@ -36,7 +36,14 @@ const embedCode = async () => {
 describe('PublishPanel', () => {
   it('ZIP の上に文を確かめる欄、下に印刷・埋め込み・カード・告知の文の欄を、閉じてこの順に並べる', () => {
     render(
-      <PublishPanel updating={false} projectId="p1" version={1} poster={poster} config={config} />,
+      <PublishPanel
+        open
+        updating={false}
+        projectId="p1"
+        version={1}
+        poster={poster}
+        config={config}
+      />,
     );
     const boxes = [...document.querySelectorAll('details')];
     expect(boxes.map((d) => d.querySelector('summary')?.textContent)).toEqual([
@@ -54,13 +61,20 @@ describe('PublishPanel', () => {
 
   it('埋め込むコードに AR のタイトルを渡す', async () => {
     render(
-      <PublishPanel updating={false} projectId="p1" version={1} poster={poster} config={config} />,
+      <PublishPanel
+        open
+        updating={false}
+        projectId="p1"
+        version={1}
+        poster={poster}
+        config={config}
+      />,
     );
     expect(await embedCode()).toContain(' title="宝探し" ');
   });
 
   it('設定を読めないときは、文を確かめる欄・カードの欄・告知の文の欄を出さず、埋め込むコードのタイトルを「AR」にする', async () => {
-    render(<PublishPanel updating={false} projectId="p1" version={1} config={null} />);
+    render(<PublishPanel open updating={false} projectId="p1" version={1} config={null} />);
     expect(screen.queryByText(CARD)).toBeNull();
     expect(screen.queryByText(TEXTS)).toBeNull();
     expect(screen.queryByText(ANNOUNCE)).toBeNull();
@@ -69,7 +83,7 @@ describe('PublishPanel', () => {
   });
 
   it('返答を待っている間は、告知の文をコピーさせない', async () => {
-    render(<PublishPanel updating={true} projectId="p1" version={1} config={config} />);
+    render(<PublishPanel open updating={true} projectId="p1" version={1} config={config} />);
     const summary = screen.getByText(ANNOUNCE);
     await userEvent.click(summary);
     await userEvent.type(
@@ -85,6 +99,7 @@ describe('PublishPanel', () => {
   it('仮の文が残っていても、ZIP は押せる', () => {
     render(
       <PublishPanel
+        open
         updating={false}
         projectId="p1"
         version={1}
@@ -120,7 +135,7 @@ describe('PublishPanel', () => {
     }
 
     it('ボタンと、置き方の案内を出す', () => {
-      render(<PublishPanel updating={false} projectId="p1" version={2} config={null} />);
+      render(<PublishPanel open updating={false} projectId="p1" version={2} config={null} />);
       const button = screen.getByRole('button', { name: 'ZIP でダウンロード' });
       expect(button).toHaveAttribute('type', 'button');
       expect(button).toBeEnabled();
@@ -137,7 +152,7 @@ describe('PublishPanel', () => {
           resolve = r;
         }),
       );
-      render(<PublishPanel updating={false} projectId="p1" version={2} config={null} />);
+      render(<PublishPanel open updating={false} projectId="p1" version={2} config={null} />);
       await userEvent.click(screen.getByRole('button', { name: 'ZIP でダウンロード' }));
       const waiting = screen.getByRole('button', { name: 'ダウンロードしています…' });
       expect(waiting).toBeDisabled();
@@ -157,7 +172,7 @@ describe('PublishPanel', () => {
       create.mockReturnValueOnce('blob:first').mockReturnValueOnce('blob:second');
       vi.mocked(downloadZip).mockResolvedValue(new Blob(['zip']));
       const { unmount } = render(
-        <PublishPanel updating={false} projectId="p1" version={2} config={null} />,
+        <PublishPanel open updating={false} projectId="p1" version={2} config={null} />,
       );
       const button = screen.getByRole('button', { name: 'ZIP でダウンロード' });
       await userEvent.click(button);
@@ -177,7 +192,7 @@ describe('PublishPanel', () => {
       const log = vi.spyOn(console, 'error').mockImplementation(() => {});
       const cause = new ApiError('AR ページを書き出している途中です', 409);
       vi.mocked(downloadZip).mockRejectedValueOnce(cause);
-      render(<PublishPanel updating={false} projectId="p1" version={2} config={null} />);
+      render(<PublishPanel open updating={false} projectId="p1" version={2} config={null} />);
       await userEvent.click(screen.getByRole('button', { name: 'ZIP でダウンロード' }));
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'AR ページを書き出している途中です',
@@ -195,7 +210,7 @@ describe('PublishPanel', () => {
     it('ApiError でない失敗は定型の文言にする', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       vi.mocked(downloadZip).mockRejectedValueOnce(new Error('boom'));
-      render(<PublishPanel updating={false} projectId="p1" version={2} config={null} />);
+      render(<PublishPanel open updating={false} projectId="p1" version={2} config={null} />);
       await userEvent.click(screen.getByRole('button', { name: 'ZIP でダウンロード' }));
       expect(await screen.findByRole('alert')).toHaveTextContent(NETWORK_ERROR);
     });
@@ -211,7 +226,7 @@ describe('PublishPanel', () => {
           }),
       );
       const { unmount } = render(
-        <PublishPanel updating={false} projectId="p1" version={2} config={null} />,
+        <PublishPanel open updating={false} projectId="p1" version={2} config={null} />,
       );
       await userEvent.click(screen.getByRole('button', { name: 'ZIP でダウンロード' }));
       unmount();
