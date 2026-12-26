@@ -131,12 +131,20 @@ describe('nextRequests（360 度）', () => {
       ['物を順に線でつなぐ', '置いた物どうしを、順番に線でつないでください。'],
       ['物の並べ方を変える', '置いた物の並べ方を変えたいです。合う並べ方の候補を見せてください。'],
       ['背景の景色を選び直す', '背景の景色を変えたいです。合う景色の候補を見せてください。'],
+      [
+        '季節や行事に合わせる',
+        'お正月や夏祭りなど、季節や行事に合わせて全体を変えたいです。合うものの候補を見せてください。',
+      ],
       ['色や雰囲気を変える', '全体の色や雰囲気を変えたいです。案をいくつか出してください。'],
     ]);
   });
 
   it('全部使っていれば、景色と雰囲気の案だけを返す', () => {
-    expect(labels(full)).toEqual(['背景の景色を選び直す', '色や雰囲気を変える']);
+    expect(labels(full)).toEqual([
+      '背景の景色を選び直す',
+      '季節や行事に合わせる',
+      '色や雰囲気を変える',
+    ]);
   });
 
   it('明示した「なし」も、使っていないとみなす', () => {
@@ -160,6 +168,7 @@ describe('nextRequests（360 度）', () => {
       '押すと弾ける演出を付ける',
       '押すと音が鳴るようにする',
       '背景の景色を選び直す',
+      '季節や行事に合わせる',
       '色や雰囲気を変える',
     ]);
   });
@@ -230,7 +239,11 @@ describe('nextRequests（360 度）', () => {
       text: '見つけるゲームで、番号の順に見つけてもらうようにしてください。順番は、',
     });
     const ordered = { ...full, objects, features: { ...full.features, findOrder: true } };
-    expect(labels(ordered)).toEqual(['背景の景色を選び直す', '色や雰囲気を変える']);
+    expect(labels(ordered)).toEqual([
+      '背景の景色を選び直す',
+      '季節や行事に合わせる',
+      '色や雰囲気を変える',
+    ]);
     // はずれと順番は一緒に使えない
     expect(labels(full)).not.toContain('番号の順に見つけてもらう');
     expect(labels({ ...full, objects: objects.slice(0, 1) })).not.toContain(
@@ -244,6 +257,7 @@ describe('nextRequests（360 度）', () => {
       'ほかの景色へも行けるようにする',
       '触らないと自動で見回すようにする',
       '背景の景色を選び直す',
+      '季節や行事に合わせる',
       '色や雰囲気を変える',
     ]);
   });
@@ -274,10 +288,15 @@ describe('nextRequests（360 度）', () => {
         text: '見つけるゲームで、見つけるまで物の名前を隠してください。',
       },
       expect.objectContaining({ label: '背景の景色を選び直す' }),
+      expect.objectContaining({ label: '季節や行事に合わせる' }),
       expect.objectContaining({ label: '色や雰囲気を変える' }),
     ]);
     const unnamed = { ...shown, objects: shown.objects.map((o) => ({ ...o, label: '' })) };
-    expect(labels(unnamed)).toEqual(['背景の景色を選び直す', '色や雰囲気を変える']);
+    expect(labels(unnamed)).toEqual([
+      '背景の景色を選び直す',
+      '季節や行事に合わせる',
+      '色や雰囲気を変える',
+    ]);
     const off = { ...shown, features: { ...shown.features, findGame: false } };
     expect(labels(off)).not.toContain('見つけるまで名前を隠す');
   });
@@ -354,9 +373,10 @@ describe('nextRequests（360 度）', () => {
     const LAYOUT = '物の並べ方を変える';
     const make = (count: number, layout: Ar360Config['layout']) =>
       labels({ ...full, objects: full.objects.slice(0, count), layout });
-    expect(make(2, { type: 'spiral', distance: 5 }).slice(-3)).toEqual([
+    expect(make(2, { type: 'spiral', distance: 5 }).slice(-4)).toEqual([
       LAYOUT,
       '背景の景色を選び直す',
+      '季節や行事に合わせる',
       '色や雰囲気を変える',
     ]);
     expect(make(1, { type: 'spiral', distance: 5 })).not.toContain(LAYOUT);
@@ -393,10 +413,11 @@ describe('nextRequests（360 度）', () => {
           glow: true,
         })),
       });
-    expect(make(undefined, 'float').slice(-4)).toEqual([
+    expect(make(undefined, 'float').slice(-5)).toEqual([
       MOTION,
       '物の並べ方を変える',
       '背景の景色を選び直す',
+      '季節や行事に合わせる',
       '色や雰囲気を変える',
     ]);
     expect(make('float')).toContain(MOTION);
@@ -409,6 +430,7 @@ describe('nextRequests（360 度）', () => {
       expect(labels({ ...full, lp: { ...full.lp, entrance } })).toEqual([
         '開始画面に動きを付ける',
         '背景の景色を選び直す',
+        '季節や行事に合わせる',
         '色や雰囲気を変える',
       ]);
     }
@@ -419,6 +441,7 @@ describe('nextRequests（360 度）', () => {
       expect(labels({ ...full, lp: { ...full.lp, buttonMotion } })).toEqual([
         '開始ボタンを目立たせる',
         '背景の景色を選び直す',
+        '季節や行事に合わせる',
         '色や雰囲気を変える',
       ]);
     }
@@ -447,6 +470,7 @@ describe('nextRequests（360 度）', () => {
     expect(make([logo, button, share])).toEqual([
       PART,
       '背景の景色を選び直す',
+      '季節や行事に合わせる',
       '色や雰囲気を変える',
     ]);
     const steps: LpBlock = {
@@ -487,6 +511,7 @@ describe('nextRequests（360 度）', () => {
       PATTERN,
       '開始画面で景色を見せる',
       '背景の景色を選び直す',
+      '季節や行事に合わせる',
       '色や雰囲気を変える',
     ]);
     expect(
@@ -535,12 +560,17 @@ describe('nextRequests（360 度）', () => {
           blocks: [button, ...Array.from({ length: texts }, () => text)],
         },
       });
-    expect(withBlocks(11)).toEqual(['背景の景色を選び直す', '色や雰囲気を変える']);
+    expect(withBlocks(11)).toEqual([
+      '背景の景色を選び直す',
+      '季節や行事に合わせる',
+      '色や雰囲気を変える',
+    ]);
     expect(withBlocks(10)).toEqual([
       'ロゴを入れる',
       '友だちに送るボタンを付ける',
       '開始画面に載せるものを足す',
       '背景の景色を選び直す',
+      '季節や行事に合わせる',
       '色や雰囲気を変える',
     ]);
   });
@@ -650,6 +680,10 @@ describe('nextRequests（画像トラッキング）', () => {
         '開始画面に載せるものを足す',
         '開始画面に、流れやお知らせなどの部品を足したいです。合う部品の候補を見せてください。',
       ],
+      [
+        '季節や行事に合わせる',
+        'お正月や夏祭りなど、季節や行事に合わせて全体を変えたいです。合うものの候補を見せてください。',
+      ],
       ['色や雰囲気を変える', '全体の色や雰囲気を変えたいです。案をいくつか出してください。'],
     ]);
   });
@@ -735,18 +769,31 @@ describe('nextRequests（画像トラッキング）', () => {
         foundLight: 'frame',
       },
     };
-    expect(labels(config)).toEqual(['色や雰囲気を変える']);
+    expect(labels(config)).toEqual(['季節や行事に合わせる', '色や雰囲気を変える']);
     const still = { ...config, lp: { ...config.lp, entrance: 'none' as const } };
-    expect(labels(still)).toEqual(['開始画面に動きを付ける', '色や雰囲気を変える']);
+    expect(labels(still)).toEqual([
+      '開始画面に動きを付ける',
+      '季節や行事に合わせる',
+      '色や雰囲気を変える',
+    ]);
     for (const buttonMotion of ['none', undefined] as const) {
       expect(labels({ ...config, lp: { ...config.lp, buttonMotion } })).toEqual([
         '開始ボタンを目立たせる',
+        '季節や行事に合わせる',
         '色や雰囲気を変える',
       ]);
     }
     const off = { ...config, features: { ...config.features, tap: { type: 'none' as const } } };
-    expect(labels(off)).toEqual(['押すと弾ける演出を付ける', '色や雰囲気を変える']);
+    expect(labels(off)).toEqual([
+      '押すと弾ける演出を付ける',
+      '季節や行事に合わせる',
+      '色や雰囲気を変える',
+    ]);
     const hidden = { ...config, target: { file: 'image-1.jpg', showOnPc: false } };
-    expect(labels(hidden)).toEqual(['PC の画面でも試せるようにする', '色や雰囲気を変える']);
+    expect(labels(hidden)).toEqual([
+      'PC の画面でも試せるようにする',
+      '季節や行事に合わせる',
+      '色や雰囲気を変える',
+    ]);
   });
 });

@@ -65,6 +65,10 @@ const MOOD = {
   label: '色や雰囲気を変える',
   text: '全体の色や雰囲気を変えたいです。案をいくつか出してください。',
 };
+const SEASON = {
+  label: '季節や行事に合わせる',
+  text: 'お正月や夏祭りなど、季節や行事に合わせて全体を変えたいです。合うものの候補を見せてください。',
+};
 const SCENE = {
   label: '背景の景色を選び直す',
   text: '背景の景色を変えたいです。合う景色の候補を見せてください。',
@@ -313,8 +317,8 @@ function imageTrackingRules(config: ImageTrackingConfig): Rule[] {
   ];
 }
 
-/** いまの設定でまだ使っていないものを、頼む文つきで返す。最後の「色や雰囲気を変える」はいつもある */
+/** いまの設定でまだ使っていないものを、頼む文つきで返す。最後の「季節や行事に合わせる」「色や雰囲気を変える」はいつもある */
 export function nextRequests(config: ArConfig): NextRequest[] {
   const rules = isImageTracking(config) ? imageTrackingRules(config) : ar360Rules(config);
-  return [...rules.filter(([wanted]) => wanted).map(([, request]) => request), MOOD];
+  return [...rules.filter(([wanted]) => wanted).map(([, request]) => request), SEASON, MOOD];
 }

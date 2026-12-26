@@ -32,6 +32,7 @@ import { tellLayoutMove } from './layoutMove';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished, publishedChanges } from './published';
 import { readFirst } from './readFirst';
+import { refuseSeason, tellSeason } from './seasonNotice';
 import { type ConfigTool, setConfig } from './setConfig';
 import { fromIdea, heardStart, missedStart, startTexts } from './start';
 import {
@@ -288,7 +289,10 @@ export async function runClaudeCodeTurn(
         return error(unread);
       }
       if (parsed === null) return error(BAD_QUESTION);
-      const question = tellLayoutMove(parsed, record.config);
+      const mismatch = refuseSeason(parsed, record.config);
+      if (mismatch !== null) return error(mismatch);
+      // 並べ方の断りは質問の文の終わりで見分けるので、最後に足す（layoutMove.ts）
+      const question = tellLayoutMove(tellSeason(parsed, record.config), record.config);
       asked = true;
       declined = false;
       record.pendingQuestion = question;

@@ -142,6 +142,7 @@
 | [first-card-shape-samples.md](./first-card-shape-samples.md) | 最初の質問のカードで、浮かべる物の形を見本の絵から選ぶ（360 度・画像トラッキング） | 確定 |
 | [image-tracking-start-trouble.md](./image-tracking-start-trouble.md) | 画像トラッキングを始められないとき、理由に合う案内と次に押せるボタンを出す | 確定 |
 | [lp-season-themes.md](./lp-season-themes.md) | LP の見た目のセットに、お正月・夏祭り・紅葉など季節・行事のものを足す（360 度・画像トラッキング） | 確定 |
+| [season-choice-samples.md](./season-choice-samples.md) | チャットで季節・行事を選ぶとき、見本を見て選び、AR の雰囲気をまとめて変える（360 度・画像トラッキング） | 確定 |
 | [look-choice-samples.md](./look-choice-samples.md) | チャットで LP の雰囲気を選ぶとき、見た目のセットの見本を見て選ぶ（360 度・画像トラッキング） | 確定 |
 | [duplicate-project.md](./duplicate-project.md) | 書き出した AR を元に、新しい AR を作る | 確定 |
 | [ambient-choice-samples.md](./ambient-choice-samples.md) | チャットで周囲の演出を選ぶとき、演出の見本の画像を見て選ぶ（360 度・画像トラッキング） | 確定 |

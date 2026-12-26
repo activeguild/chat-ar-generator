@@ -1,5 +1,6 @@
 import { globSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { seasonGuide } from '../ar/seasonSamples';
 import { AMBIENT_SOUNDS, OBJECT_SHAPES, TAP_SOUNDS } from '../ar360/config';
 import { presetGuide } from '../ar360/presets';
 import { SCENE_IDS, sceneGuide } from '../ar360/scenes';
@@ -299,8 +300,42 @@ describe('TOOLS', () => {
     expect(line).toContain(
       '背景が画像・ぼかし・ゆっくり回す景色なら、選ぶとセットの色の背景に替わることを質問の文で伝える',
     );
-    expect(line).toContain('セットに無い色を望んでいるときは、次の配色の選択肢を使う');
+    expect(line).toContain('セットに無い色を望んでいるときは、その次の配色の選択肢を使う');
     expect(line).toContain('見た目を選ぶ質問以外では、value を look- で始めない');
+  });
+
+  it('季節・行事に合わせるときは、season-・partseason- を付けた値の選択肢で候補を出させる（season-choice-samples.md の R5〜R7）', () => {
+    expect(SYSTEM_PROMPT).toContain(seasonGuide());
+    const lines = SYSTEM_PROMPT.split('\n');
+    const line = lines.find((l) => l.includes('景色の絵と物の色の帯'));
+    for (const part of [
+      '360 度・画像トラッキングのどちらでも',
+      'questions は使わず、multiple は false・allowText は true',
+      '360 度の AR なら season- に、画像トラッキングの AR なら partseason- に',
+      '当てはまるときにサーバーが質問の文の最後に足すので書かない',
+      'きらめきが明るい画像の上ではほとんど見えないことも伝える',
+      'かざす画像が暗い色だとユーザーが話したときだけ候補に入れる',
+      '環境音がまだ無ければ付けずに、季節の音も付けられることを伝える',
+      '背景がアップロードした画像なら、聞かずに書き出さず、景色が替わることを伝えて選んでもらう',
+      '開始画面も同じ季節の「LP の見た目のセット」に合わせられることを一言伝える',
+      '季節・行事のセットを選ぶ質問以外では、value を season-・partseason- で始めない',
+    ]) {
+      expect(line).toContain(part);
+    }
+    const how = lines.find((l) => l.startsWith('当て方: '));
+    expect(how).toContain('足りなければ 1 色目に戻る');
+    expect(how).toContain(
+      '（features.clearScene）にもあれば、そちらから外して、外したことを伝える',
+    );
+    expect(how).toContain('ui.photoFrame は撮影ボタン（ui.photo）があるときだけ書く');
+    expect(how).toContain('音のボタンが無ければ、ui.sound も一緒に付ける');
+    expect(how).toContain('LP の背景も新しい景色に替わる');
+    expect(how).toContain('文字が読めるかをプレビューで確かめてほしいことを伝える');
+    expect(how).toContain('花火、LP など）は変えない');
+    // LP の雰囲気を選ぶ決まりと、どちらを使うかがぶつからない
+    expect(lines.find((l) => l.includes('LP の小さな見本'))).toContain(
+      '体験も含めて季節や行事に合わせたいと言われたときは、次の季節・行事の選択肢を使う',
+    );
   });
 
   it('色を選び直すときは、見本の色を付けた選択肢で候補を出させる（color-choice-samples.md の R5）', () => {
@@ -1860,7 +1895,7 @@ describe('BAD_QUESTION', () => {
 
   it('選択肢の文字数の上限も伝える（上限を超えた質問を Claude が直せるように）', () => {
     expect(BAD_QUESTION).toBe(
-      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・tapsound-・layout-・lpblock-・lphead-・lpgo-・tapburst-・tapfall-・motion-・entrance-・appear-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・tapsound-・layout-・lphead-・lpgo-・tapburst-・tapfall-・motion-・entrance-・appear- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・tapsound-・layout-・lpblock-・lphead-・lpgo-・tapburst-・tapfall-・motion-・entrance-・appear- の選択肢には colors を付けず、lphead- と lpgo-、tapburst- と tapfall- は 1 つの質問に混ぜない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look-・season-・partseason- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・tapsound-・layout-・season-・partseason-・lpblock-・lphead-・lpgo-・tapburst-・tapfall-・motion-・entrance-・appear-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・tapsound-・layout-・season-・partseason-・lphead-・lpgo-・tapburst-・tapfall-・motion-・entrance-・appear- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・tapsound-・layout-・season-・partseason-・lpblock-・lphead-・lpgo-・tapburst-・tapfall-・motion-・entrance-・appear- の選択肢には colors を付けず、season- と partseason-、lphead- と lpgo-、tapburst- と tapfall- は 1 つの質問に混ぜない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
     );
     const label = (n: number) => ({
       text: '？',
@@ -2570,6 +2605,32 @@ describe('parseQuestion', () => {
     expect(ask('どれですか', 'particle-snow', 'any')).toMatchObject({ text: 'どれですか' });
     expect(ask('欲しい機能は', '雪', 'snow', true)).toMatchObject({ multiple: true });
     expect(ask('どれですか', '霧', 'particle-fog', true)).toMatchObject({ multiple: true });
+  });
+
+  it('季節・行事の見本が付く質問は、値が文にある・複数選べる・色が付いている・種類が混ざるなら受け付けない（season-choice-samples.md の R2）', () => {
+    const ask = (text: string, label: string, value = 'season-christmas', more = {}) =>
+      parseQuestion('q', {
+        text,
+        options: [{ label, value }],
+        multiple: false,
+        allowText: true,
+        ...more,
+      });
+    expect(ask('どれにしますか', 'クリスマス')).toMatchObject({ text: 'どれにしますか' });
+    expect(ask('どれにしますか', 'クリスマス', 'partseason-christmas')).not.toBeNull();
+    expect(ask('どれにしますか', 'クリスマス（season-christmas）')).toBeNull();
+    expect(ask('どれにしますか', 'クリスマス（#C81E3A の赤）')).toBeNull();
+    expect(ask('partseason-snow でよいですか', '雪', 'partseason-snow')).toBeNull();
+    expect(ask('どれにしますか', '雪', 'season-snow', { multiple: true })).toBeNull();
+    const snow = { label: '雪', value: 'season-snow' };
+    const options = (...list: object[]) => ({ options: list });
+    expect(ask('どれにしますか', '', '', options({ ...snow, colors: ['#FFFFFF'] }))).toBeNull();
+    expect(
+      ask('どれにしますか', '', '', options(snow, { label: '紅葉', value: 'partseason-autumn' })),
+    ).toBeNull();
+    // 見本が付かない質問は、いままでどおり受け付ける
+    expect(ask('どれですか', 'season-snow', 'any')).not.toBeNull();
+    expect(ask('どれですか', '月', 'season-moon', { multiple: true })).not.toBeNull();
   });
 
   it('模様の見本が付く質問は、文や選択肢に模様の値がある・複数選べる・色が付いているなら受け付けない（pattern-choice-samples.md の R2）', () => {
