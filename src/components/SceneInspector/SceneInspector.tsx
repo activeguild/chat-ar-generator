@@ -64,6 +64,7 @@ import { SampleChoices } from '../SampleChoices/SampleChoices';
 import { objectName, type SceneSelection } from '../SceneHierarchy/SceneHierarchy';
 import { ScenePicker } from '../ScenePicker/ScenePicker';
 import { ShapePicker } from '../ShapePicker/ShapePicker';
+import { TapPicker } from '../TapPicker/TapPicker';
 import styles from './SceneInspector.module.scss';
 
 type Props = {
@@ -466,17 +467,22 @@ export function SceneInspector({
               onChange({ ...config, features: { ...config.features, ambient } })
             }
           />
-          <SelectField
+          <TapPicker
             label="押したときの演出"
+            kind="burst"
             value={config.features.tap ?? 'none'}
             options={TAP_BURSTS.map((value) => ({ value, label: TAP_BURST_NAMES[value] }))}
-            onChange={(tap) => onChange({ ...config, features: { ...config.features, tap } })}
+            onChange={(tap, separate) =>
+              onChange({ ...config, features: { ...config.features, tap } }, separate)
+            }
           />
-          {(config.features.tap ?? 'none') !== 'none' && (
-            <p className={styles.note}>
-              編集画面では出ません。書き出したページでオブジェクトを押すと出ます
-            </p>
-          )}
+          <KeepHeight resetKey="tap">
+            {(config.features.tap ?? 'none') === 'none' ? null : (
+              <p className={styles.note}>
+                3D ビューでは出ません。書き出したページでオブジェクトを押すと出ます
+              </p>
+            )}
+          </KeepHeight>
           <TapSoundFields
             value={config.features.tapSound ?? 'none'}
             note="3D ビューでは鳴りません。書き出したページで物を押すと鳴ります"

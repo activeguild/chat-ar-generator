@@ -45,6 +45,7 @@ import {
   TapSoundFields,
 } from '../SceneInspector/SceneInspector';
 import { ShapePicker } from '../ShapePicker/ShapePicker';
+import { TapPicker } from '../TapPicker/TapPicker';
 import styles from './PartsInspector.module.scss';
 
 type Props = {
@@ -174,7 +175,9 @@ export function PartsInspector({
         <TapFields
           tap={config.features.tap ?? { type: 'none' }}
           errorsAt={errorsAt}
-          onChange={(tap) => onChange({ ...config, features: { ...config.features, tap } })}
+          onChange={(tap, separate) =>
+            onChange({ ...config, features: { ...config.features, tap } }, separate)
+          }
         />
         <TapSoundFields
           value={config.features.tapSound ?? 'none'}
@@ -771,61 +774,69 @@ function TapFields({
 }: {
   tap: Tap;
   errorsAt: (path: string) => string[];
-  onChange: (tap: Tap) => void;
+  onChange: (tap: Tap, separate?: boolean) => void;
 }) {
   return (
     <>
-      <SelectField
+      <TapPicker
         label="タップの演出"
+        kind="fall"
         value={tap.type}
         options={TAPS}
-        onChange={(type) =>
-          onChange(type === 'none' ? { type } : { type, colors: [...TAP_DEFAULT_COLORS[type]] })
+        onChange={(type, separate) =>
+          onChange(
+            type === 'none' ? { type } : { type, colors: [...TAP_DEFAULT_COLORS[type]] },
+            separate,
+          )
         }
       />
-      {tap.type !== 'none' && (
-        <>
-          {tap.colors.map((color, i) => (
-            <ColorField
-              // biome-ignore lint/suspicious/noArrayIndexKey: 同じ色を 2 つ置けるので、並び順のほかに区別するものが無い
-              key={i}
-              label={`タップの色 ${i + 1}`}
-              value={color}
-              errors={errorsAt(`features.tap.colors.${i}`)}
-              onChange={(value) =>
-                onChange({ ...tap, colors: tap.colors.map((c, j) => (j === i ? value : c)) })
+      <KeepHeight resetKey="tap">
+        {tap.type === 'none' ? null : (
+          <div className={styles.fields}>
+            {tap.colors.map((color, i) => (
+              <ColorField
+                // biome-ignore lint/suspicious/noArrayIndexKey: 同じ色を 2 つ置けるので、並び順のほかに区別するものが無い
+                key={i}
+                label={`タップの色 ${i + 1}`}
+                value={color}
+                errors={errorsAt(`features.tap.colors.${i}`)}
+                onChange={(value) =>
+                  onChange({ ...tap, colors: tap.colors.map((c, j) => (j === i ? value : c)) })
+                }
+                action={
+                  <IconButton
+                    variant="ghost"
+                    icon={Trash2}
+                    label={`タップの色 ${i + 1} を消す`}
+                    disabled={tap.colors.length <= 1}
+                    onClick={() =>
+                      onChange({ ...tap, colors: tap.colors.filter((_, j) => j !== i) })
+                    }
+                  />
+                }
+              />
+            ))}
+            <Button
+              variant="soft"
+              disabled={tap.colors.length >= MAX_TAP_COLORS}
+              onClick={() =>
+                onChange({
+                  ...tap,
+                  // 打っている途中の色を写すと直す欄が増えるので、最後の正しい色（無ければ既定の色）を写す
+                  colors: [
+                    ...tap.colors,
+                    tap.colors.findLast((c) => HEX_COLOR.test(c)) ??
+                      (TAP_DEFAULT_COLORS[tap.type][0] as string),
+                  ],
+                })
               }
-              action={
-                <IconButton
-                  variant="ghost"
-                  icon={Trash2}
-                  label={`タップの色 ${i + 1} を消す`}
-                  disabled={tap.colors.length <= 1}
-                  onClick={() => onChange({ ...tap, colors: tap.colors.filter((_, j) => j !== i) })}
-                />
-              }
-            />
-          ))}
-          <Button
-            variant="soft"
-            disabled={tap.colors.length >= MAX_TAP_COLORS}
-            onClick={() =>
-              onChange({
-                ...tap,
-                // 打っている途中の色を写すと直す欄が増えるので、最後の正しい色（無ければ既定の色）を写す
-                colors: [
-                  ...tap.colors,
-                  tap.colors.findLast((c) => HEX_COLOR.test(c)) ??
-                    (TAP_DEFAULT_COLORS[tap.type][0] as string),
-                ],
-              })
-            }
-          >
-            <Plus size={16} aria-hidden="true" />
-            タップの色を足す
-          </Button>
-        </>
-      )}
+            >
+              <Plus size={16} aria-hidden="true" />
+              タップの色を足す
+            </Button>
+          </div>
+        )}
+      </KeepHeight>
     </>
   );
 }
