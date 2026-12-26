@@ -175,11 +175,36 @@ describe('linkDots（R3・R4・R5）', () => {
     expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(0.01);
   });
 
-  it('大きい物の間ではすき間を広く空け、入るすき間が無ければ点を出さない', () => {
+  it('大きい物の間では、すき間を広く空ける', () => {
     const big = linkDots({ ...a, size: 3 }, b);
     expect(Math.min(...big.map((p) => apart(a, p)))).toBeGreaterThan(1.8);
-    expect(linkDots(spot(0, 3, 0, 3), spot(3, 3, 0, 3))).toEqual([]);
     expect(linkDots(a, a)).toEqual([]);
+  });
+
+  it.each([
+    ['正面に並べる・4 m に 5 個', 15, 4],
+    ['正面に並べる・5 m に 5 個', 15, 5],
+    ['正面に並べる・6 m に 6 個', 12, 6],
+    ['星座のように近い・7 m に 10 度おき', 10, 7],
+    ['周りを一周・2 m に 12 個', 30, 2],
+    ['周りを一周・3 m に 12 個', 30, 3],
+  ])('物の間が狭くても、流れのどこでも点が真ん中に残る（%s）', (_, turn, distance) => {
+    const counts = Array.from(
+      { length: 50 },
+      (_, i) =>
+        linkDots(spot(0, distance), spot(turn, distance), i / 50).filter(
+          (p) => Math.abs(p.k - 0.5) < 0.25,
+        ).length,
+    );
+    // 端の点は大きさ 0 から現れるので、入れ替わる瞬間だけ 1 つ減る
+    expect(Math.min(...counts)).toBeGreaterThanOrEqual(2);
+    expect(counts.reduce((sum, n) => sum + n, 0) / counts.length).toBeGreaterThan(2.9);
+  });
+
+  it('間が狭いときも、点は大きい物から遠い側へ寄る', () => {
+    const dots = linkDots(spot(0, 5, 0, 2), spot(20, 5));
+    const middle = dots.reduce((sum, p) => sum + p.k, 0) / dots.length;
+    expect(middle).toBeGreaterThan(0.52);
   });
 
   it('遠い所の点ほど大きくし、始めの位置からは同じ大きさに見せる', () => {

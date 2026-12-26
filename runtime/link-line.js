@@ -1,6 +1,8 @@
 // 置いた物どうしを順につなぐ点の線（docs/specs/ar360-link-line.md）
 const TAU = Math.PI * 2;
 const STEP = 0.042; // 点の間隔。始めの位置から見た角度（ラジアン）
+const TIGHT_STEP = 0.028; // 物の間が狭いときに詰めてよい間隔。これより狭いと、白い縁がくっつく
+const FEWEST = 3; // 間が狭くても、線に見えるように出したい点の数
 const DOT = 0.0075; // 点の半径（距離に対する割合）。遠い所でも同じ大きさに見せる
 const RIM = 1.5; // 白い縁の、点に対する大きさ
 const GROW_SECONDS = 0.8;
@@ -51,9 +53,13 @@ export function linkDots(a, b, flow = 0, grown = 1) {
     seen += d / Math.max(0.5, away(points[i]));
   }
   if (length === 0) return [];
-  const count = Math.min(MAX_DOTS, Math.max(1, Math.round(seen / STEP)));
-  const start = (0.6 * a.size + 0.12) / length;
-  const end = 1 - (0.6 * b.size + 0.12) / length;
+  const [before, after] = [0.6 * a.size + 0.12, 0.6 * b.size + 0.12];
+  // 物の間が狭いときは、すき間を詰めて道の半分には点を残す（物の中に入った点は、物に隠れる）
+  const fit = Math.min(1, (length * 0.5) / (before + after));
+  const start = (before * fit) / length;
+  const end = 1 - (after * fit) / length;
+  const wanted = Math.min(Math.ceil((FEWEST + 1) / (end - start)), Math.round(seen / TIGHT_STEP));
+  const count = Math.min(MAX_DOTS, Math.max(1, wanted, Math.round(seen / STEP)));
   const tip = Math.min(end, start + (end - start) * grown);
   const dots = [];
   for (let i = 0; i < count; i++) {
