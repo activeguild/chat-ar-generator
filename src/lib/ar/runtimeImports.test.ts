@@ -119,6 +119,7 @@ describe('ランタイムが読むファイル', () => {
         'spark-points.js',
         'press-sound.js',
         'scene-sound.js',
+        'found-light.js',
       ]),
     );
     // PC で開いたときだけ読む（docs/specs/lp-open-on-phone.md）

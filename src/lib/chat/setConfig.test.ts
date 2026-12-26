@@ -692,6 +692,16 @@ describe('setConfig（画像トラッキングの押したときの音。image-t
     expect(text).toContain('features.ambientSound（rain）は書かれていなかったので');
   });
 
+  it('見つけたときの光も、省いた書き出しでは前の値を残して知らせる（image-tracking-found-light.md の R8）', async () => {
+    const sweep = {
+      ...itConfig,
+      features: { ...itConfig.features, foundLight: 'sweep' as const },
+    };
+    const { text, config } = await run(sweep, itConfig);
+    expect(config.features.foundLight).toBe('sweep');
+    expect(text).toContain('features.foundLight（sweep）は書かれていなかったので');
+  });
+
   it('前にも無ければ、音のボタンを断って理由を返す', async () => {
     const { text } = await run(itConfig, quiet);
     expect(text).toContain(

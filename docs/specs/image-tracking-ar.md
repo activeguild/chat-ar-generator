@@ -319,4 +319,5 @@ Web の事例からは、キャラクターを飛び出させる作り方とし�
 - 2026-12-25 周囲の演出にホタルを足した（R9 の周囲の演出で選べる。中身は `ambient-firefly.md`）
 - 2026-12-25 花火の開き方に輪・しだれ・ハート・星を足した（中身は `firework-shapes.md`）
 - 2026-12-25 周囲の演出に流れ星を足した（R9 の周囲の演出で選べる。中身は `ambient-shooting-star.md`）
+- 2026-12-26 画像を見つけた瞬間の光（`features.foundLight`）を足した（中身は `image-tracking-found-light.md`）
 - 2026-12-26 始めてからカメラが映るまでの案内を足した（R10。中身は `image-tracking-start-wait.md`）

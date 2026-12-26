@@ -3,7 +3,7 @@ import { editConfig } from '../../../test/editConfig';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import type { ArConfig } from '../ar/config';
 import type { Ar360Config } from '../ar360/config';
-import type { ImageTrackingConfig, ImageTrackingPart } from '../imageTracking/config';
+import type { FoundLight, ImageTrackingConfig, ImageTrackingPart } from '../imageTracking/config';
 import { changeSummary } from './changes';
 
 const base: Ar360Config = editConfig;
@@ -898,5 +898,14 @@ describe('changeSummary（種類の切り替え）', () => {
   it('AR の種類が変わったら、それだけを出す', () => {
     expect(changeSummary(base, itConfig)).toEqual(['AR の種類']);
     expect(changeSummary(itConfig as ArConfig, base)).toEqual(['AR の種類']);
+  });
+
+  it('画像トラッキングの見つけたときの光を出し、「なし」と省略の違いは数えない（image-tracking-found-light.md の R9）', () => {
+    const withLight = (foundLight: FoundLight) => ({
+      ...itConfig,
+      features: { ...itConfig.features, foundLight },
+    });
+    expect(changeSummary(itConfig, withLight('sweep'))).toEqual(['見つけたときの光']);
+    expect(changeSummary(itConfig, withLight('none'))).toEqual([]);
   });
 });
