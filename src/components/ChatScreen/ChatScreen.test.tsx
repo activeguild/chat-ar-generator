@@ -1164,6 +1164,74 @@ describe('ChatScreen', () => {
         expect(restoreVersion).toHaveBeenCalledExactlyOnceWith('p1', 2, 3);
       });
 
+      it('別のタブの手の編集で版が進んでいたら、返答待ちの間でも、押し直さずに版を選ぶよう伝える', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        await show(changed);
+        vi.mocked(restoreVersion).mockRejectedValueOnce(
+          new ApiError('前の返答を待っています', 409),
+        );
+        vi.mocked(fetchProject).mockResolvedValue({
+          ...changed,
+          waiting: true,
+          publishedVersion: 3,
+          versions: [version(3), ...changed.versions],
+          timeline: [...changed.timeline, { kind: 'user', text: 'LP を手で編集しました' }],
+        });
+        await userEvent.click(undo());
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+          'この後に内容が変わったため、戻しませんでした。戻す版を選んでください',
+        );
+        expect(screen.queryByRole('button', { name: 'この変更を元に戻す' })).toBeNull();
+      });
+
+      it('版が進んでいなければ、返答待ちで断られたときの文は一覧から戻したときと同じ', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        await show(changed);
+        vi.mocked(restoreVersion).mockRejectedValueOnce(
+          new ApiError('前の返答を待っています', 409),
+        );
+        vi.mocked(fetchProject).mockResolvedValue({ ...changed, waiting: true });
+        await userEvent.click(undo());
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+          '前の返答を待っているため、戻しませんでした。終わってから、もう一度押してください',
+        );
+      });
+
+      it('応答も取り直しも届かなかった後に押し直し、もう戻っていたら、エラーにしない', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        await show(changed);
+        vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError(NETWORK_ERROR, null));
+        vi.mocked(fetchProject).mockRejectedValueOnce(new ApiError(NETWORK_ERROR, null));
+        await userEvent.click(undo());
+        expect(await screen.findByRole('alert')).toHaveTextContent(NETWORK_ERROR);
+        vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError('変わりました', 409));
+        vi.mocked(fetchProject).mockResolvedValueOnce({
+          ...after,
+          timeline: [...changed.timeline, ...after.timeline.slice(1)],
+        });
+        await userEvent.click(undo());
+        expect(await screen.findByText('戻しました')).toBeInTheDocument();
+        expect(screen.queryByRole('alert')).toBeNull();
+      });
+
+      it('戻した後に手の編集が入っていたら、断られた理由を出す', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        await show(changed);
+        vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError('変わりました', 409));
+        vi.mocked(fetchProject).mockResolvedValueOnce({
+          ...after,
+          publishedVersion: 4,
+          versions: [version(4), ...after.versions],
+          timeline: [
+            ...changed.timeline,
+            ...after.timeline.slice(1),
+            { kind: 'user', text: 'LP を手で編集しました' },
+          ],
+        });
+        await userEvent.click(undo());
+        expect(await screen.findByRole('alert')).toHaveTextContent('変わりました');
+      });
+
       it('別のタブの依頼を待っている間は押せない', async () => {
         await show({ ...changed, waiting: true });
         expect(undo()).toBeDisabled();

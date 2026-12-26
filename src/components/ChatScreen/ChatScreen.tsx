@@ -34,7 +34,7 @@ import { canFinish } from '../../lib/chat/finish';
 import { nextRequests } from '../../lib/chat/nextRequests';
 import { objectRequests, pointsByOrder, STALE_OBJECT } from '../../lib/chat/objectRequests';
 import { pasteProblem, sendProblem, sendTarget } from '../../lib/chat/sendTarget';
-import { undoTarget } from '../../lib/chat/undoTarget';
+import { STALE_UNDO, undoTarget } from '../../lib/chat/undoTarget';
 import type { MessageRequest, ShareInfo } from '../../lib/projects/requests';
 import type {
   ImagePurpose,
@@ -104,6 +104,9 @@ type Sent = Pick<ProjectView, 'updatedAt' | 'publishedVersion'> & {
   timeline: number;
   uploads: number;
 };
+
+/** 前の内容に戻す操作。baseVersion は「この変更を元に戻す」を出したときの版（一覧で版を選んだときは無い） */
+type Restoring = { version: number; baseVersion?: number };
 
 type Place = 'chat' | 'history';
 
@@ -249,14 +252,14 @@ export function ChatScreen({ projectId }: { projectId: string }) {
 
   /**
    * 送信を 1 つだけ走らせる。送れた（応答が届かなくても、取り直してサーバーが受け付けていたと分かった）なら true。
-   * restored は、前の内容に戻す操作のときの版（待ち状態とエラーの出し方が変わる）。
+   * restored は、前の内容に戻す操作のときだけ渡す（待ち状態とエラーの出し方が変わる）。
    * accepted は、応答が届かなかったときに、取り直した内容と送信の時点の画面からこの送信を受け付けていたかを判定する
    */
   const run = useCallback(
     async (
       work: () => Promise<void>,
       accepted: Accepted,
-      restored: number | null = null,
+      restored: Restoring | null = null,
     ): Promise<boolean> => {
       if (inFlight.current) return false;
       inFlight.current = true;
@@ -298,11 +301,24 @@ export function ChatScreen({ projectId }: { projectId: string }) {
           const latest = await refetch();
           if (latest !== null) {
             setProject(latest);
+            // 応答が切れた後に押し直した「この変更を元に戻す」は、前に押した分で版が進んで断られる
+            if (
+              restored?.baseVersion !== undefined &&
+              accepted(latest, sent) &&
+              latest.timeline.findLast((item) => item.kind === 'user')?.text ===
+                restoreBubble(restored.version)
+            ) {
+              return true;
+            }
             if (latest.waiting) {
               // 戻す操作では、待っているのが前に押した同じ操作なら、そのまま待つ。別の依頼なら、戻していないことを伝える
               // （待ち終わった後も残るので、その時に読んでも正しい文にする）
-              if (restored !== null && latest.restoring !== restored) {
-                setError(cause.status === 409 ? RESTORE_REFUSED : messageOf(cause));
+              if (restored !== null && latest.restoring !== restored.version) {
+                // 版が進んでいたら、待ってから押し直すと、別の変更を戻すことになる
+                const { baseVersion = latest.publishedVersion } = restored;
+                const refused =
+                  latest.publishedVersion === baseVersion ? RESTORE_REFUSED : STALE_UNDO;
+                setError(cause.status === 409 ? refused : messageOf(cause));
               }
               return false;
             }
@@ -507,7 +523,6 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     composer.setSelectionRange(text.length, text.length);
   };
 
-  /** baseVersion は、「1 つ前」がどの版かを決めたときの書き出しの版（一覧で版を選んだときは無い） */
   const restore = (version: number, baseVersion?: number) => {
     setAwaited({ version, sent: shown.current });
     void run(
@@ -516,7 +531,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
       },
       // 書き出している間は、まだ会話に吹き出しが無い
       (latest, sent) => latest.restoring === version || said(restoreBubble(version))(latest, sent),
-      version,
+      { version, baseVersion },
     );
   };
 

@@ -1,5 +1,8 @@
 import type { ProjectView } from '../projects/types';
 
+/** ボタンを出した後に書き出しが進んでいて、間に入った変更を消さないように断ったときの文 */
+export const STALE_UNDO = 'この後に内容が変わったため、戻しませんでした。戻す版を選んでください';
+
 export type UndoTarget = {
   /** 会話の中の、「この変更を元に戻す」を下に出す発言の位置 */
   index: number;

@@ -18,6 +18,7 @@ import type { EditTarget } from '../chat/edit';
 import { STALE_OBJECT } from '../chat/objectRequests';
 import { configError } from '../chat/setConfig';
 import { awaitingStart, copyBubble, copyNotice, exampleBubble, ideaBubble } from '../chat/start';
+import { STALE_UNDO } from '../chat/undoTarget';
 import type { ImageColors } from '../images/imageColors';
 import { imageInfo } from '../images/imageInfo';
 import { jpegOrientation, orientedSize } from '../images/jpegOrientation';
@@ -58,7 +59,7 @@ export const SERVICE_MESSAGES = {
   notPublished: 'まだ設定を書き出していません',
   staleEdit: '編集中に設定が変わりました。開き直してください',
   staleObject: STALE_OBJECT,
-  staleUndo: 'この後に内容が変わったため、戻しませんでした。戻す版を選んでください',
+  staleUndo: STALE_UNDO,
   missingVersion: 'このバージョンはもう残っていません',
   currentVersion: 'このバージョンは、いまの内容です',
   invalidVersion: 'この内容は、いまの決まりに合わないため戻せません',
