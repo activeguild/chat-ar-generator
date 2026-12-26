@@ -95,6 +95,9 @@ export type AgentDeps = {
 export class TurnInputError extends Error {}
 
 export const UNANSWERED = '（ユーザーはこの質問には答えず、次のメッセージを送りました）';
+/** 書いた文から作りきる返答が、書き出しに失敗したまま文で終わったときに、その文の後に置く文 */
+export const UNMADE_NOTE =
+  '（AR はまだ書き出せていません。続きの返答では、質問せずに、誤りを直して書き出してください）';
 /** 断られた発言の代わりに会話に置く文（ツールの呼び出しの前にあった発言は、消すと会話の形が崩れる） */
 export const WITHDRAWN = '（ユーザーはこの発言を取り消しました）';
 
@@ -574,6 +577,13 @@ export async function runTurn(
         // 思考だけ・空白だけの返答は、会話に残すと次の依頼を API が受け付けない
         if (kept && !said) record.history.pop();
         return succeed();
+      }
+      if (unmade && said) {
+        // 画面に出た文は会話に残し、続きの文で答えても通じるようにする（最後が Claude の発言だと再送を API が受け付けない）
+        record.history.push({ role: 'user', content: textBlocks([UNMADE_NOTE]) });
+        // ここまでは Claude が読んで答えているので、続きが断られても外さない
+        record.sendStart = null;
+        return failTurn(record, MESSAGES.failed);
       }
       // 文も質問も書き出しも無いまま終わった。空の返答は会話から外し、同じ依頼を再送できるようにする
       if (kept) record.history.pop();

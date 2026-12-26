@@ -23,6 +23,7 @@ import {
   type TurnInput,
   TurnInputError,
   UNANSWERED,
+  UNMADE_NOTE,
   uploadAnswer,
   uploadMessage,
   WITHDRAWN,
@@ -402,16 +403,30 @@ describe('runTurn', () => {
       expect(result.publishedVersion).toBe(1);
     });
 
-    it('書き出しに失敗したまま「作りました」と文で終わったら、失敗にする（R5）', async () => {
+    it('書き出しに失敗したまま文で終わったら、失敗にして文は会話に残す。続きが断られても書いた文は残る（R5）', async () => {
       const broken = { ...config, layout: { type: 'ring', distance: 0 } };
-      const { deps: d } = deps([
-        message([ask('toolu_1')], 'tool_use'),
+      const { deps: d, calls } = deps([
         message([tool('toolu_2', 'set_ar_config', broken)], 'tool_use'),
-        message([text('お任せで作りました')]),
+        message([text('リンク無しで作ってもよいですか？')]),
+        message([], 'refusal'),
+        message([tool('toolu_3', 'set_ar_config', config)], 'tool_use'),
+        message([text('できました')]),
       ]);
       const failed = await runTurn(started(), { kind: 'start' }, d);
       expect(failed.needsRetry).toBe(true);
-      expect(failed.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
+      expect(failed.timeline.slice(-2)).toEqual([
+        { kind: 'assistant', text: 'リンク無しで作ってもよいですか？' },
+        { kind: 'error', text: MESSAGES.failed },
+      ]);
+      const note = { type: 'text', text: UNMADE_NOTE };
+      expect(failed.history.at(-1)).toEqual({ role: 'user', content: [note] });
+      const refused = await runTurn(failed, { kind: 'text', text: '断られる文' }, d);
+      const result = await runTurn(refused, { kind: 'text', text: 'はい' }, d);
+      const told = JSON.stringify(calls[3]?.messages);
+      expect(told).toContain(idea);
+      expect(told).toContain('リンク無しで作ってもよいですか？');
+      expect(told).not.toContain('断られる文');
+      expect(result.publishedVersion).toBe(1);
     });
 
     it('書き出した後に失敗して再送しても、書いた文から作るときの断り方と締めの文にする（R3）', async () => {
