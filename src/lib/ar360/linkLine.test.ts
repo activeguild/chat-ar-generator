@@ -104,7 +104,11 @@ describe('使い方の文（R9）', () => {
   const guided = (features: Features, objects = editConfig.objects) => {
     const config = make(features, objects);
     const blocks = [...config.lp.blocks, { type: 'howTo' as const }];
-    return renderAr360Page({ ...config, lp: { ...config.lp, blocks } });
+    const page = renderAr360Page({ ...config, lp: { ...config.lp, blocks } });
+    // 押すと開く欄の中だけを見る
+    const more = page.match(/<details><summary><span>.*?<\/details>/s)?.[0] ?? '';
+    expect(more).toContain('<p>');
+    return more;
   };
   const ALL = '置いた物は、順番に線でつながっています。';
   const FOUND = '見つけた物は、順番に線でつながっていきます。';
@@ -250,7 +254,7 @@ describe('linkDots（R3・R4・R5）', () => {
 describe('createLinkLine（R2・R5・R6・R7）', () => {
   const places = [spot(0, 5), spot(90, 5), spot(180, 5)];
   const colors = [0xff0000, 0x0000ff, 0x00ff00];
-  function start(options: { order?: number[]; still?: boolean } = {}) {
+  function start(options: { order?: number[]; still?: boolean; color?: () => number } = {}) {
     const world = new THREE.Group();
     const ready = [true, true, true];
     const line = createLinkLine(THREE, world, {
@@ -297,6 +301,45 @@ describe('createLinkLine（R2・R5・R6・R7）', () => {
     ready.fill(true);
     run(0.1);
     expect(dots.count).toBeLessThan(half);
+  });
+
+  it('ちょうど 0.8 秒で伸びきる', () => {
+    const { dots, line } = start({ order: [0, 1] });
+    const grown = (seconds: number) => {
+      line?.update(seconds);
+      const m = new THREE.Matrix4();
+      dots.getMatrixAt(dots.count - 1, m);
+      return degOf(new THREE.Vector3().setFromMatrixPosition(m));
+    };
+    // 流れが 1 つ先の点まで進む 1.6 秒の後と比べ、点の並びをそろえる
+    const [early, end] = [grown(0.76), grown(0.04)];
+    const full = grown(1.6);
+    expect(end).toBeCloseTo(full, 3);
+    expect(early).toBeLessThan(full - 1);
+  });
+
+  it('伸びきった後も、点は次の物の側へ流れ続ける', () => {
+    const { dots, run, line } = start({ order: [0, 1] });
+    run(1.6);
+    const middle = () => {
+      const m = new THREE.Matrix4();
+      dots.getMatrixAt(10, m);
+      return degOf(new THREE.Vector3().setFromMatrixPosition(m));
+    };
+    const before = middle();
+    line?.update(0.4);
+    expect(middle() - before).toBeGreaterThan(0.4);
+    expect(middle() - before).toBeLessThan(0.9);
+  });
+
+  it('白い物どうしの点は、始めから終わりまで灰色にする', () => {
+    const { dots, run } = start({ order: [0, 1], color: () => 0xffffff });
+    run(1);
+    const c = new THREE.Color();
+    for (const i of [0, dots.count - 1]) {
+      dots.getColorAt(i, c);
+      expect(c.getHex()).toBe(0xb8b8b8);
+    }
   });
 
   it('still なら、始めから全部を出し、点を動かさない', () => {
