@@ -2,7 +2,7 @@
 
 - 状態: 確定
 - 依頼: 2026-12-26・ユーザーの依頼
-- 関連 PR: （作成後に追記）
+- 関連 PR: https://github.com/activeguild/chat-ar-generator/pull/312
 
 ## 背景・目的
 
