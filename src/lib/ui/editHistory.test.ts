@@ -274,6 +274,22 @@ describe('changePlace（続けて直した分をまとめる目印）', () => {
     expect(changePlace(base, bare)).toBeNull();
   });
 
+  it('予定表は、予定ごと・欄ごとに別の欄。予定を足す・消すはまとめない（lp-schedule.md の R3）', () => {
+    const schedule = (...plans: object[]) =>
+      lp({ blocks: [{ type: 'schedule', plans } as LpBlock, ...editConfig.lp.blocks] });
+    const one = { time: '10:00', title: '開場', detail: '' };
+    const two = { time: '11:00', title: '太鼓', detail: '広場' };
+    const base = schedule(one, two);
+    expect(changePlace(base, schedule({ ...one, time: '9:00' }, two))).toBe(
+      'lp.blocks.0.plans.0.time',
+    );
+    expect(changePlace(base, schedule(one, { ...two, detail: '' }))).toBe(
+      'lp.blocks.0.plans.1.detail',
+    );
+    expect(changePlace(base, schedule(one, two, one))).toBeNull();
+    expect(changePlace(base, schedule(two))).toBeNull();
+  });
+
   it('お客様の声は、声ごと・欄ごとに別の欄。声を足す・消すはまとめない（lp-voices.md の R3）', () => {
     const voices = (...list: object[]) =>
       lp({ blocks: [{ type: 'voices', voices: list } as LpBlock, ...editConfig.lp.blocks] });

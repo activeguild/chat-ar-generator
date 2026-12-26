@@ -485,6 +485,7 @@ describe('nextRequests（360 度）', () => {
       { type: 'lineup', entries: [] },
       { type: 'stats', figures: [] },
       { type: 'voices', voices: [] },
+      { type: 'schedule', plans: [] },
       { type: 'logos', title: '', logos: [], plate: true },
       {
         type: 'compare',

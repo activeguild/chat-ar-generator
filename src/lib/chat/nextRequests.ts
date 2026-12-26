@@ -205,6 +205,7 @@ const CONTENT_BLOCKS = [
   'compare',
   'voices',
   'logos',
+  'schedule',
 ] as const;
 
 /** 画像や模様を選んで敷いた LP には、それをやめる案になるので勧めない */

@@ -279,6 +279,14 @@ export function newBlock(type: NewBlockType, uploads: UploadedImage[]): LpBlock 
       };
     case 'voices':
       return { type, voices: [{ text: '感想', by: '' }] };
+    case 'schedule':
+      return {
+        type,
+        plans: [
+          { time: '10:00', title: '予定', detail: '' },
+          { time: '10:00', title: '予定', detail: '' },
+        ],
+      };
     case 'countdown':
       return {
         type,

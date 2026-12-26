@@ -122,6 +122,12 @@ function blockTexts(block: LpBlock): PageText[] {
         entry(`お客様の声 ${i + 1}`, [text, '感想']),
         entry(`お客様の声 ${i + 1} の話した人`, [by]),
       ]);
+    case 'schedule':
+      return block.plans.flatMap(({ time, title, detail }, i) => [
+        entry(`予定 ${i + 1} の日時`, [time]),
+        entry(`予定 ${i + 1}`, [title, '予定']),
+        entry(`予定 ${i + 1} の説明`, [detail]),
+      ]);
     case 'logos':
       return [
         entry('ロゴの並びの見出し', [block.title]),
