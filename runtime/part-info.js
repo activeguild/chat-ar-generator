@@ -5,6 +5,14 @@
 /** 物が見えていて、まだ 1 度も開いていない間に出す案内 */
 export const INFO_HINT = '「＋」の付いた物を押すと、説明が出ます';
 
+/**
+ * 押した物・部品（設定に書いた順の番号）を、チャットの画面のプレビューへ知らせる（docs/specs/chat-point-object.md・
+ * chat-point-part.md）。プレビューの側がこのページの window で待つので、公開したページや埋め込み先へは何も届かない
+ */
+export function tellTouch(index) {
+  window.dispatchEvent(new CustomEvent('ar-touch-object', { detail: index }));
+}
+
 /** 印の大きさ（画像の幅に対する割合）と、画面での下限・上限（px） */
 const MARK_SIZE = 0.1;
 const MARK_PX = [26, 52];
@@ -330,6 +338,8 @@ export function createPartInfo(
     return (painted || level) && drawnAfter(b.hit.object, a.hit.object);
   }
 
+  const frontOf = (solid) => solid.reduce((a, b) => (coversFront(b, a) ? b : a)).part;
+
   return {
     add,
     open,
@@ -346,7 +356,19 @@ export function createPartInfo(
     frontPart(hits, parts) {
       const solid = solidAt(hits, parts).filter(({ part }) => part.spec.type !== 'text');
       if (solid.length === 0) return null;
-      return solid.reduce((a, b) => (coversFront(b, a) ? b : a)).part;
+      return frontOf(solid);
+    },
+    /**
+     * チャットの画面で直す部品（docs/specs/chat-point-part.md）。押した所の「＋」の印の部品か、いちばん上に見える部品。
+     * 文字も数える。ほかに無ければ、印のまわりのゆとり（margin）、画像全体に重ねた動画の順に見る
+     */
+    touchedPart({ hits, parts, x, y, margin }) {
+      const marked = markAt(x, y, 0);
+      if (marked) return marked;
+      const solid = solidAt(hits, parts);
+      if (solid.length > 0) return frontOf(solid);
+      const owners = hits.map(({ object }) => ownerOf(object, parts));
+      return markAt(x, y, margin) ?? owners.find((part) => part?.spec.fitImage) ?? null;
     },
     /**
      * 押した所にあるもの。part は説明のある物、button は押せるボタンに当たったもの（どちらも無ければ null。

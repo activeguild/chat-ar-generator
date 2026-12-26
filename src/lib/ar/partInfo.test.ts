@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createPartInfo, INFO_HINT } from '../../../runtime/part-info.js';
+import { createPartInfo, INFO_HINT, tellTouch } from '../../../runtime/part-info.js';
 
 // three には型定義を入れていないので、文字列で読み込む
 const THREE_MODULE: string = 'three';
@@ -317,6 +317,29 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       expect(at(video.mesh, star.mesh)).toBe(star.part);
       expect(at(text.mesh)).toBeNull();
       expect(at()).toBeNull();
+    });
+
+    it('チャットで直す部品は、文字も数えたいちばん上の部品。無ければ、画像全体に重ねた動画にする（chat-point-part.md の R5）', () => {
+      const { infos, apple, star, video, mark, besideMark } = setup();
+      const text = plain({ type: 'text' });
+      const parts = [apple.part, star.part, video.part, text.part];
+      const at = (meshes: unknown[], [x, y]: readonly [number, number] = FAR) =>
+        infos.touchedPart({
+          hits: meshes.map((object, i) => ({ object, distance: 1 + i })),
+          parts,
+          x,
+          y,
+          margin: 22,
+        });
+      expect(at([text.mesh, star.mesh, video.mesh])).toBe(text.part);
+      expect(at([video.mesh, star.mesh])).toBe(star.part);
+      expect(at([video.mesh])).toBe(video.part);
+      expect(at([new THREE.Mesh()])).toBeNull();
+      expect(at([])).toBeNull();
+      // 「＋」の印は、いつも手前に見える。まわりのゆとりは、ほかの部品が無い所だけで使う
+      expect(at([star.mesh], mark)).toBe(apple.part);
+      expect(at([star.mesh], besideMark)).toBe(star.part);
+      expect(at([video.mesh], besideMark)).toBe(apple.part);
     });
 
     it('同じ面で重なる板は、上に描かれるほうを手前とみなす（part-pick-up.md の R6）', () => {
@@ -956,4 +979,12 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       expect(pointAt).toHaveBeenLastCalledWith(null, 0);
     });
   });
+});
+
+it('押した物の番号を、このページの window にだけ知らせる（chat-point-object.md の R8）', () => {
+  const heard = vi.fn();
+  window.addEventListener('ar-touch-object', heard, { once: true });
+  tellTouch(2);
+  expect(heard).toHaveBeenCalledOnce();
+  expect(heard.mock.calls[0]?.[0].detail).toBe(2);
 });

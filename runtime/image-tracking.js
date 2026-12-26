@@ -22,7 +22,7 @@ import { startLpShare } from './lp-share.js';
 import { coverHud, keepStartInView, leaveLp } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
 import { appearPose, appearSeconds, layerOrder, motionPose, orbitHeading } from './part-appear.js';
-import { createPartInfo } from './part-info.js';
+import { createPartInfo, tellTouch } from './part-info.js';
 import { createPartHand, TOUCH_AROUND } from './pick-up.js';
 import { createPressSound } from './press-sound.js';
 import { createSceneSound } from './scene-sound.js';
@@ -1481,15 +1481,16 @@ void main() {
       raycaster.setFromCamera(pointer, camera);
       return raycaster.intersectObjects(objects, true).filter((h) => shownInScene(h.object));
     };
+    const all = hitsAt(x, y);
+    const at = { parts, x, y, margin: INFO_TOUCH_MARGIN };
+    const touched = infos.touchedPart({ hits: all, ...at });
+    if (touched) tellTouch(config.parts.indexOf(touched.spec));
     const looksAtAll = hand !== null || parts.some((part) => part.spec.info);
-    const hits = looksAtAll ? hitsAt(x, y) : hitsAt(x, y, clickable);
+    const hits = looksAtAll ? all : hitsAt(x, y, clickable);
     const pressed = looksAtAll
       ? infos.pressed({
           hits,
-          parts,
-          x,
-          y,
-          margin: INFO_TOUCH_MARGIN,
+          ...at,
           isButton: buttonAt,
         })
       : { part: null, button: hits[0], plain: false };
