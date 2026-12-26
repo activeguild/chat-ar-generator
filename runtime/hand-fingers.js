@@ -33,6 +33,8 @@ export function followFingers(canvas, hand, { dragPx, onDrag }) {
   };
 
   canvas.addEventListener('pointerdown', (e) => {
+    // 触れたまま Esc で戻した指は、手に取り直した物を動かさない
+    if (!hand.isHolding()) fingers.clear();
     // 離した知らせが届かないことがある。残すと、次の 1 本が 2 本目になり、回すことも戻すこともできない
     // isPrimary は指・マウス・ペンごとに付くので、同じ種類だけを消す
     if (e.isPrimary) {

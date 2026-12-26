@@ -177,6 +177,21 @@ describe('followFingers（手に取った物を指で動かす。part-pick-up.md
     expect(drags.at(-1)).toBe(false);
   });
 
+  it('指で触れたまま Esc で戻し、マウスで手に取り直したら、前の指は数えない（R5）', () => {
+    const { canvas, hand, drags, send } = setup();
+    send('pointerdown', 1, 150, 250);
+    send('pointerdown', 2, 250, 250);
+    hand.holding = false;
+    const mouse = { pointerId: 9, pointerType: 'mouse', isPrimary: true };
+    canvas.dispatchEvent(new PointerEvent('pointerdown', mouse));
+    expect(drags.at(-1)).toBe(false);
+    hand.holding = true;
+    canvas.dispatchEvent(new PointerEvent('pointerup', mouse));
+    send('pointermove', 2, 350, 250);
+    expect(hand.zoom).not.toHaveBeenCalled();
+    expect(hand.turn).not.toHaveBeenCalled();
+  });
+
   it('手に取っていないときは何もせず、前の「なぞった」だけを消す（R5・R6）', () => {
     const { canvas, hand, drags, send, wheel, gesture } = setup({ holding: false });
     send('pointerdown', 1, 150, 250);
