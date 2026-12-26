@@ -2,7 +2,14 @@ import { ChevronDown, type LucideIcon } from 'lucide-react';
 import { Button } from '../Button/Button';
 import { SelectField } from '../EditFields/EditFields';
 import { ignoreHeldEnter, useFold } from '../FoldGroup/FoldGroup';
-import { Entrance, LpAccent, Motion, SampleChoices, Tap } from '../SampleChoices/SampleChoices';
+import {
+  Entrance,
+  FoundLight,
+  LpAccent,
+  Motion,
+  SampleChoices,
+  Tap,
+} from '../SampleChoices/SampleChoices';
 import styles from './SamplePicker.module.scss';
 
 /** 見本の絵の無いもの（icon）は、選択欄からだけ選べる。選んでいる間は、絵の場所に印を出す */
@@ -16,6 +23,8 @@ type Option<T extends string> = { value: T; label: string } & (
   | { accent: string }
   /** 物を押したときの演出の値。粒が弾ける（tapFalls なら上から降る）のをくり返す印を見本にする */
   | { tap: string; tapFalls: boolean }
+  /** 画像を見つけたときの光の値。かざす画像の面に光が出るのをくり返す見本にする */
+  | { foundLight: string }
   /** 絵にするものが無い（模様の「なし」など）。格子では文だけ、いまのものの所では白い面にする */
   | { blank: true }
   | { icon: LucideIcon }
@@ -83,6 +92,11 @@ export function SamplePicker<T extends string>({
         {'tap' in current && (
           <span className={`${styles.current} ${styles.moving}`}>
             <Tap tap={current.tap} falls={current.tapFalls} />
+          </span>
+        )}
+        {'foundLight' in current && (
+          <span className={`${styles.current} ${styles.moving}`}>
+            <FoundLight light={current.foundLight} />
           </span>
         )}
         {'accent' in current && (

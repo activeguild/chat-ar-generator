@@ -882,6 +882,41 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(undo()).toBeDisabled();
   });
 
+  it('見つけたときの光の見本は、続けて押しても 1 回ずつ戻り、いまの光では増えない。開いたかどうかは移っても続く（editor-found-light-picker.md の R4・R6）', async () => {
+    stubMatchMedia(true);
+    const config: Props['config'] = { ...itConfig, parts: [], ui: { sound: 'none' } };
+    const { unmount } = setup({ target: 'scene', config });
+    const field = () => screen.getByLabelText('見つけたときの光');
+    const list = () => screen.queryByRole('list', { name: '見つけたときの光の見本' });
+    const press = (name: string) =>
+      userEvent.click(within(list() as HTMLElement).getByRole('button', { name }));
+    await userEvent.click(screen.getByRole('button', { name: '機能' }));
+    await userEvent.click(
+      within(field().closest('[data-picker]') as HTMLElement).getByRole('button', {
+        name: '見本から選ぶ',
+      }),
+    );
+    await press('なし');
+    expect(undo()).toBeDisabled();
+    await press('縁を走る光');
+    await press('横切る光');
+    await userEvent.click(undo());
+    expect(field()).toHaveValue('frame');
+    await userEvent.click(undo());
+    expect(field()).toHaveValue('none');
+    expect(undo()).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: '配色' }));
+    expect(list()).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: '機能' }));
+    expect(list()).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'タップの演出の見本' })).toBeNull();
+    unmount();
+    setup({ target: 'scene', config });
+    await userEvent.click(screen.getByRole('button', { name: '機能' }));
+    expect(field()).toHaveValue('none');
+    expect(list()).toBeNull();
+  });
+
   it('花火の色を打っている途中で花火を OFF にすると確定でき、「元に戻す」1 回で打っていた色に戻る（firework-colors.md の R6）', async () => {
     stubMatchMedia(true);
     const features = {

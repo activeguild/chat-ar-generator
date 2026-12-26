@@ -1333,6 +1333,66 @@ describe('PartsInspector', () => {
     }
   });
 
+  it('機能: 見つけたときの光を、動く見本からも選べる（editor-found-light-picker.md の R1〜R5）', async () => {
+    const onChange = vi.fn();
+    const inspector = (config: ImageTrackingConfig) => (
+      <FoldProvider>
+        <PartsInspector
+          config={config}
+          uploads={uploads}
+          media={media}
+          errors={[]}
+          selection={{ kind: 'section', section: 'features' }}
+          onChange={onChange}
+          onUpload={vi.fn()}
+          onUploadMedia={vi.fn()}
+          onCutOut={vi.fn()}
+        />
+      </FoldProvider>
+    );
+    const { rerender } = render(inspector(itConfig));
+    const lightOf = (el: Element) => el.querySelector('[data-light]')?.getAttribute('data-light');
+    const toggle = toggleOf('data-light');
+    expect(lightOf(toggle)).toBe('none');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(toggle);
+    expect(toggle).toHaveTextContent('見本を閉じる');
+    const list = screen.getByRole('list', { name: '見つけたときの光の見本' });
+    const samples = () =>
+      within(list)
+        .getAllByRole('button')
+        .map((b) => [b.textContent, lightOf(b), b.getAttribute('aria-pressed')]);
+    expect(samples()).toEqual([
+      ['なし', 'none', 'true'],
+      ['縁を走る光', 'frame', 'false'],
+      ['横切る光', 'sweep', 'false'],
+      ['広がる輪', 'ripple', 'false'],
+    ]);
+    const example = screen.getByText('濃い四角が、かざす画像です。見本の色と中身の印は例です');
+    expect(example.compareDocumentPosition(list)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    const note = screen.getByText(/^光の後に、中身が出ます。/);
+    expect(list.compareDocumentPosition(note)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    // 書いていない設定を「なし」と書き直さない
+    await userEvent.click(within(list).getByRole('button', { name: 'なし' }));
+    expect(onChange).not.toHaveBeenCalled();
+    await userEvent.click(within(list).getByRole('button', { name: '広がる輪' }));
+    const ripple: ImageTrackingConfig = {
+      ...itConfig,
+      features: { ...itConfig.features, foundLight: 'ripple' },
+    };
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(ripple, true);
+    const content = toggle.querySelector('.lucide-gift');
+    expect(content).not.toBeNull();
+    rerender(inspector(ripple));
+    // 使い回すと、中身の動きだけが前の続きから始まり、光とずれる
+    expect(content?.isConnected).toBe(false);
+    expect(screen.getByLabelText('見つけたときの光')).toHaveValue('ripple');
+    expect(lightOf(toggle)).toBe('ripple');
+    expect(samples().map(([, , pressed]) => pressed)).toEqual(['false', 'false', 'false', 'true']);
+    await userEvent.click(toggle);
+    expect(screen.queryByRole('list', { name: '見つけたときの光の見本' })).toBeNull();
+  });
+
   it('機能: タップの演出の種類と色（1〜3 色）を直せる', async () => {
     render(<Harness initial={itConfig} selection={{ kind: 'section', section: 'features' }} />);
     const tap = screen.getByLabelText('タップの演出');
