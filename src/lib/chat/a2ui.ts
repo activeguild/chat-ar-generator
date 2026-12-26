@@ -14,6 +14,7 @@ import { sampleTap } from '../ar/tapSamples';
 import type { Lp } from '../ar360/config';
 import { LOOK_EDIT_RULE, sampleTheme, themeBackground } from '../ar360/lpThemes';
 import { SCENE_IDS } from '../ar360/scenes';
+import { sampleFoundLight } from '../imageTracking/foundLightSamples';
 import { TAP_DEFAULT_COLORS } from '../imageTracking/presets';
 import type { Question, QuestionOption, QuestionPart, UploadPurpose } from '../projects/types';
 
@@ -59,7 +60,7 @@ function sampleLook(value: string): LookSample | undefined {
   return theme && { ...theme.look, background: themeBackground(theme) };
 }
 
-/** 見本を付ける選択肢（値が型・景色・形・周囲の演出・模様・写真の枠・並べ方・季節・行事・LP の部品・見た目のセット・揺れ方・登場のしかた・LP の見出しの飾りと開始ボタンの動き・押したときの演出・環境音・押したときの音を指す・色が付いている）があるか（docs/specs/preset-choice-samples.md・look-choice-samples.md・scene-choice-samples.md・shape-choice-samples.md・ambient-choice-samples.md・pattern-choice-samples.md・photo-frame-choice-samples.md・layout-choice-samples.md・season-choice-samples.md・lp-part-choice-samples.md・motion-choice-samples.md・entrance-choice-samples.md・lp-accent-choice-samples.md・tap-choice-samples.md・sound-choice-samples.md・tap-sound-choice-samples.md・color-choice-samples.md の R1） */
+/** 見本を付ける選択肢（値が型・景色・形・周囲の演出・模様・写真の枠・並べ方・季節・行事・LP の部品・見た目のセット・揺れ方・登場のしかた・LP の見出しの飾りと開始ボタンの動き・押したときの演出・見つけたときの光・環境音・押したときの音を指す・色が付いている）があるか（docs/specs/preset-choice-samples.md・look-choice-samples.md・scene-choice-samples.md・shape-choice-samples.md・ambient-choice-samples.md・pattern-choice-samples.md・photo-frame-choice-samples.md・layout-choice-samples.md・season-choice-samples.md・lp-part-choice-samples.md・motion-choice-samples.md・entrance-choice-samples.md・lp-accent-choice-samples.md・tap-choice-samples.md・found-light-choice-samples.md・sound-choice-samples.md・tap-sound-choice-samples.md・color-choice-samples.md の R1） */
 const offersSamples = (options: QuestionOption[]) =>
   options.some(
     (o) =>
@@ -69,6 +70,7 @@ const offersSamples = (options: QuestionOption[]) =>
       sampleEntrance(o.value) !== undefined ||
       sampleLpAccent(o.value) !== undefined ||
       sampleTap(o.value) !== undefined ||
+      sampleFoundLight(o.value) !== undefined ||
       sampleSound(o.value) !== undefined ||
       sampleTapSound(o.value) !== undefined ||
       o.colors !== undefined,
@@ -143,7 +145,7 @@ function shapeChoices(
   };
 }
 
-/** 見本を見て選ぶ質問の選択肢。型・景色・形・周囲の演出・模様・写真の枠・並べ方・季節・行事・LP の部品の選択肢に見本の画像を（360 度の季節・行事には物の色の帯も）、見た目のセットの選択肢にその見た目を、揺れ方・登場のしかた・LP の見出しの飾りと開始ボタンの動き・押したときの演出の選択肢に見本を描くための値を、環境音・押したときの音の選択肢に聞くための値を付ける（色はそのまま渡る） */
+/** 見本を見て選ぶ質問の選択肢。型・景色・形・周囲の演出・模様・写真の枠・並べ方・季節・行事・LP の部品の選択肢に見本の画像を（360 度の季節・行事には物の色の帯も）、見た目のセットの選択肢にその見た目を、揺れ方・登場のしかた・LP の見出しの飾りと開始ボタンの動き・押したときの演出・見つけたときの光の選択肢に見本を描くための値を、環境音・押したときの音の選択肢に聞くための値を付ける（色はそのまま渡る） */
 function sampleChoices({ options, multiple }: Question): Component {
   return {
     id: 'choices',
@@ -155,6 +157,7 @@ function sampleChoices({ options, multiple }: Question): Component {
       const sound = sampleSound(o.value);
       const tapSound = sampleTapSound(o.value);
       const tap = sampleTap(o.value);
+      const foundLight = sampleFoundLight(o.value);
       const season = sampleSeason(o.value);
       return {
         ...o,
@@ -167,6 +170,7 @@ function sampleChoices({ options, multiple }: Question): Component {
         ...(sampleEntrance(o.value) && { entrance: o.value }),
         ...(sampleLpAccent(o.value) && { accent: o.value }),
         ...(tap && { tap: tap.tap, tapFalls: tap.falls }),
+        ...(foundLight && { foundLight }),
         ...(sound && { sound }),
         ...(tapSound && { tapSound }),
       };
@@ -357,7 +361,7 @@ function formatPart(
 }
 
 /**
- * 見本を見て選んだ型・景色・形・周囲の演出・模様・写真の枠・並べ方・季節・行事・LP の部品・揺れ方・登場のしかた・LP の見出しの飾りと開始ボタンの動き・押したときの演出・環境音・押したときの音・見た目・色を Claude に伝える文（見本の無い選択肢だけなら空）。
+ * 見本を見て選んだ型・景色・形・周囲の演出・模様・写真の枠・並べ方・季節・行事・LP の部品・揺れ方・登場のしかた・LP の見出しの飾りと開始ボタンの動き・押したときの演出・見つけたときの光・環境音・押したときの音・見た目・色を Claude に伝える文（見本の無い選択肢だけなら空）。
  * Claude の書いた選択肢の文とずれていても、選んだ見本のとおりに書き出させる
  */
 export function sampleAnswerNote(options: QuestionOption[], choices: string[]): string {
@@ -375,6 +379,7 @@ export function sampleAnswerNote(options: QuestionOption[], choices: string[]): 
     entranceNote(choices) +
     lpAccentNote(choices) +
     tapNote(choices) +
+    foundLightNote(choices) +
     soundNote(choices) +
     tapSoundNote(choices) +
     lookNote(choices) +
@@ -509,6 +514,12 @@ function tapNote(choices: string[]): string {
       ? `粒の色（features.tap.colors）は、色を話していればその色にする。話していなければ、いまの演出の色を変えずに使い、かざす画像の上で見えにくければそのことを伝える。ただし、いまの演出が無いときと、いまの色が種類を選んだだけで入る既定の色（${TAP_DEFAULTS}）のままのときは、かざす画像の上で見え、選んだ種類に合う色に決め直す。`
       : '';
   return `\n（選んだ見本の ${field}: ${tap}。ユーザーはこの見本が動くのを見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の色・粒の量・速さは例なので、物の形・色・場所は変えない。${colors}押したときの音（features.tapSound）は、会話で頼まれた・同意された変更のほかは変えない。${field} の値はユーザーに見せない）`;
+}
+
+function foundLightNote(choices: string[]): string {
+  const lights = choices.map(sampleFoundLight).filter((light) => light !== undefined);
+  if (lights.length === 0) return '';
+  return `\n（選んだ見本の features.foundLight: ${lights.join('、')}。ユーザーはこの見本が動くのを見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵と色は例なので、かざす画像・部品・LP の色は変えない。features.foundLight の値はユーザーに見せない）`;
 }
 
 function soundNote(choices: string[]): string {
