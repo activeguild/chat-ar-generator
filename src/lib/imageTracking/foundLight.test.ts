@@ -117,58 +117,34 @@ describe('光らせる（R2〜R4・R6）', () => {
     expect(object.visible).toBe(true);
   });
 
-  it('見つけたまま別のアプリへ移り、戻ってすぐ見失ったときは、離れた時から数える', () => {
-    const { found, lost, pageHidden, pageShown } = light('sweep');
-    found(0, 0);
-    pageHidden(1);
-    pageShown(61);
-    lost(61.2);
-    expect(found(2.5, 62)).toBe(0.7);
-    // 離れていた間を数えるのは 1 回だけ。続けて手ぶれで見失っても光らせない
-    lost(62.4);
-    expect(found(2.9, 62.6)).toBe(0);
-  });
-
-  it.each([
-    [62.9, 0.7],
-    [63, 0],
-  ])(
-    '戻ってから %s 秒の時点でまた離れたときは、2 秒未満なら先に離れた時から数える',
-    (again, lead) => {
-      const { found, lost, pageHidden, pageShown } = light('sweep');
-      found(0, 0);
-      pageHidden(1);
-      pageShown(61);
-      pageHidden(again);
-      pageShown(63.5);
-      lost(64);
-      expect(found(3, 64.5)).toBe(lead);
-    },
-  );
-
-  it('隠れたまま見失ったときも、離れた時から数える', () => {
+  it('見つけたまま別のアプリへ移り、画像が見えないまま見失ったときは、離れた時から数える', () => {
     const { found, lost, pageHidden } = light('sweep');
     found(0, 0);
     pageHidden(1);
-    lost(4);
-    expect(found(2, 4.5)).toBe(0.7);
+    // 戻ってすぐまた離れた
+    pageHidden(62);
+    // カメラの開き直しに時間がかかり、遅れて見失ったと届く
+    lost(65);
+    expect(found(2.5, 65.5)).toBe(0.7);
+    // 離れていた間を数えるのは 1 回だけ。続けて手ぶれで見失っても光らせない
+    lost(65.8);
+    expect(found(2.9, 66)).toBe(0);
   });
 
-  it('戻ってからも見つけ続けていた画像は、その後で見失った時から数える', () => {
-    const { found, lost, pageHidden, pageShown } = light('sweep');
+  it('戻ってから画像が見えていれば、その後で見失った時から数える', () => {
+    const { found, lost, seen, pageHidden } = light('sweep');
     found(0, 0);
     pageHidden(1);
-    pageShown(61);
-    lost(63);
-    expect(found(5, 64)).toBe(0);
+    seen();
+    lost(61.5);
+    expect(found(3, 62)).toBe(0);
   });
 
   it('見失ってから別のアプリへ移っても、見失った時から数える', () => {
-    const { found, lost, pageHidden, pageShown } = light('sweep');
+    const { found, lost, pageHidden } = light('sweep');
     found(0, 0);
     lost(1);
     pageHidden(2);
-    pageShown(3.5);
     expect(found(3, 3.9)).toBe(0);
     lost(4);
     expect(found(4, 6.5)).toBe(0);
@@ -184,7 +160,7 @@ describe('光らせる（R2〜R4・R6）', () => {
   });
 
   it('光を選んでいない・動きを減らす設定の端末では、何も作らず待たせない', () => {
-    for (const { object, found, lost, update, pageHidden, pageShown } of [
+    for (const { object, found, lost, update, seen, pageHidden } of [
       light(undefined),
       light('none'),
       light('frame', true),
@@ -193,7 +169,7 @@ describe('光らせる（R2〜R4・R6）', () => {
       expect(found(0, 0)).toBe(0);
       update(1);
       pageHidden(1);
-      pageShown(2);
+      seen();
       lost(2);
       expect(found(9, 9)).toBe(0);
     }

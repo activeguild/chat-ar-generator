@@ -1235,9 +1235,7 @@ void main() {
   }
 
   document.addEventListener('visibilitychange', () => {
-    const at = performance.now() / 1000;
-    if (document.hidden) foundLight?.pageHidden(at);
-    else foundLight?.pageShown(at);
+    if (document.hidden) foundLight?.pageHidden(performance.now() / 1000);
   });
 
   function onFound() {
@@ -1909,7 +1907,13 @@ void main() {
                 onFound();
               },
             },
-            { event: 'reality.imageupdated', process: ({ detail }) => placeAnchor(detail) },
+            {
+              event: 'reality.imageupdated',
+              process: ({ detail }) => {
+                placeAnchor(detail);
+                if (!document.hidden) foundLight?.seen();
+              },
+            },
             { event: 'reality.imagelost', process: () => onLost() },
           ],
         },
