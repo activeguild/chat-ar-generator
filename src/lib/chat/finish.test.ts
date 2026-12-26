@@ -176,6 +176,57 @@ describe('resolveAnswer', () => {
     expect(resolveAnswer(bundle, none, config)).toMatchObject({ shown: FINISH_TEXT });
   });
 
+  it('まとめた質問で選んだ形は、Claude にだけ値を添える（first-card-shape-samples.md の R4）', () => {
+    const options = [{ label: 'きらきら', value: 'shape-star' }];
+    const parts = [
+      { label: '用途', text: '何に？', options: [], multiple: false, allowText: true },
+      { label: 'オブジェクト', text: '何を？', options, multiple: true, allowText: true },
+    ];
+    const result = resolveAnswer(
+      { ...bundle, parts },
+      { ...blank, parts: [blank, { choices: ['shape-star'], text: '金色で' }] },
+      null,
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      shown: '用途: お任せ\nオブジェクト: きらきら / 金色で',
+    });
+    expect(result).toHaveProperty(
+      'sent',
+      expect.stringMatching(
+        /^用途: お任せ\nオブジェクト: きらきら \/ 金色で\n（選んだ見本の形の shape: star。/,
+      ),
+    );
+  });
+
+  it('1 問で選んだ形に使い方を添えるのは、まだ書き出していないときだけ（first-card-shape-samples.md の R4）', () => {
+    const single = { ...question, options: [{ label: '星', value: 'shape-star' }] };
+    const sent = (current: typeof config | null) =>
+      resolveAnswer(single, { choices: ['shape-star'], text: '' }, current);
+    const early = expect.stringContaining('この形は、次に書き出すときに使う');
+    expect(sent(null)).toHaveProperty('sent', early);
+    expect(sent(config)).toHaveProperty('sent', expect.stringContaining('の shape: star。'));
+    expect(sent(config)).not.toHaveProperty('sent', early);
+  });
+
+  it('まとめた質問で形を選んで残りを任せたときは、型を待たずに次の書き出しで使わせる（first-card-shape-samples.md の R4）', () => {
+    const options = [{ label: '星', value: 'shape-star' }];
+    const part = { text: '何を？', options, multiple: true, allowText: true };
+    const parts = [
+      { ...part, label: '用途', options: [] },
+      { ...part, label: 'オブジェクト' },
+    ];
+    const answer = { ...blank, parts: [blank, { choices: ['shape-star'], text: '' }] };
+    const result = resolveAnswer({ ...bundle, parts }, { ...answer, finish: true }, config);
+    expect(result).toHaveProperty(
+      'sent',
+      expect.stringContaining(
+        'この形は、次に書き出すときに使う。この後に型を選んでもらう質問をするなら、選んでもらってから書き出す。',
+      ),
+    );
+    expect(result).toHaveProperty('sent', expect.stringMatching(/ask_user は呼ばない/));
+  });
+
   it('長すぎる記述・質問に無い選択肢は、お任せでも断る', () => {
     expect(
       resolveAnswer(question, { choices: [], text: 'あ'.repeat(2001), finish: true }, config),

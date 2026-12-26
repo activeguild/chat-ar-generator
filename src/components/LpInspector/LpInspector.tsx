@@ -10,11 +10,13 @@ import {
   lpMoves,
   MAX_FAQ,
   MAX_LINEUP,
+  MAX_LOGOS,
   MAX_OVERVIEW,
   MAX_PHOTOS,
   MAX_STATS,
   MAX_STEPS,
   MAX_VOICES,
+  MIN_LOGOS,
   MIN_PHOTOS,
   MIN_STEPS,
   type StepIcon,
@@ -29,6 +31,7 @@ import {
   textProblem,
 } from '../../lib/ar360/readability';
 import type { ImagePurpose, UploadedImage } from '../../lib/projects/types';
+import { inheritKey, itemKey } from '../../lib/ui/itemKey';
 import { Button } from '../Button/Button';
 import {
   CheckField,
@@ -40,7 +43,7 @@ import {
   TextField,
 } from '../EditFields/EditFields';
 import { IconButton } from '../IconButton/IconButton';
-import { type CutOut, ImagePicker } from '../ImagePicker/ImagePicker';
+import { type CutOut, ImagePicker, useCuts } from '../ImagePicker/ImagePicker';
 import { KeepHeight } from '../KeepHeight/KeepHeight';
 import { LogoThemePicker } from '../LogoThemePicker/LogoThemePicker';
 import { BLOCK_NAMES } from '../LpLayers/LpLayers';
@@ -558,13 +561,57 @@ function BlockFields({
       );
     case 'photos':
       return (
-        <PhotosFields
-          block={block}
+        <PictureList
+          name="写真"
+          counter="枚目"
+          pictures={block.photos.map(({ file, caption }) => ({ file, text: caption }))}
+          min={MIN_PHOTOS}
+          max={MAX_PHOTOS}
+          textLabel={(number) => `説明 ${number}（40 文字まで。空でもよい）`}
+          textErrors={(i) => errors(`photos.${i}.caption`)}
           uploads={uploads}
-          errors={errors}
-          onChange={onChange}
+          onChange={(photos) =>
+            onChange({
+              ...block,
+              photos: photos.map(({ file, text }) => ({ file, caption: text })),
+            })
+          }
           onUpload={onUpload}
         />
+      );
+    case 'logos':
+      return (
+        <>
+          <TextField
+            label="見出し（20 文字まで。空でもよい）"
+            value={block.title}
+            errors={errors('title')}
+            onChange={(title) => onChange({ ...block, title })}
+          />
+          <CheckField
+            label="ロゴの後ろに白い地を敷く"
+            checked={block.plate}
+            onChange={(plate) => onChange({ ...block, plate })}
+          />
+          <PictureList
+            name="ロゴ"
+            counter="つ目"
+            pictures={block.logos.map(({ file, name }) => ({ file, text: name }))}
+            min={MIN_LOGOS}
+            max={MAX_LOGOS}
+            textLabel={(number) => `名前 ${number}（読み上げ用。30 文字まで。空でもよい）`}
+            textErrors={(i) => errors(`logos.${i}.name`)}
+            uploads={uploads}
+            onChange={(logos, separate) =>
+              onChange(
+                { ...block, logos: logos.map(({ file, text }) => ({ file, name: text })) },
+                separate,
+              )
+            }
+            onUpload={onUpload}
+            onCutOut={onCutOut}
+          />
+        </>
       );
     case 'compare':
       return (
@@ -965,84 +1012,102 @@ function StepsFields({
   );
 }
 
-type PhotosBlock = Extract<LpBlock, { type: 'photos' }>;
+type Picture = { file: string; text: string };
 
-function PhotosFields({
-  block,
+/** 画像と文の組の並び（写真の並び・ロゴの並び） */
+function PictureList({
+  name,
+  counter,
+  pictures,
+  min,
+  max,
+  textLabel,
+  textErrors,
   uploads,
-  errors,
   onChange,
   onUpload,
+  onCutOut,
 }: {
-  block: PhotosBlock;
+  /** 「写真」「ロゴ」 */
+  name: string;
+  /** 「枚目」「つ目」 */
+  counter: string;
+  pictures: Picture[];
+  min: number;
+  max: number;
+  textLabel: (number: number) => string;
+  textErrors: (index: number) => string[];
   uploads: UploadedImage[];
-  errors: (key: string) => string[];
-  onChange: (block: PhotosBlock) => void;
+  onChange: (pictures: Picture[], separate?: boolean) => void;
   onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
+  onCutOut?: CutOut;
 }) {
-  const { photos } = block;
+  const cutsState = useCuts();
   const latest = uploads.findLast((u) => withinLimits(u, LP_IMAGE_LIMITS))?.file;
-  const set = (index: number, patch: Partial<PhotosBlock['photos'][number]>) =>
-    onChange({ ...block, photos: photos.map((p, i) => (i === index ? { ...p, ...patch } : p)) });
+  const set = (index: number, patch: Partial<Picture>, separate?: boolean) =>
+    onChange(
+      pictures.map((p, i) => (i === index ? { ...p, ...patch } : p)),
+      separate,
+    );
   const move = (from: number, to: number) => {
-    const next = [...photos];
+    const next = [...pictures];
     const [moved] = next.splice(from, 1);
-    next.splice(to, 0, moved as PhotosBlock['photos'][number]);
-    onChange({ ...block, photos: next });
+    next.splice(to, 0, moved as Picture);
+    onChange(next);
   };
   return (
     <>
-      {photos.map(({ file, caption }, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: 写真に ID が無く、同じ画像を 2 回置けるため
+      {pictures.map(({ file, text }, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: 画像に ID が無く、同じ画像を 2 回置けるため
         <div key={i} className={styles.pair}>
           <ImagePicker
-            label={`写真 ${i + 1}`}
+            label={`${name} ${i + 1}`}
             purpose="lp"
             uploads={uploads}
             value={file}
             onUpload={onUpload}
-            onChange={(next) => set(i, { file: next })}
+            onCutOut={onCutOut}
+            cutsState={cutsState}
+            onChange={(next, separate) => set(i, { file: next }, separate)}
           />
           <TextField
-            label={`説明 ${i + 1}（40 文字まで。空でもよい）`}
-            value={caption}
-            errors={errors(`photos.${i}.caption`)}
-            onChange={(text) => set(i, { caption: text })}
+            label={textLabel(i + 1)}
+            value={text}
+            errors={textErrors(i)}
+            onChange={(value) => set(i, { text: value })}
           />
           <div className={styles.photoActions}>
             <IconButton
               variant="ghost"
               icon={ArrowUp}
-              label={`${i + 1} 枚目の写真を前へ`}
+              label={`${i + 1} ${counter}の${name}を前へ`}
               disabled={i === 0}
               onClick={() => move(i, i - 1)}
             />
             <IconButton
               variant="ghost"
               icon={ArrowDown}
-              label={`${i + 1} 枚目の写真を後ろへ`}
-              disabled={i === photos.length - 1}
+              label={`${i + 1} ${counter}の${name}を後ろへ`}
+              disabled={i === pictures.length - 1}
               onClick={() => move(i, i + 1)}
             />
             <IconButton
               variant="ghost"
               icon={Trash2}
-              label={`${i + 1} 枚目の写真を消す`}
-              disabled={photos.length <= MIN_PHOTOS}
-              onClick={() => onChange({ ...block, photos: photos.filter((_, k) => k !== i) })}
+              label={`${i + 1} ${counter}の${name}を消す`}
+              disabled={pictures.length <= min}
+              onClick={() => onChange(pictures.filter((_, k) => k !== i))}
             />
           </div>
         </div>
       ))}
       <Button
         variant="soft"
-        disabled={photos.length >= MAX_PHOTOS || latest === undefined}
-        onClick={() =>
-          onChange({ ...block, photos: [...photos, { file: latest as string, caption: '' }] })
-        }
+        disabled={pictures.length >= max || latest === undefined}
+        onClick={() => onChange([...pictures, { file: latest as string, text: '' }])}
       >
         <Plus size={16} aria-hidden="true" />
-        写真を足す
+        {name}を足す
       </Button>
     </>
   );
@@ -1131,21 +1196,6 @@ function CompareFields({
 type LineupBlock = Extract<LpBlock, { type: 'lineup' }>;
 type LineupEntry = LineupBlock['entries'][number];
 
-/**
- * 組の ID。設定には無いので、画面の中だけで付ける。写真の欄は送信に失敗した理由を覚えているので、
- * 並べ替え・「元に戻す」で別の組が来たら作り直す。文を直した組には、直す前の組の ID を引き継ぐ
- */
-const entryKeys = new WeakMap<LineupEntry, number>();
-let lastEntryKey = 0;
-
-function entryKey(entry: LineupEntry): number {
-  const known = entryKeys.get(entry);
-  if (known !== undefined) return known;
-  lastEntryKey += 1;
-  entryKeys.set(entry, lastEntryKey);
-  return lastEntryKey;
-}
-
 /** 文を空にしたら印ごと外す */
 function withBadge({ badge, ...entry }: LineupEntry, text: string): LineupEntry {
   return text === '' ? entry : { ...entry, badge: { text, look: badge?.look ?? 'filled' } };
@@ -1187,8 +1237,10 @@ function LineupFields({
 }) {
   const { entries } = block;
   const replace = (index: number, entry: LineupEntry) => {
-    entryKeys.set(entry, entryKey(entries[index] as LineupEntry));
-    onChange({ ...block, entries: entries.map((e, i) => (i === index ? entry : e)) });
+    onChange({
+      ...block,
+      entries: entries.map((e, i) => (i === index ? inheritKey(e, entry) : e)),
+    });
   };
   const move = (from: number, to: number) => {
     const next = [...entries];
@@ -1233,7 +1285,7 @@ function LineupFields({
             onChange={(detail) => replace(i, { ...entry, detail })}
           />
           <ImagePicker
-            key={entryKey(entry)}
+            key={itemKey(entry)}
             label={`写真 ${i + 1}（無くてもよい）`}
             purpose="lp"
             uploads={uploads}

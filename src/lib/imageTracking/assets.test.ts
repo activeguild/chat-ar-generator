@@ -44,6 +44,30 @@ describe('LP の写真の並びの画像（lp-photos.md の R1）', () => {
   });
 });
 
+describe('説明の写真（info-photo.md の R1・R8）', () => {
+  const info = { heading: '工場', text: '' };
+  const shape = { type: 'shape', shape: 'heart', color: '#FF0000', spin: false, ...at } as const;
+  const config = withParts([
+    { ...shape, info: { ...info, photo: 'image-5.jpg' } },
+    { type: 'image', file: 'image-2.png', ...at, info: { ...info, photo: 'image-6.jpg' } },
+    { type: 'text', text: 'a', color: '#000000', ...at, info: { ...info, photo: '' } },
+    { ...shape, info },
+    { ...shape, info: null },
+  ] as ImageTrackingPart[]);
+
+  it('書き出すフォルダに入れ、アップロードされていなければ断る', () => {
+    const files = imageTrackingFiles(config);
+    expect(files).toEqual(expect.arrayContaining(['image-5.jpg', 'image-2.png', 'image-6.jpg']));
+    expect(files).not.toContain('');
+    const huge = { ...small('image-5.jpg'), width: 6000, height: 3000 };
+    const uploads = [target, small('image-2.png'), huge];
+    expect(checkImageTrackingAssets(config, uploads, [])).toEqual([
+      expect.stringMatching(/^部品・LP の画像 image-5.jpg は 5 MB 以下・4096×4096 画素以下/),
+      '部品・LP の画像 image-6.jpg はアップロードされていません',
+    ]);
+  });
+});
+
 describe('imageTrackingFiles', () => {
   it('かざす画像と、作った認識用・案内用の画像、LP・部品の画像、動画・声を重ねずに並べる', () => {
     const config: ImageTrackingConfig = {

@@ -1,5 +1,5 @@
 import type { Question, UploadedImage, UploadPurpose } from '../projects/types';
-import type { Ar360Config, Lp } from './config';
+import type { Ar360Config, Info, Lp } from './config';
 
 export type ImageLimits = { bytes: number; width: number; height: number };
 
@@ -35,6 +35,7 @@ export function lpFiles(lp: Lp): string[] {
   for (const block of lp.blocks) {
     if (block.type === 'image' || block.type === 'logo') files.push(block.file);
     if (block.type === 'photos') files.push(...block.photos.map((p) => p.file));
+    if (block.type === 'logos') files.push(...block.logos.map((l) => l.file));
     if (block.type === 'compare') files.push(block.before, block.after);
     if (block.type === 'lineup') {
       files.push(...block.entries.map(({ file }) => file).filter((file) => file !== ''));
@@ -43,10 +44,15 @@ export function lpFiles(lp: Lp): string[] {
   return files;
 }
 
+/** 物・部品を押すと出る説明の写真の名前（docs/specs/info-photo.md。重なることがある） */
+export function infoPhotos(items: { info?: Info | null }[]): string[] {
+  return items.flatMap(({ info }) => (info?.photo ? [info.photo] : []));
+}
+
 /** 設定が指すアップロードした画像の名前（重ねない。用意した景色は入れない）。書き出すページのフォルダにはこれだけを入れる */
 export function imageFiles(config: Ar360Config): string[] {
   const background = config.background.type === 'image' ? [config.background.file] : [];
-  return [...new Set([...background, ...lpFiles(config.lp)])];
+  return [...new Set([...background, ...lpFiles(config.lp), ...infoPhotos(config.objects)])];
 }
 
 /** 設定が指す画像がアップロード済みで、用途の上限に収まっているかを確かめ、Claude に返す誤りの文を並べる */
@@ -56,7 +62,10 @@ export function checkImages(config: Ar360Config, uploads: UploadedImage[]): stri
   if (config.background.type === 'image' && find(config.background.file) === undefined) {
     errors.push(`背景の画像 ${config.background.file} はアップロードされていません`);
   }
-  errors.push(...smallImageErrors(lpFiles(config.lp), uploads, 'LP の画像'));
+  errors.push(
+    ...smallImageErrors(lpFiles(config.lp), uploads, 'LP の画像'),
+    ...smallImageErrors(infoPhotos(config.objects), uploads, '説明の写真'),
+  );
   return errors;
 }
 

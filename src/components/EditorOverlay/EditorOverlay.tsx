@@ -534,7 +534,7 @@ export function EditorOverlay({
                   onChange={change}
                 />
               )}
-              <div ref={settings} className={styles.side}>
+              <div ref={settings} className={`${styles.side} ${styles.settings}`}>
                 {sceneIt !== null ? (
                   <PartsInspector
                     config={sceneIt}

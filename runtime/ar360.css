@@ -1704,6 +1704,59 @@ body:not(.by-pointer) .lp-share button:focus-visible {
 .lp-voices span::before {
   content: "— ";
 }
+/* ロゴの並び（docs/specs/lp-logos.md）。切らずに、同じ大きさの枠に全体を収める */
+.lp-logos {
+  align-self: stretch;
+  margin: 0 0 0.9em;
+  color: var(--lp-text);
+}
+.intro #go + .lp-logos {
+  margin-top: 0.9em;
+}
+.lp-logos figcaption {
+  margin-bottom: 8px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.lp-logos ul {
+  --lp-logo-width: calc((100% - 10px) / 2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* 最後の行が埋まらないときは、文字の揃えに合わせて寄せる */
+.lp-align-center .lp-logos ul {
+  justify-content: center;
+}
+.lp-logos li {
+  position: relative;
+  box-sizing: border-box;
+  /* 割り切れない幅の丸めで、次の行へ落とさない */
+  width: calc(var(--lp-logo-width) - 0.1px);
+  aspect-ratio: 2;
+}
+.lp-logos-plate li {
+  border-radius: 12px;
+  background: #fff;
+}
+.lp-logos img {
+  position: absolute;
+  top: 10px;
+  left: 14px;
+  width: calc(100% - 28px);
+  height: calc(100% - 20px);
+  object-fit: contain;
+}
+@media (min-width: 480px) {
+  .lp-logos:not(.lp-logos-pairs) ul {
+    --lp-logo-width: calc((100% - 20px) / 3);
+  }
+}
 /* 流れ（docs/specs/lp-steps.md）。揃えが中央でも、番号と文を縦にそろえて読めるよう左に揃える */
 .lp-steps {
   align-self: stretch;
@@ -2483,6 +2536,19 @@ li:not(.found) > .found-mark .icon {
   margin-top: 8px;
   white-space: pre-line;
 }
+/* 説明の写真（docs/specs/info-photo.md）。切り取らずに収める。197px は番号・文の 2 行・ボタンの高さ、
+   --heading は見出しの高さ（折り返すと増えるので part-info.js が測る）。
+   小さい埋め込みでも何の写真か分かる大きさは残す（入らない文はカードの中でスクロールする） */
+.part-info.with-photo {
+  max-height: 60vh;
+}
+.part-info-photo {
+  display: block;
+  max-width: 100%;
+  max-height: max(96px, min(26vh, 60vh - 197px - var(--heading, 28px)));
+  margin-top: 8px;
+  border-radius: var(--radius-item);
+}
 .part-info-buttons {
   flex: none;
   display: grid;
@@ -2494,6 +2560,19 @@ li:not(.found) > .found-mark .icon {
     max-height: 60vh;
     gap: 8px;
     padding: 12px 20px;
+  }
+  /* 縦に積むと文とボタンが入らないので、文の右に、見出しと上をそろえて置く（見出しが 2 行でも写真が隠れない） */
+  .with-photo .part-info-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto 1fr;
+    column-gap: 12px;
+  }
+  .part-info-photo {
+    grid-area: 1 / 2 / span 3;
+    max-width: 160px;
+    max-height: 26vh;
+    margin: 0;
   }
 }
 /* 説明の出ている物のほうを指す矢印（docs/specs/info-tour.md）。left・top は中心の位置で、画面の状態から毎コマ決める */

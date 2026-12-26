@@ -251,6 +251,29 @@ describe('changePlace（続けて直した分をまとめる目印）', () => {
     expect(changePlace(base, stats(two))).toBeNull();
   });
 
+  it('ロゴの並びは、見出し・ロゴごとの名前が別の欄。足す・消すはまとめない（lp-logos.md の R5）', () => {
+    const logos = (title: string, ...list: object[]) =>
+      lp({
+        blocks: [
+          { type: 'logos', title, logos: list, plate: true } as LpBlock,
+          ...editConfig.lp.blocks,
+        ],
+      });
+    const one = { file: 'image-1.png', name: '山田商店' };
+    const two = { file: 'image-2.png', name: '' };
+    const base = logos('協賛', one, two);
+    expect(changePlace(base, logos('協力', one, two))).toBe('lp.blocks.0.title');
+    expect(changePlace(base, logos('協賛', one, { ...two, name: '川' }))).toBe(
+      'lp.blocks.0.logos.1.name',
+    );
+    expect(changePlace(base, logos('協賛', one, two, one))).toBeNull();
+    expect(changePlace(base, logos('協賛', two))).toBeNull();
+    expect(changePlace(base, logos('協賛', two, one))).toBeNull();
+    const [head, ...rest] = base.lp.blocks;
+    const bare = lp({ blocks: [{ ...head, plate: false } as LpBlock, ...rest] });
+    expect(changePlace(base, bare)).toBeNull();
+  });
+
   it('お客様の声は、声ごと・欄ごとに別の欄。声を足す・消すはまとめない（lp-voices.md の R3）', () => {
     const voices = (...list: object[]) =>
       lp({ blocks: [{ type: 'voices', voices: list } as LpBlock, ...editConfig.lp.blocks] });
@@ -315,6 +338,17 @@ describe('changePlace（続けて直した分をまとめる目印）', () => {
     expect(changePlace(arc, setLayoutType(arc, 'front'))).toBe('layout.type');
     expect(changePlace(editConfig, manual)).toBe('layout.type');
     expect(changePlace(manual, setLayoutType(manual, 'front'))).toBe('layout.type');
+  });
+
+  it('説明の写真を選び直してすぐ外しても、まとめない（info-photo.md の R6）', () => {
+    const info = (photo?: string) => ({
+      ...editConfig,
+      objects: editConfig.objects.map((o, n) =>
+        n === 0 ? { ...o, info: { heading: '工場', text: '', photo } } : o,
+      ),
+    });
+    expect(changePlace(info('image-1.jpg'), info('image-2.png'))).toBe('objects.0.info.photo');
+    expect(changePlace(info('image-2.png'), info())).toBeNull();
   });
 
   it('ON/OFF・足す・消す・並べ替え・2 つ以上の欄が一度に変わる直し方は、まとめない（null）', () => {

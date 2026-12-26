@@ -1,6 +1,7 @@
 import {
   ArrowDown,
   ArrowUp,
+  CalendarDays,
   Copy,
   LayoutGrid,
   type LucideIcon,
@@ -27,7 +28,7 @@ import styles from './SceneHierarchy.module.scss';
 type ObjectSpec = Ar360Config['objects'][number];
 
 /** 一覧で選べる、オブジェクト以外の設定のまとまり */
-export type SceneSection = 'layout' | 'background' | 'colors' | 'features' | 'ui';
+export type SceneSection = 'layout' | 'background' | 'colors' | 'season' | 'features' | 'ui';
 
 /** 3D の編集画面で選んでいるもの */
 export type SceneSelection =
@@ -37,6 +38,7 @@ export const SECTION_NAMES: Record<SceneSection, string> = {
   layout: '並べ方',
   background: '背景',
   colors: '配色',
+  season: '季節・行事',
   features: '機能',
   ui: '体験中の UI',
 };
@@ -45,6 +47,7 @@ const SECTION_ICONS: Record<SceneSection, LucideIcon> = {
   layout: LayoutGrid,
   background: Mountain,
   colors: Palette,
+  season: CalendarDays,
   features: Sparkles,
   ui: Smartphone,
 };

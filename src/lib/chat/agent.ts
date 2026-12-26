@@ -126,7 +126,7 @@ function colorsNote({ colors }: UploadedImage): string {
 function edgeNote({ colors }: UploadedImage): string {
   return colors?.edge === undefined
     ? ''
-    : `まわりは ${colors.edge} で塗られていて透けていません。LP の背景がこれと違う色だと、四角い地が見えます。`;
+    : `まわりは ${colors.edge} で塗られていて透けていません。LP に置くとき、LP の背景がこれと違う色だと、四角い地が見えます。`;
 }
 
 /** チャット欄からアップロードしたことを Claude に伝える文（API と Claude Code の両方の経路で使う）。用途は Claude が聞く */
@@ -135,8 +135,8 @@ export function uploadMessage(image: UploadedImage): string {
   const shape = shapeNote(image);
   const lp = withinLimits(image, LP_IMAGE_LIMITS)
     ? `${colorsNote(image)}${edgeNote(image)}`
-    : 'この画像は LP の上限（5 MB 以下・4096×4096 画素以下）を超えるので、LP には使えません。';
-  return `ユーザーがチャット欄から画像をアップロードしました（ファイル名 ${file}、${width}×${height}、${formatBytes(image.bytes)}）。${shape}用途（360 度背景にするか・LP に使うか・使わないか）を ask_user で確認してから使ってください。360 度背景なら background を { "type": "image", "file": "${file}" }、LP なら lp の image・logo の部品や背景の file に "${file}" を指定します。${lp}`;
+    : 'この画像は LP の上限（5 MB 以下・4096×4096 画素以下）を超えるので、LP にも説明の写真にも使えません。';
+  return `ユーザーがチャット欄から画像をアップロードしました（ファイル名 ${file}、${width}×${height}、${formatBytes(image.bytes)}）。${shape}用途（360 度背景にするか・LP に使うか・押すと出る説明の写真にするか・使わないか）を ask_user で確認してから使ってください。360 度背景なら background を { "type": "image", "file": "${file}" }、LP なら lp の image・logo の部品や背景の file に "${file}"、説明の写真なら置いた物・部品の info の photo に "${file}" を指定します。${lp}`;
 }
 
 /** タイムラインに出す、チャット欄からアップロードしたことの知らせ */
@@ -157,7 +157,9 @@ export function uploadAnswer(
   const head = `画像がアップロードされました（ファイル名 ${file}、${width}×${height}）。`;
   const use = `この質問の用途に、file に "${file}" を指定して使ってください。`;
   if (purpose === 'target') return `${head}${colorsNote(image)}${targetNote(image, finishing)}`;
-  if (purpose !== 'background') return `${head}${use}${colorsNote(image)}${edgeNote(image)}`;
+  const photo = '押すと出る説明の写真なら、file ではなく info の photo に指定します。';
+  if (purpose !== 'background')
+    return `${head}${use}${photo}${colorsNote(image)}${edgeNote(image)}`;
   if (width === height * 2) return `${head}${shapeNote(image)}${use}`;
   return `${head}${shapeNote(image)}ゆがむことをユーザーに伝えて使うかを ask_user で確かめ、同意を得てから background の file に "${file}" を指定してください（同意の前は set_ar_config で使わない）。`;
 }

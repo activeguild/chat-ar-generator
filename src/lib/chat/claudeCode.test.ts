@@ -1460,7 +1460,7 @@ describe('runClaudeCodeTurn', () => {
       deps(sdk),
     );
     expect(calls[0]?.prompt).toBe(
-      '質問「時間帯は？」への回答: 画像がアップロードされました（ファイル名 image-2.png、512×512）。この質問の用途に、file に "image-2.png" を指定して使ってください。',
+      '質問「時間帯は？」への回答: 画像がアップロードされました（ファイル名 image-2.png、512×512）。この質問の用途に、file に "image-2.png" を指定して使ってください。押すと出る説明の写真なら、file ではなく info の photo に指定します。',
     );
     expect(result.timeline).toEqual([
       { kind: 'question', question: card, answer: '画像をアップロードしました（512×512）' },

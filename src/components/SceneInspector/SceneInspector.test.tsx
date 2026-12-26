@@ -552,6 +552,39 @@ describe('SceneInspector', () => {
     expect(latest.objects[0]).toEqual(editConfig.objects[0]);
   });
 
+  it('説明の写真は、選んだ物にだけ付く。断られた理由は、別の物を選んだら出さない（info-photo.md の R6）', async () => {
+    const info = { heading: '工場', text: '' };
+    const initial = { ...editConfig, objects: editConfig.objects.map((o) => ({ ...o, info })) };
+    render(<Harness initial={initial} start={object(0)} />);
+    fireEvent.change(screen.getByLabelText('説明の写真（無くてもよい）をアップロード'), {
+      target: { files: [new File(['a'], 'a.txt', { type: 'text/plain' })] },
+    });
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '2. 円すい' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    const picker = screen.getByRole('combobox', { name: '説明の写真（無くてもよい）' });
+    await userEvent.selectOptions(picker, 'image-2.png');
+    expect(latest.objects.map((o) => o.info)).toEqual(
+      initial.objects.map((_, i) => (i === 1 ? { ...info, photo: 'image-2.png' } : info)),
+    );
+  });
+
+  it('写真を断られた物を消しても、その理由を次の物の欄に残さない（info-photo.md の R6）', async () => {
+    const info = { heading: '工場', text: '' };
+    const initial = { ...editConfig, objects: editConfig.objects.map((o) => ({ ...o, info })) };
+    render(<Harness initial={initial} start={object(0)} />);
+    // 直した後も同じ物なので、理由は残る
+    fireEvent.change(screen.getByLabelText('説明の写真（無くてもよい）をアップロード'), {
+      target: { files: [new File(['a'], 'a.txt', { type: 'text/plain' })] },
+    });
+    await userEvent.type(screen.getByLabelText('説明の文（200 文字まで）'), '文');
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '選んだオブジェクトを削除' }));
+    expect(latest.objects).toHaveLength(3);
+    expect(screen.getByLabelText('ラベル（12 文字まで）')).toHaveValue('');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('見つけるゲームが ON なら、いつ説明が出るかを、はずれかどうかで書き分ける（find-game-info.md の R9）', async () => {
     const initial = {
       ...editConfig,
@@ -836,6 +869,38 @@ describe('SceneInspector', () => {
     await userEvent.click(autoLook);
     expect(latest.features).toEqual({ ...editConfig.features, autoLook: false });
   });
+
+  it.each([
+    [
+      '自動で見回す ON',
+      { autoLook: true },
+      '。「触らないと自動で見回す」も ON なので、触らないでいる間は、回り始めてから 20 秒ごとに次の景色へ自動で進みます',
+    ],
+    [
+      '自動で見回す OFF',
+      {},
+      '。「触らないと自動で見回す」も ON にすると、触らないでいる間に、次の景色へ自動で進みます',
+    ],
+    ['見つけるゲーム ON', { autoLook: true, findGame: true }, ''],
+  ])(
+    '景色めぐりの欄の下に、自動で進むことを添える（%s。scene-tour-auto.md の R6）',
+    (_, features, text) => {
+      render(
+        <Harness
+          initial={{
+            ...editConfig,
+            features: { ...editConfig.features, sceneTour: ['beach-day'], ...features },
+          }}
+          start={section('features')}
+        />,
+      );
+      expect(
+        screen.getByText(
+          `体験する人が、画面の下の「‹」「›」で順に移れます。置いた物は、どの景色でも同じ場所にあります${text}`,
+        ),
+      ).toBeInTheDocument();
+    },
+  );
 
   it('見つけるゲームが ON なら自動で見回す欄は出さず、ON にしてあるときだけ、効かないことを添えて残す（ar360-auto-look.md の R6）', async () => {
     const { unmount } = render(<Harness initial={gameConfig} start={section('features')} />);
@@ -2173,6 +2238,24 @@ describe('SceneInspector', () => {
     await userEvent.click(screen.getByRole('button', { name: '配色' }));
     const group = screen.getByRole('group', { name: '配色' });
     await userEvent.click(within(group).getByRole('button', { name: 'クリスマス' }));
+    expect(latest.objects.map((o) => o.color)).toEqual([
+      '#C81E3A',
+      '#1E8E3E',
+      '#F4C542',
+      '#FFFFFF',
+    ]);
+    expect(within(group).getByRole('button', { name: 'クリスマス' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('季節・行事: 選ぶと景色と物の色がまとめて変わり、そのセットが選んだ見た目になる', async () => {
+    render(<Harness />);
+    await userEvent.click(screen.getByRole('button', { name: '季節・行事' }));
+    const group = screen.getByRole('group', { name: '季節・行事' });
+    await userEvent.click(within(group).getByRole('button', { name: 'クリスマス' }));
+    expect(latest.background).toEqual({ type: 'scene', scene: 'christmas-room' });
     expect(latest.objects.map((o) => o.color)).toEqual([
       '#C81E3A',
       '#1E8E3E',

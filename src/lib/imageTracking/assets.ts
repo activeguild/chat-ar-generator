@@ -1,16 +1,18 @@
-import { lpFiles, smallImageErrors } from '../ar360/images';
+import { infoPhotos, lpFiles, smallImageErrors } from '../ar360/images';
 import type { UploadedImage, UploadedMedia } from '../projects/types';
 import type { ImageTrackingConfig } from './config';
 import { guideFile, luminanceFile } from './target';
 
 function partImages(config: ImageTrackingConfig): string[] {
-  return config.parts.flatMap((part) => {
+  const photos = infoPhotos(config.parts.map((part) => ('info' in part ? part : {})));
+  const files = config.parts.flatMap((part) => {
     if (part.type === 'image') return [part.file];
     if (part.type === 'slides') return part.files;
     if (part.type === 'card') return part.file === undefined ? [] : [part.file];
     if (part.type === 'character' && part.media === 'image') return [part.file];
     return [];
   });
+  return [...files, ...photos];
 }
 
 function mediaFiles(config: ImageTrackingConfig, kind: UploadedMedia['kind']): string[] {

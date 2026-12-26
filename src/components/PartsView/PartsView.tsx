@@ -126,13 +126,10 @@ export function PartsView({ projectId, config, revision, selection, onSelect, on
       } else if (data.type === 'mode') {
         if (MODES.some((m) => m.value === data.mode)) setMode(data.mode as GizmoMode);
       } else if (data.type === 'orbit') {
-        const orbit = numbers(data, ['azimuth', 'elevation', 'distance'] as const);
-        if (orbit !== null) {
-          orbitRef.current = {
-            azimuth: orbit.azimuth,
-            elevation: orbit.elevation,
-            distance: orbit.distance,
-          };
+        const { distance } = data;
+        const turn = numbers(data, ['azimuth', 'elevation'] as const);
+        if (turn !== null && (distance === null || isNumber(distance))) {
+          orbitRef.current = { azimuth: turn.azimuth, elevation: turn.elevation, distance };
         }
       } else if (data.type === 'transform') {
         const t = numbers(data, ['x', 'y', 'z', 'size', 'tilt'] as const);

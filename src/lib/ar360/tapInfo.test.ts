@@ -22,6 +22,8 @@ describe('360 度の押すと出る説明の設定（ar360-tap-info.md の R1）
     ['文が空', make({ heading: 'あ', text: '' })],
     ['見つけるゲームが ON', make(LAMP, true)],
     ['やめる（null）', make(null)],
+    ['写真がある（info-photo.md の R1）', make({ ...LAMP, photo: 'image-1.jpg' })],
+    ['写真をやめる（空の文字）', make({ ...LAMP, photo: '' })],
   ])('%s でも通る', (_, config) => {
     expect(parseAr360Config(config)).toEqual({ ok: true, config });
   });
@@ -38,7 +40,12 @@ describe('360 度の押すと出る説明の設定（ar360-tap-info.md の R1）
       { heading: 'あ', text: 'い'.repeat(201) },
       'text: 200 文字以下にしてください',
     ],
-  ])('%s は断る', (_, info, error) => {
+    ...['https://example.com/a.jpg', '../a.jpg', 'image-1.gif'].map((photo) => [
+      `写真が ${photo}`,
+      { ...LAMP, photo },
+      'photo: アップロードした画像の名前（例 image-1.jpg）か、写真をやめるなら空の文字にしてください',
+    ]),
+  ] as [string, NonNullable<Info>, string][])('%s は断る', (_, info, error) => {
     expect(parseAr360Config(make(info))).toEqual({
       ok: false,
       errors: [`objects.0.info.${error}`],

@@ -44,7 +44,11 @@ afterEach(() => {
   document.body.className = '';
 });
 
-type Spec = { x?: number; size?: number; info: { heading: string; text: string } };
+type Spec = {
+  x?: number;
+  size?: number;
+  info: { heading: string; text: string; photo?: string };
+};
 
 /** かざす画像を正面 2 m（1 = 画像の幅 1 m）に見る場面 */
 type Options = {
@@ -770,6 +774,123 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       infos.update(time);
       expect((anchor.children.at(-1).scale.x * PX) / 10).toBeGreaterThanOrEqual(25.999);
     }
+  });
+
+  describe('写真（info-photo.md）', () => {
+    const PLANT = { heading: '工場', text: '1965 年に建てました', photo: 'image-1.jpg' };
+    const photo = () => shownCard()?.querySelector('img') ?? null;
+    const order = () =>
+      [...(shownCard()?.querySelectorAll('h2, img, p') ?? [])].map((e) => e.tagName);
+    /** 作られた img（読み始めたもの）の src */
+    function watchImages() {
+      const made: HTMLImageElement[] = [];
+      const create = document.createElement.bind(document);
+      vi.spyOn(document, 'createElement').mockImplementation(((tag: string) => {
+        const node = create(tag);
+        if (tag === 'img') made.push(node as HTMLImageElement);
+        return node;
+      }) as typeof document.createElement);
+      return () => made.map((img) => img.getAttribute('src'));
+    }
+
+    it('見出し・写真・文の順に出し、見出しで読み上げる。文が空なら見出しと写真だけ（R2）', () => {
+      const { infos, add } = scene();
+      const { part } = add({ info: PLANT });
+      const bare = add({ info: { ...PLANT, text: '' } });
+      infos.open(part);
+      expect(order()).toEqual(['H2', 'IMG', 'P']);
+      expect(card()?.classList.contains('with-photo')).toBe(true);
+      expect(photo()?.getAttribute('src')).toBe('./image-1.jpg');
+      expect(photo()?.alt).toBe('工場の写真');
+      expect(photo()?.draggable).toBe(false);
+      infos.open(bare.part);
+      expect(order()).toEqual(['H2', 'IMG']);
+    });
+
+    it('見出しの高さを測って渡す（折り返した分だけ写真を縮め、文を見せる。R2）', () => {
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return this.tagName === 'H2' && this.closest('[hidden]') === null ? 84 : 0;
+      });
+      const { infos, add } = scene();
+      infos.open(add({ info: PLANT }).part);
+      expect(card()?.style.getPropertyValue('--heading')).toBe('84px');
+    });
+
+    it('登場した後に 1 度だけ先に読む。登場する前・写真の無い説明では読まない（R4）', () => {
+      const loaded = watchImages();
+      const { infos, add } = scene();
+      const { part } = add({ info: PLANT });
+      add({ x: 1, info: APPLE });
+      part.settled = false;
+      infos.update(0);
+      expect(loaded()).toEqual([]);
+      part.settled = true;
+      infos.update(0);
+      infos.update(0);
+      expect(loaded()).toEqual(['./image-1.jpg']);
+      infos.open(part);
+      expect(loaded()).toEqual(['./image-1.jpg']);
+    });
+
+    it('まだ開けない物（見つける前）でも、登場していれば先に読む（R4・R5）', () => {
+      const loaded = watchImages();
+      const { infos, add } = scene();
+      const part: { settled: boolean; arrived?: boolean } = add({ info: PLANT }).part;
+      Object.assign(part, { settled: false, arrived: false });
+      infos.update(0);
+      expect(loaded()).toEqual([]);
+      part.arrived = true;
+      infos.update(0);
+      expect(loaded()).toEqual(['./image-1.jpg']);
+    });
+
+    it('読めなければ見出しと文だけにし、次に開いたときに読み直す（R4）', () => {
+      const loaded = watchImages();
+      const { infos, add } = scene();
+      const { part } = add({ info: PLANT });
+      infos.update(0);
+      infos.open(part);
+      photo()?.dispatchEvent(new Event('error'));
+      expect(order()).toEqual(['H2', 'P']);
+      expect(card()?.classList.contains('with-photo')).toBe(false);
+      infos.update(0);
+      infos.update(0);
+      expect(loaded()).toHaveLength(1);
+      infos.hide();
+      infos.open(part);
+      expect(order()).toEqual(['H2', 'IMG', 'P']);
+      expect(loaded()).toHaveLength(2);
+    });
+
+    it('開く前に読めなかった写真も、開いたときに読み直す（R4）', () => {
+      const loaded = watchImages();
+      const { infos, add } = scene();
+      const { part } = add({ info: PLANT });
+      infos.update(0);
+      const first = vi.mocked(document.createElement).mock.results.at(-1)?.value;
+      (first as HTMLImageElement).dispatchEvent(new Event('error'));
+      infos.update(0);
+      expect(loaded()).toHaveLength(1);
+      infos.open(part);
+      expect(loaded()).toHaveLength(2);
+      expect(photo()).not.toBeNull();
+    });
+
+    it('「次へ」「前へ」で替わると、写真も替わる（R5）', () => {
+      const { infos, add } = scene();
+      const { part } = add({ info: PLANT });
+      add({ x: 1, info: APPLE });
+      infos.update(0);
+      infos.open(part);
+      later(1000);
+      button('次へ').click();
+      expect(order()).toEqual(['H2', 'P']);
+      later(1000);
+      button('前へ').click();
+      expect(order()).toEqual(['H2', 'IMG', 'P']);
+    });
   });
 
   describe('前へ・次へ（info-tour.md）', () => {

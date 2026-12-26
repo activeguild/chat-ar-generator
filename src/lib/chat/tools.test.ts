@@ -318,7 +318,9 @@ describe('TOOLS', () => {
       '（ハート・星・三日月・宝石・コイン・花・矢印・魚・鳥）とドーナツ・結び目も',
     );
     expect(line).toContain('立方体・球・多面体・プレゼント箱・宝箱から選ぶ');
-    expect(line).toContain('形を選ぶ質問以外では、value を shape- で始めない');
+    expect(line).toContain(
+      '形を選ぶ質問（最初のカードの「オブジェクト」を含む）以外では、value を shape- で始めない',
+    );
     expect(line).toContain('合う形が 1 つに決まるときは、聞かずに書き出す');
   });
 
@@ -1123,13 +1125,13 @@ describe('TOOLS', () => {
             image: {
               type: 'boolean',
               description:
-                'アップロードのカードにするか（LP の画像・ロゴ・LP の背景・360 度背景・かざす画像・部品の画像・動画・声が要るとき）。true のときは purpose を必ず付け、options を空、multiple と allowText を false にする。questions とは一緒に使えない',
+                'アップロードのカードにするか（LP の画像・ロゴ・LP の背景・360 度背景・かざす画像・部品の画像・説明の写真・動画・声が要るとき）。true のときは purpose を必ず付け、options を空、multiple と allowText を false にする。questions とは一緒に使えない',
             },
             purpose: {
               type: 'string',
               enum: ['lp', 'background', 'target', 'video', 'audio'],
               description:
-                'アップロードのカードの用途（image が true のときは必須）。画像は JPEG・PNG・WebP・AVIF を選べる。lp = LP の画像・ロゴ・LP の背景と、画像トラッキングの部品の画像・透過 PNG のキャラクター（5 MB・4096×4096 画素まで）、background = 360 度背景（10 MB・8192×4096 画素まで。回答で横:縦が 2:1 かどうかが返る）、target = 画像トラッキングのかざす画像（10 MB まで、短辺 480 画素以上・長辺 640〜4096 画素。回答で模様の少なさの注意が返ることがある）、video = 動画（映像が H.264 の MP4、50 MB・60 秒まで。グリーンバックのキャラクターの動画も）、audio = 声（MP3、5 MB・60 秒まで）',
+                'アップロードのカードの用途（image が true のときは必須）。画像は JPEG・PNG・WebP・AVIF を選べる。lp = LP の画像・ロゴ・LP の背景・押すと出る説明の写真と、画像トラッキングの部品の画像・透過 PNG のキャラクター（5 MB・4096×4096 画素まで）、background = 360 度背景（10 MB・8192×4096 画素まで。回答で横:縦が 2:1 かどうかが返る）、target = 画像トラッキングのかざす画像（10 MB まで、短辺 480 画素以上・長辺 640〜4096 画素。回答で模様の少なさの注意が返ることがある）、video = 動画（映像が H.264 の MP4、50 MB・60 秒まで。グリーンバックのキャラクターの動画も）、audio = 声（MP3、5 MB・60 秒まで）',
             },
             questions: {
               type: 'array',
@@ -1268,8 +1270,12 @@ describe('TOOLS', () => {
                   info: {
                     type: ['object', 'null'],
                     description:
-                      '押すと出る説明（省略は付けない。前に付けた説明は、ラベルが同じなら省いても残る。やめるときは null を書く）。「＋」の印が付き、押すと画面の下に見出しと文が出る。説明のある物が 2 つ以上なら「前へ」「次へ」で、objects に書いた順に読み進められる。見つけるゲームが ON なら、見つけたとき（はずれは押したとき）に出て、「＋」はその後に付く（「前へ」「次へ」は出ない）。heading は 1〜30 文字、text は 0〜200 文字',
-                    properties: { heading: { type: 'string' }, text: { type: 'string' } },
+                      '押すと出る説明（省略は付けない。前に付けた説明は、ラベルが同じなら省いても残る。やめるときは null を書く）。「＋」の印が付き、押すと画面の下に見出しと文が出る。説明のある物が 2 つ以上なら「前へ」「次へ」で、objects に書いた順に読み進められる。見つけるゲームが ON なら、見つけたとき（はずれは押したとき）に出て、「＋」はその後に付く（「前へ」「次へ」は出ない）。heading は 1〜30 文字、text は 0〜200 文字。photo は、見出しと文の間に出す写真（アップロードした画像の名前。省略可。LP の画像と同じ 5 MB 以下・4096×4096 画素以下）。見出しが同じなら、省いても前の写真が残る。やめるときは空の文字を書く',
+                    properties: {
+                      heading: { type: 'string' },
+                      text: { type: 'string' },
+                      photo: { type: 'string' },
+                    },
                     required: ['heading', 'text'],
                   },
                 },
@@ -1383,7 +1389,7 @@ describe('TOOLS', () => {
                   items: {
                     type: 'object',
                     description:
-                      '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）/ note（text 1〜200 文字。小さな文字の注意書き。改行できる。注意事項・権利の表記・問い合わせ先・期間など、ユーザーが話したことだけを書き、会社名・連絡先・URL・日付を作らない。「周りに気をつけて体験してください」のような安全の注意は提案してよい）/ divider（項目なし。部品の間を分ける細い横線。体験の説明と応募の条件・注意書きなど、内容のまとまりを分けたいときに使う） / share（text 1〜20 文字。ページの URL を友だちに送るボタン。押すとスマホの共有シートが開く。開始ボタンより控えめな枠だけのボタンになる。送り先のサービスと送る文は選べない）/ faq（questions 1〜6 組、各 { question 1〜60 文字・answer 1〜200 文字 }。よくある質問。質問だけが並び、押すと答えが開く。答えは改行できる）/ overview（rows 1〜8 行、各 { label 1〜12 文字・value 1〜100 文字 }。開催概要。左に項目（期間・場所・参加費など）、右に内容を並べた表。内容は改行できる。リンクにはならない）/ steps（steps 2〜6 個、各 { title 1〜20 文字・detail 0〜100 文字・icon（省略できる） }。流れ。応募・参加・来店などの手順を、1 から始まる番号つきで上から順に見せる。番号は自動で付くので title に書かない。detail は補足で、改行でき、要らなければ空の文字にする。リンクにはならない。icon は丸の中に出す絵で、phone スマホ / scan 読み取る / camera 撮る / search 探す / store お店 / pin 場所 / ticket チケット・クーポン / gift プレゼント / stamp スタンプ / pencil 書く・申し込む / mail メール / calendar 日にち / bag 買い物 / share 広める / check 完了。none は絵なし。絵が無ければ丸の中は番号になり、絵を付けると番号は見出しの前に出る。一度でも絵を付けたら、書き出し直すときはすべての手順に書く）/ photos（photos 2〜8 枚、各 { file・caption 0〜40 文字 }。写真の並び。写真を正方形に切って横 1 列に並べ、横になぞってめくって見せる。caption は写真の下の短い説明で、要らなければ空の文字にする）/ countdown（label 1〜20 文字・at・done 1〜40 文字。カウントダウン。label（「開催まで」など）の下に、at までの残りを日・時間・分・秒で出す。at は日本時間の 2026-12-31T18:00 の形。過ぎると残りの代わりに done の文（「開催中です」など）だけが出る）/ callout（title 1〜20 文字・text 0〜100 文字・look line / coupon / filled。お知らせの枠。特典・割引・お知らせなど、いちばん見てほしい一言を枠で囲んで目立たせる。line は枠線、coupon はクーポン券のような破線、filled はボタンの色で塗りつぶす。text は改行でき、要らなければ空の文字にする。押せず、リンクにもならない） / lineup（entries 1〜6 個、各 { file・name 1〜30 文字・sub 0〜30 文字・detail 0〜100 文字・badge（省略できる） }。紹介の一覧。商品・メニュー・景品・出演者などを、左に正方形の写真、右に名前・値段や肩書き（sub）・説明（detail）の組で、上から並べて見せる。detail は改行できる。file・sub・detail は、写真が無い・要らないなら空の文字にする。書き出し直すときは、変える依頼が無ければ前の file をそのまま書く。badge は名前の上に出す「数量限定」などの印で、{ text 1〜10 文字・look filled / line }。filled はボタンの色で塗りつぶし、line は枠線だけ。要らなければ省く。一度でも印を付けたら、書き出し直すときはすべての組に書く（印の無い組は null）。押せず、リンクにもならない）/ stats（figures 1〜4 個、各 { value 1〜10 文字・label 1〜16 文字 }。数字。来場者数・創業からの年数・店舗の数などの実績を、大きな数字（value。単位も含めて「120 万人」のように書く）と、その下の小さな文（label。何の数字か）で、2 列に並べて見せる）/ compare（before・beforeLabel 0〜10 文字・after・afterLabel 0〜10 文字・shape wide / square / tall・caption 0〜40 文字。見比べる写真。before を左、after を右にして 2 枚を同じ枠に重ね、見る人が境目を左右になぞって見比べる。beforeLabel・afterLabel は写真の上に出す短い名前（「昔」「今」など）、caption は写真の下の説明で、要らなければ空の文字にする。shape は枠の形で、横長の写真なら wide（4:3）、正方形なら square、縦長なら tall（3:4）。はみ出す端は切れる）/ voices（voices 1〜4 個、各 { text 1〜120 文字・by 0〜20 文字 }。お客様の声。実際に使った人・来た人の感想（text。改行できる）と話した人（by。「30 代・来場者」など。分からなければ空の文字にする）を、引用の形で 1 つずつ枠に囲んで上から並べる。押せず、リンクにもならない）。file・before・after はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
+                      '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）/ note（text 1〜200 文字。小さな文字の注意書き。改行できる。注意事項・権利の表記・問い合わせ先・期間など、ユーザーが話したことだけを書き、会社名・連絡先・URL・日付を作らない。「周りに気をつけて体験してください」のような安全の注意は提案してよい）/ divider（項目なし。部品の間を分ける細い横線。体験の説明と応募の条件・注意書きなど、内容のまとまりを分けたいときに使う） / share（text 1〜20 文字。ページの URL を友だちに送るボタン。押すとスマホの共有シートが開く。開始ボタンより控えめな枠だけのボタンになる。送り先のサービスと送る文は選べない）/ faq（questions 1〜6 組、各 { question 1〜60 文字・answer 1〜200 文字 }。よくある質問。質問だけが並び、押すと答えが開く。答えは改行できる）/ overview（rows 1〜8 行、各 { label 1〜12 文字・value 1〜100 文字 }。開催概要。左に項目（期間・場所・参加費など）、右に内容を並べた表。内容は改行できる。リンクにはならない）/ steps（steps 2〜6 個、各 { title 1〜20 文字・detail 0〜100 文字・icon（省略できる） }。流れ。応募・参加・来店などの手順を、1 から始まる番号つきで上から順に見せる。番号は自動で付くので title に書かない。detail は補足で、改行でき、要らなければ空の文字にする。リンクにはならない。icon は丸の中に出す絵で、phone スマホ / scan 読み取る / camera 撮る / search 探す / store お店 / pin 場所 / ticket チケット・クーポン / gift プレゼント / stamp スタンプ / pencil 書く・申し込む / mail メール / calendar 日にち / bag 買い物 / share 広める / check 完了。none は絵なし。絵が無ければ丸の中は番号になり、絵を付けると番号は見出しの前に出る。一度でも絵を付けたら、書き出し直すときはすべての手順に書く）/ photos（photos 2〜8 枚、各 { file・caption 0〜40 文字 }。写真の並び。写真を正方形に切って横 1 列に並べ、横になぞってめくって見せる。caption は写真の下の短い説明で、要らなければ空の文字にする）/ countdown（label 1〜20 文字・at・done 1〜40 文字。カウントダウン。label（「開催まで」など）の下に、at までの残りを日・時間・分・秒で出す。at は日本時間の 2026-12-31T18:00 の形。過ぎると残りの代わりに done の文（「開催中です」など）だけが出る）/ callout（title 1〜20 文字・text 0〜100 文字・look line / coupon / filled。お知らせの枠。特典・割引・お知らせなど、いちばん見てほしい一言を枠で囲んで目立たせる。line は枠線、coupon はクーポン券のような破線、filled はボタンの色で塗りつぶす。text は改行でき、要らなければ空の文字にする。押せず、リンクにもならない） / lineup（entries 1〜6 個、各 { file・name 1〜30 文字・sub 0〜30 文字・detail 0〜100 文字・badge（省略できる） }。紹介の一覧。商品・メニュー・景品・出演者などを、左に正方形の写真、右に名前・値段や肩書き（sub）・説明（detail）の組で、上から並べて見せる。detail は改行できる。file・sub・detail は、写真が無い・要らないなら空の文字にする。書き出し直すときは、変える依頼が無ければ前の file をそのまま書く。badge は名前の上に出す「数量限定」などの印で、{ text 1〜10 文字・look filled / line }。filled はボタンの色で塗りつぶし、line は枠線だけ。要らなければ省く。一度でも印を付けたら、書き出し直すときはすべての組に書く（印の無い組は null）。押せず、リンクにもならない）/ stats（figures 1〜4 個、各 { value 1〜10 文字・label 1〜16 文字 }。数字。来場者数・創業からの年数・店舗の数などの実績を、大きな数字（value。単位も含めて「120 万人」のように書く）と、その下の小さな文（label。何の数字か）で、2 列に並べて見せる）/ compare（before・beforeLabel 0〜10 文字・after・afterLabel 0〜10 文字・shape wide / square / tall・caption 0〜40 文字。見比べる写真。before を左、after を右にして 2 枚を同じ枠に重ね、見る人が境目を左右になぞって見比べる。beforeLabel・afterLabel は写真の上に出す短い名前（「昔」「今」など）、caption は写真の下の説明で、要らなければ空の文字にする。shape は枠の形で、横長の写真なら wide（4:3）、正方形なら square、縦長なら tall（3:4）。はみ出す端は切れる）/ voices（voices 1〜4 個、各 { text 1〜120 文字・by 0〜20 文字 }。お客様の声。実際に使った人・来た人の感想（text。改行できる）と話した人（by。「30 代・来場者」など。分からなければ空の文字にする）を、引用の形で 1 つずつ枠に囲んで上から並べる。押せず、リンクにもならない）/ logos（title 0〜20 文字・logos 2〜8 個、各 { file・name 0〜30 文字 }・plate。ロゴの並び。協賛・協力・取扱ブランドなどのロゴを、切らずに同じ大きさの枠で格子に並べる。title は上に出す小さな見出し（「協賛」など）で、要らなければ空の文字にする。name は読み上げ用の会社名で、画面には出ない。分からなければ空の文字にする。plate が true なら後ろに白い地を敷き、false なら敷かない（白抜きのロゴ用）。押せず、リンクにもならない）。file・before・after はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
                     properties: {
                       type: {
                         type: 'string',
@@ -1409,6 +1415,7 @@ describe('TOOLS', () => {
                           'stats',
                           'compare',
                           'voices',
+                          'logos',
                         ],
                       },
                       text: { type: 'string' },
@@ -1506,6 +1513,18 @@ describe('TOOLS', () => {
                           properties: { text: { type: 'string' }, by: { type: 'string' } },
                           required: ['text', 'by'],
                         },
+                      },
+                      logos: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          properties: { file: { type: 'string' }, name: { type: 'string' } },
+                          required: ['file', 'name'],
+                        },
+                      },
+                      plate: {
+                        type: 'boolean',
+                        description: 'ロゴの並びのロゴの後ろに白い地を敷くか',
                       },
                       before: { type: 'string' },
                       beforeLabel: { type: 'string' },
@@ -1742,7 +1761,7 @@ describe('TOOLS', () => {
                 autoLook: {
                   type: 'boolean',
                   description:
-                    'しばらく触らないと、景色がゆっくり右へ回って周りを見せるようにするか（自動で見回す）。PC・店頭の画面・サイトの埋め込みなど、ドラッグで見回す画面で 360 度背景が出ているときだけ働き、触ると止まる。スマホを傾けて見ているとき・カメラの映像が背景のときは回らない。見つけるゲームが OFF のときだけ効く。省くと前の値が残る（やめるときは false を書く。見つけるゲームを ON にした書き出しでは残らない）',
+                    'しばらく触らないと、景色がゆっくり右へ回って周りを見せるようにするか（自動で見回す）。PC・店頭の画面・サイトの埋め込みなど、ドラッグで見回す画面で 360 度背景が出ているときだけ働き、触ると止まる。sceneTour もあれば、回っている間は 20 秒ごとに次の景色へ進む。スマホを傾けて見ているとき・カメラの映像が背景のときは回らない。見つけるゲームが OFF のときだけ効く。省くと前の値が残る（やめるときは false を書く。見つけるゲームを ON にした書き出しでは残らない）',
                 },
                 linkLine: {
                   type: 'boolean',
@@ -1928,6 +1947,13 @@ describe('prompt', () => {
     expect(SYSTEM_PROMPT).toContain(
       '5. 背景・オブジェクト・並べ方・LP・体験中の画面は、それぞれ**方向性を言葉で提案し',
     );
+  });
+
+  it('最初のカードの「オブジェクト」は、見本の付く形の選択肢で聞かせる（first-card-shape-samples.md の R5）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('見出し「オブジェクト」')) ?? '';
+    expect(line).toContain('4〜6 個入れ、value を shape- に shape の値をつなげたもの');
+    expect(line).toContain('label を形の名前だけにする');
+    expect(line).toContain('複数選択にし、質問文で、絵の色は例であることを伝える');
   });
 
   it('最初は土台をまとめた質問で聞き、その後は 1 問ずつ聞かせる', () => {
@@ -2264,7 +2290,7 @@ describe('prompt の LP と画像', () => {
 
   it('LP は部品を並べて組み、画像が要るときは画像のカードで頼ませる', () => {
     expect(SYSTEM_PROMPT).toContain(
-      'LP は部品（画像・ロゴ・見出し・文・箇条書き・開始ボタン・操作説明・余白・注意書き・区切り線・共有ボタン・よくある質問・開催概要・流れ・写真の並び・カウントダウン・お知らせの枠・紹介の一覧・数字・見比べる写真・お客様の声）を好きな順に並べて組みます',
+      'LP は部品（画像・ロゴ・見出し・文・箇条書き・開始ボタン・操作説明・余白・注意書き・区切り線・共有ボタン・よくある質問・開催概要・流れ・写真の並び・カウントダウン・お知らせの枠・紹介の一覧・数字・見比べる写真・お客様の声・ロゴの並び）を好きな順に並べて組みます',
     );
     // 開催概要を出す場面と、書いてよいこと（lp-overview.md の R5）
     expect(SYSTEM_PROMPT).toContain(
@@ -2422,7 +2448,7 @@ describe('prompt の LP と画像', () => {
 
   it('チャット欄から送られた画像は用途を確認させる', () => {
     expect(SYSTEM_PROMPT).toContain(
-      'チャット欄の「画像を添付」から画像が届いたら、先に ask_user で用途（360 度背景にするか・LP に使うか・使わないか）を確認する',
+      'チャット欄の「画像を添付」から画像が届いたら、先に ask_user で用途（360 度背景にするか・LP に使うか・押すと出る説明の写真にするか・使わないか）を確認する',
     );
   });
 
@@ -3026,6 +3052,25 @@ describe('parseQuestion', () => {
         parts: [part('用途'), part('雰囲気')],
       });
       expect(parseQuestion('t', { ...bundle, image: false })?.parts).toHaveLength(2);
+    });
+
+    it('形の見本が付くカードは、どの文に形の値があっても受け付けない（first-card-shape-samples.md の R3）', () => {
+      const ask = (over: object = {}, text = bundle.text, value = 'shape-star') =>
+        parseQuestion('t', {
+          ...bundle,
+          text,
+          questions: [
+            part('用途'),
+            { ...part('オブジェクト'), options: [{ label: '星', value }], ...over },
+          ],
+        });
+      expect(ask()?.parts?.[1]?.options).toEqual([{ label: '星', value: 'shape-star' }]);
+      expect(ask({ options: [{ label: '星（shape-star）', value: 'shape-star' }] })).toBeNull();
+      expect(ask({ text: 'shape-star はどうですか' })).toBeNull();
+      expect(ask({ label: 'shape-の形' })).toBeNull();
+      expect(ask({}, 'shape- から選びます')).toBeNull();
+      // 形の見本が付かないカードは、いままでどおり受け付ける
+      expect(ask({}, 'shape- から選びます', 'star')).toMatchObject({ id: 't' });
     });
 
     it('1 問の質問には parts を付けない', () => {
