@@ -699,6 +699,42 @@ describe('LpInspector', () => {
     expect(add()).toBeDisabled();
   });
 
+  it('ロゴの並び: 背景を透明にしたロゴを動かしても、元の画像に戻せる（lp-logos.md の R5）', async () => {
+    const image = (file: string) => ({ file, width: 512, height: 512, bytes: 1000 });
+    const logo = (file: string) => ({ file, name: '' });
+    render(
+      <Harness
+        uploads={['image-1.png', 'image-2.png', 'image-3.png'].map(image)}
+        initial={withBlocks([
+          { type: 'button', text: '始める' },
+          {
+            type: 'logos',
+            title: '',
+            logos: ['image-1.png', 'image-2.png', 'image-2.png'].map(logo),
+            plate: true,
+          },
+        ])}
+        startSelected={1}
+        onCutOut={async () => image('image-3.png')}
+      />,
+    );
+    const files = () =>
+      (latest.lp.blocks[1] as { logos: { file: string }[] }).logos.map(({ file }) => file);
+    const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+    await userEvent.click(
+      screen.getAllByRole('button', { name: '背景を透明にする' })[0] as HTMLElement,
+    );
+    expect(files()).toEqual(['image-3.png', 'image-2.png', 'image-2.png']);
+    fireEvent.change(screen.getByLabelText('名前 1（読み上げ用。30 文字まで。空でもよい）'), {
+      target: { value: '山田商店' },
+    });
+    await press('1 つ目のロゴを後ろへ');
+    expect(files()).toEqual(['image-2.png', 'image-3.png', 'image-2.png']);
+    expect(screen.getAllByRole('button', { name: '背景を透明にする' })).toHaveLength(2);
+    await press('元の画像に戻す');
+    expect(files()).toEqual(['image-2.png', 'image-1.png', 'image-2.png']);
+  });
+
   it('写真の並び: LP に使える画像が無くなっていれば、写真を足せない（lp-photos.md の R4）', async () => {
     const photo = { file: 'image-9.png', caption: '' };
     render(

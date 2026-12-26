@@ -42,7 +42,7 @@ import {
   TextField,
 } from '../EditFields/EditFields';
 import { IconButton } from '../IconButton/IconButton';
-import { type CutOut, ImagePicker } from '../ImagePicker/ImagePicker';
+import { type CutOut, ImagePicker, useCuts } from '../ImagePicker/ImagePicker';
 import { KeepHeight } from '../KeepHeight/KeepHeight';
 import { LogoThemePicker } from '../LogoThemePicker/LogoThemePicker';
 import { BLOCK_NAMES } from '../LpLayers/LpLayers';
@@ -1041,6 +1041,7 @@ function PictureList({
   onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
   onCutOut?: CutOut;
 }) {
+  const cutsState = useCuts();
   const latest = uploads.findLast((u) => withinLimits(u, LP_IMAGE_LIMITS))?.file;
   const set = (index: number, patch: Partial<Picture>, separate?: boolean) =>
     onChange(
@@ -1065,6 +1066,7 @@ function PictureList({
             value={file}
             onUpload={onUpload}
             onCutOut={onCutOut}
+            cutsState={cutsState}
             onChange={(next, separate) => set(i, { file: next }, separate)}
           />
           <TextField
