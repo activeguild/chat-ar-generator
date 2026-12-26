@@ -443,6 +443,7 @@ describe('nextRequests（360 度）', () => {
       { type: 'countdown', label: '開催まで', at: '2026-08-01T10:00', done: '開催中です' },
       { type: 'lineup', entries: [] },
       { type: 'stats', figures: [] },
+      { type: 'voices', voices: [] },
       {
         type: 'compare',
         before: 'image-1.jpg',

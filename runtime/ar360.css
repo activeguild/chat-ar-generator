@@ -1647,6 +1647,63 @@ body:not(.by-pointer) .lp-share button:focus-visible {
   font-size: 0.85rem;
   line-height: 1.4;
 }
+/* お客様の声（docs/specs/lp-voices.md）。揃えが中央でも、長い感想を読みやすいよう左に揃える */
+.lp-voices {
+  align-self: stretch;
+  margin: 0 0 0.9em;
+  padding: 0;
+  color: var(--lp-text);
+  text-align: left;
+  list-style: none;
+}
+.intro #go + .lp-voices {
+  margin-top: 0.9em;
+}
+.lp-voices > li {
+  position: relative;
+  padding: 14px 16px;
+  overflow-wrap: anywhere;
+}
+.lp-voices > li + li {
+  margin-top: 10px;
+}
+/* 線の濃さだけを薄くする（開催概要と同じ理由） */
+.lp-voices > li::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--lp-text);
+  border-radius: 12px;
+  opacity: 0.35;
+  pointer-events: none;
+}
+.lp-voices blockquote {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+/* 引用符。文字の“ は、日本語の書体だと全角の右に寄って出るので、絵で出す */
+.lp-voices blockquote::before {
+  --lp-quote: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 16'%3E%3Cpath d='M8.500 1.500C6.500 3 5.500 4.700 5.500 6.500 7.300 6.700 8.500 8.200 8.500 10.300 8.500 12.600 6.900 14.500 4.600 14.500 2.200 14.500.5 12.600.5 9.800.5 5.500 3.300 1.900 7.500.2z'/%3E%3Cpath d='M19 1.500C17 3 16 4.700 16 6.500 17.800 6.700 19 8.200 19 10.300 19 12.600 17.400 14.500 15.100 14.500 12.700 14.500 11 12.600 11 9.800 11 5.500 13.800 1.900 18 .2z'/%3E%3C/svg%3E");
+  content: "";
+  display: block;
+  width: 20px;
+  height: 16px;
+  margin-bottom: 6px;
+  background: var(--lp-button);
+  -webkit-mask: var(--lp-quote) center / contain no-repeat;
+  mask: var(--lp-quote) center / contain no-repeat;
+}
+.lp-voices span {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+.lp-voices span::before {
+  content: "— ";
+}
 /* 流れ（docs/specs/lp-steps.md）。揃えが中央でも、番号と文を縦にそろえて読めるよう左に揃える */
 .lp-steps {
   align-self: stretch;
