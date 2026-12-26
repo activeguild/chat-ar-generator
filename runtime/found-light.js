@@ -56,32 +56,33 @@ float easeOut(float t) { float u = 1.0 - clamp(t, 0.0, 1.0); return 1.0 - u * u;
 
 const FRAGMENTS = {
   // 向かい合う 2 つの角（左上・右下）から光が出て、それぞれ縁を半周する。
-  // t は、その点がある半周（上と右・下と左）の中の位置（0〜1）。角の外は、角と同じ位置とみなす。
-  // 半周の境目では、隣の半周の光も重ねて、にじみがまっすぐ切れないようにする
+  // 縁に沿った位置を 1 つに決めると、角の対角線で位置が跳んで、にじみがまっすぐ切れる。
+  // 4 つの辺それぞれの、いちばん近い点の光を求めて、いちばん明るいものを使う
   frame: `${SHARED}
-float halfway(vec2 p) {
-  vec2 q = clamp(p / halfSize, -1.0, 1.0);
-  float w = halfSize.x * 2.0; float h = halfSize.y * 2.0;
-  vec2 d = halfSize - abs(p);
-  float s = d.y < d.x
-    ? (p.y > 0.0 ? q.x + 1.0 : 1.0 - q.x) * 0.5 * w
-    : w + (p.x > 0.0 ? 1.0 - q.y : q.y + 1.0) * 0.5 * h;
-  return s / (w + h);
-}
-float trail(float behind) {
-  return smoothstep(-0.04, 0.024, behind) * (0.25 + 0.75 * exp(-max(behind, 0.0) * 4.5));
+float ran; float all; float core; float halo;
+// from から to への辺。start と end は、半周の中の位置（0〜1）
+void edge(vec2 from, vec2 to, float start, float end) {
+  vec2 side = to - from;
+  float at = clamp(dot(spot - from, side) / dot(side, side), 0.0, 1.0);
+  float away = distance(spot, from + side * at);
+  float behind = ran - mix(start, end, at);
+  float trail = smoothstep(-0.04, 0.024, behind) * (0.25 + 0.75 * exp(-max(behind, 0.0) * 4.5));
+  float shine = mix(trail, 1.0, all);
+  core = max(core, (1.0 - smoothstep(0.004, 0.016, away)) * shine);
+  halo = max(halo, (exp(-away * 26.0) - 0.02) * shine);
 }
 void main() {
-  vec2 d = abs(spot) - halfSize;
-  float away = abs(length(max(d, 0.0)) + min(max(d.x, d.y), 0.0));
-  float ran = easeOut(progress / 0.6);
-  float t = halfway(spot);
-  float before = trail(ran) * smoothstep(-0.07, 0.0, t - 1.0);
-  float after = trail(ran - 1.0) * (1.0 - smoothstep(0.0, 0.07, t));
-  float all = smoothstep(0.5, 0.64, progress);
-  float shine = mix(max(trail(ran - t), max(before, after)), 1.0, all) * (1.0 - smoothstep(0.7, 1.0, progress));
-  float line = 1.0 - smoothstep(0.004, 0.016, away);
-  paint(line * shine, (exp(-away * 26.0) - 0.02) * shine);
+  ran = easeOut(progress / 0.6);
+  all = smoothstep(0.5, 0.64, progress);
+  core = 0.0; halo = 0.0;
+  vec2 a = halfSize; vec2 b = vec2(halfSize.x, -halfSize.y);
+  float turn = halfSize.x / (halfSize.x + halfSize.y);
+  edge(-b, a, 0.0, turn);
+  edge(a, b, turn, 1.0);
+  edge(b, -a, 0.0, turn);
+  edge(-a, -b, turn, 1.0);
+  float fade = 1.0 - smoothstep(0.7, 1.0, progress);
+  paint(core * fade, halo * fade);
 }`,
   sweep: `${SHARED}
 void main() {
