@@ -265,6 +265,22 @@ describe('createPartScratch（画像・文字を隠す銀色の面。docs/specs/
     expect(button()?.hidden).toBe(false);
   });
 
+  it('なぞったまま「こすらずに見る」を押し、なぞり続けても、演出は 1 回だけ（R4・R5）', () => {
+    const { lay, touch, fire, scratch, button, onReveal } = setup();
+    const { part } = lay();
+    touch(part);
+    fire('pointerdown', 0, 0.2);
+    fire('pointermove', 1, 0.2);
+    scratch.update(0.016);
+    button()?.click();
+    scratch.update(0.2);
+    fire('pointermove', 1, 0.6);
+    fire('pointermove', 0, 0.6);
+    scratch.update(0.2);
+    expect(part.covered).toBe(false);
+    expect(onReveal).toHaveBeenCalledOnce();
+  });
+
   it('なぞっている途中で見失っても、こすった分は残り、外の間は消さない（R7）', () => {
     const { lay, touch, fire } = setup();
     const { part } = lay(1000, 1000);

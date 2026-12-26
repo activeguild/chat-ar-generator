@@ -1785,6 +1785,14 @@ void main() {
       // 指の小さな揺れはタップとして扱う
       dragged = moved > DRAG_PX;
     });
+    // 端末が操作を取り上げると pointerup が来ない。残すと、銀色の面をこすったときに回り込む
+    for (const type of ['pointercancel', 'lostpointercapture']) {
+      gl.addEventListener(type, () => {
+        if (!drag) return;
+        tellOrbit();
+        drag = null;
+      });
+    }
     gl.addEventListener(
       'wheel',
       (e) => {

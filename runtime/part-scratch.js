@@ -62,6 +62,8 @@ export function createPartScratch(
   }
 
   function reveal(cover) {
+    // なぞったまま「こすらずに見る」を押したときに、続きでもう 1 度出さない
+    if (finger?.cover === cover) finger = null;
     cover.fading = reduceMotion ? FADE_SECONDS : 0;
   }
 
@@ -91,7 +93,6 @@ export function createPartScratch(
     cover.pen.stroke();
     cover.changed = true;
     if (cover.rub(from.x, from.y, x, y) < ENOUGH) return;
-    finger = null;
     reveal(cover);
     onReveal();
   }
