@@ -1,6 +1,7 @@
 import { type HowTo, INFO_STEP, pickUpStep } from '../ar/howTo';
 import { loadGuard } from '../ar/loadGuard';
 import { lpTheme } from '../ar/theme';
+import { ambientSoundWord } from '../ar360/config';
 import { escapeHtml } from '../ar360/escapeHtml';
 import {
   dock,
@@ -35,7 +36,9 @@ function howTo(config: ImageTrackingConfig): HowTo {
   const canMute = config.ui.sound === 'none' ? '' : '（「音あり」を押すと消せます）';
   const more = [
     ...(playsPartAmbientSound(config.features)
-      ? [`画像が見えている間、景色の音が流れます${canMute}。`]
+      ? [
+          `画像が見えている間、${ambientSoundWord(config.features.ambientSound)}が流れます${canMute}。`,
+        ]
       : []),
     ...(playsPartTapSound(config.features) ? [`画面を押すと音が鳴ります${canMute}。`] : []),
   ];

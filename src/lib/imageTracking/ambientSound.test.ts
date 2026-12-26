@@ -127,6 +127,12 @@ describe('使い方（R7）', () => {
     expect(renderImageTrackingPage(make('waves', 'top'))).toContain(
       '画像が見えている間、景色の音が流れます（「音あり」を押すと消せます）。',
     );
+    // ambient-music.md の R5
+    for (const music of ['musicbox', 'matsuri', 'sleigh'] as const) {
+      const page = renderImageTrackingPage(make(music, 'top'));
+      expect(page).toContain('画像が見えている間、曲が流れます（「音あり」を押すと消せます）。');
+      expect(page).not.toContain('景色の音');
+    }
   });
 });
 

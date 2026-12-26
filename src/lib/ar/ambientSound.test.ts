@@ -144,6 +144,87 @@ describe('環境音の波形（ar360-ambient-sound.md の R2・R3）', () => {
     expect(ring).toBeGreaterThan(2000);
     expect(ring).toBeLessThan(3500);
   });
+
+  // ambient-music.md の R2・R3
+  /** from 秒から seconds 秒の間の、freq の高さの強さ */
+  const strength = (samples: Float32Array, from: number, seconds: number, freq: number) => {
+    const start = Math.round(from * SOUND_RATE);
+    const count = Math.round(seconds * SOUND_RATE);
+    let re = 0;
+    let im = 0;
+    for (let i = 0; i < count; i++) {
+      const v = samples[(start + i) % samples.length] as number;
+      const angle = (Math.PI * 2 * freq * i) / SOUND_RATE;
+      re += v * Math.cos(angle);
+      im += v * Math.sin(angle);
+    }
+    return Math.hypot(re, im) / count;
+  };
+  const midi = (note: number) => 440 * 2 ** ((note - 69) / 12);
+  /** 拍の頭から seconds 秒で、いちばん強い半音（60 = ド） */
+  const loudestNote = (samples: Float32Array, at: number, seconds: number) => {
+    const notes = Array.from({ length: 37 }, (_, i) => 60 + i);
+    const power = notes.map((note) => strength(samples, at, seconds, midi(note)));
+    return notes[power.indexOf(Math.max(...power))] as number;
+  };
+  const mix = ([left, right]: [Float32Array, Float32Array]) =>
+    left.map((v, i) => v + (right[i] as number));
+
+  it('曲の長さは拍の間隔の整数倍で、くり返しても拍がずれない', () => {
+    for (const [sound, seconds, beat] of [
+      ['musicbox', 24, 0.5],
+      ['matsuri', 16, 0.5],
+      ['sleigh', 24, 0.5],
+    ] as const) {
+      const [, tune] = layersOf(sound);
+      expect(tune[0].length / SOUND_RATE).toBe(seconds);
+      expect((seconds / beat) % 1).toBe(0);
+    }
+  });
+
+  it('オルゴールは、ヘ長調の澄んだ高い音が、途切れずに続く', () => {
+    const [, tune] = layersOf('musicbox');
+    const F_MAJOR = [5, 7, 9, 10, 0, 2, 4];
+    const heard = new Set<number>();
+    for (let beat = 0; beat < 48; beat++) {
+      const note = loudestNote(mix(tune), beat * 0.5 + 0.02, 0.4);
+      expect(F_MAJOR).toContain(note % 12);
+      heard.add(note);
+    }
+    expect(heard.size).toBeGreaterThan(6);
+    expect(crossings(tune[0])).toBeGreaterThan(500);
+    const loud = loudness(tune);
+    expect(Math.min(...loud)).toBeGreaterThan(Math.max(...loud) * 0.02);
+  });
+
+  it('お祭りの太鼓は、2 秒ごとに低いドンが鳴り、打つ間に静かな所がある', () => {
+    const [, drums] = layersOf('matsuri');
+    const both = mix(drums);
+    const low = (at: number) =>
+      Math.max(...[90, 110, 130, 150].map((freq) => strength(both, at, 0.1, freq)));
+    for (let bar = 0; bar < 8; bar++) {
+      expect(low(bar * 2)).toBeGreaterThan(low(bar * 2 + 1.89) * 3);
+    }
+    const loud = loudness(drums);
+    const quiet = loud.filter((v) => v < Math.max(...loud) * 0.1).length / loud.length;
+    expect(quiet).toBeGreaterThan(0.2);
+  });
+
+  it('冬の鈴は、0.25 秒ごとの高い鈴の上で、ト長調のふしが鳴る', () => {
+    const [, tune] = layersOf('sleigh');
+    const both = mix(tune);
+    /** 隣との差を 2 回取って、低い音（ふし）を落とす */
+    const high = both.map((v, i) => v - 2 * (both[i - 1] ?? v) + (both[i - 2] ?? both[i - 1] ?? v));
+    const at = (seconds: number) => Math.round(seconds * SOUND_RATE);
+    for (let i = 0; i < 96; i++) {
+      const hit = rms(high, at(i * 0.25), at(i * 0.25 + 0.06));
+      expect(hit).toBeGreaterThan(rms(high, at(i * 0.25 + 0.19), at(i * 0.25 + 0.24)) * 1.5);
+    }
+    const G_MAJOR = [7, 9, 11, 0, 2, 4, 6];
+    for (let beat = 0; beat < 48; beat += 4) {
+      expect(G_MAJOR).toContain(loudestNote(both, beat * 0.5 + 0.02, 0.4) % 12);
+    }
+  });
 });
 
 function fakeContext() {

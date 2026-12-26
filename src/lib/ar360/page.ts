@@ -4,6 +4,7 @@ import { lpTheme } from '../ar/theme';
 import type { UploadedImage } from '../projects/types';
 import {
   type Ar360Config,
+  ambientSoundWord,
   clearSceneOf,
   clearShare,
   explainsObjects,
@@ -114,8 +115,8 @@ function howTo(config: Ar360Config): HowTo {
   if (playsAmbientSound(config)) {
     more.push(
       config.ui.sound === 'none'
-        ? '景色の音が流れます。'
-        : '景色の音が流れます（「音あり」を押すと消せます）。',
+        ? `${ambientSoundWord(features.ambientSound)}が流れます。`
+        : `${ambientSoundWord(features.ambientSound)}が流れます（「音あり」を押すと消せます）。`,
     );
   }
   if (playsTapSound(config)) {

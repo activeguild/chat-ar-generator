@@ -629,7 +629,7 @@ describe('SceneInspector', () => {
       expect(chosen()).toEqual(['なし']);
       expect(
         items.map((li) => within(li).queryByRole('button', { name: /を聞く$/ }) !== null),
-      ).toEqual([false, ...Array(10).fill(true)]);
+      ).toEqual([false, ...Array(13).fill(true)]);
     });
 
     it('聞いても設定は変わらず、名前を押すと、鳴らしたまま別の 1 回分として変わる（R3・R4・R5）', async () => {
@@ -834,6 +834,9 @@ describe('SceneInspector', () => {
       'たき火',
       'セミの声',
       '風鈴',
+      'オルゴール',
+      'お祭りの太鼓',
+      '冬の鈴',
     ]);
     expect(notes()).toHaveClass('notes', 'reserved');
     expect(notes()).toContainElement(screen.getByText(advice));

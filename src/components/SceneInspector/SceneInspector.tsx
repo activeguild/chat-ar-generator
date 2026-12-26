@@ -193,6 +193,9 @@ const AMBIENT_SOUND_NAMES: Record<AmbientSound, string> = {
   fire: 'たき火',
   cicadas: 'セミの声',
   windchime: '風鈴',
+  musicbox: 'オルゴール',
+  matsuri: 'お祭りの太鼓',
+  sleigh: '冬の鈴',
 };
 
 const SOUND_OPTIONS = AMBIENT_SOUNDS.map((value) => ({ value, label: AMBIENT_SOUND_NAMES[value] }));
