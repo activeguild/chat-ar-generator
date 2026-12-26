@@ -14,6 +14,7 @@ import { flushSync } from 'react-dom';
 import { type ArConfig, isImageTracking } from '../../lib/ar/config';
 import type { Ar360Config } from '../../lib/ar360/config';
 import { draftErrors, sameConfig } from '../../lib/ar360/editing';
+import { choosesUnusable, settleUi } from '../../lib/ar360/featureUi';
 import type { EditTarget } from '../../lib/chat/edit';
 import { cutOutImage } from '../../lib/images/cutOutImage';
 import type { ImagePurpose, UploadedImage, UploadedMedia } from '../../lib/projects/types';
@@ -433,6 +434,10 @@ export function EditorOverlay({
     target === 'scene' && !isImageTracking(draft) && !isImageTracking(original)
       ? { draft, original }
       : null;
+  const change360 = (next: Ar360Config, separate = false) => {
+    const steps = [...history.past, history.present].map(({ config }) => config as Ar360Config);
+    change(settleUi(steps, next), separate || choosesUnusable(draft as Ar360Config, next));
+  };
   const sceneIt = target === 'scene' && isImageTracking(draft) ? draft : null;
 
   const current: ProblemSelection =
@@ -625,7 +630,7 @@ export function EditorOverlay({
                     errors={errors}
                     originalBackground={scene360.original.background}
                     selection={scene}
-                    onChange={change}
+                    onChange={change360}
                     onUpload={upload}
                   />
                 )}

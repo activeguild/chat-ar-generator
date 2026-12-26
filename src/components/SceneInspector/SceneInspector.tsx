@@ -1384,14 +1384,17 @@ export function AmbientSoundFields({
         />
       </FoldGroup>
       {/* 見本より上に出す・「なし」で場所ごと消すと、見本の位置が動いて、続けて押したときに隣に当たる */}
-      <div className={`${styles.notes} ${value === 'none' ? styles.reserved : ''}`}>
-        <p className={styles.note}>{note}</p>
-        {!canMute && (
-          <p className={styles.note}>
-            音を消せるように、体験中の UI で「音のボタン」を出すのがおすすめです
-          </p>
-        )}
-      </div>
+      {/* 「なし」を選ぶと音のボタンも消え、音を選ぶと戻るので（editor-feature-off.md）、すすめの文の分も場所を残す */}
+      <KeepHeight resetKey="ambientSound">
+        <div className={`${styles.notes} ${value === 'none' ? styles.reserved : ''}`}>
+          <p className={styles.note}>{note}</p>
+          {!canMute && (
+            <p className={styles.note}>
+              音を消せるように、体験中の UI で「音のボタン」を出すのがおすすめです
+            </p>
+          )}
+        </div>
+      </KeepHeight>
     </>
   );
 }

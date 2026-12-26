@@ -725,6 +725,128 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(undo()).toBeDisabled();
   });
 
+  describe('機能を OFF にしたときの、体験中の UI の片付け（editor-feature-off.md）', () => {
+    const game: Ar360Config = {
+      ...editConfig,
+      features: { ...editConfig.features, findGame: true, fireworks: true },
+      ui: { ...editConfig.ui, compass: 'top', sound: 'bottom', counter: 'top', reticle: true },
+    };
+    const open = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+    const toggle = (name: string) => userEvent.click(screen.getByRole('checkbox', { name }));
+    /** 体験中の UI を開いて [目盛り, 音のボタン, 見つけた数, 照準] を読み、「機能」に戻る */
+    async function ui() {
+      await open('体験中の UI');
+      const values = ['目盛り', '音のボタン', '見つけた数'].map(
+        (name) => (screen.getByRole('combobox', { name }) as HTMLSelectElement).value,
+      );
+      const { checked } = screen.getByRole('checkbox', { name: '照準を出す' }) as HTMLInputElement;
+      await open('機能');
+      return [...values, checked];
+    }
+    const SHOWN = ['top', 'bottom', 'top', true];
+
+    async function start(config = game) {
+      const media = stubMatchMedia(true);
+      const tick = clock();
+      const { props } = setup({ target: 'scene', config });
+      await open('機能');
+      return { media, tick, props };
+    }
+
+    it('R1〜R4: OFF にするとそのまま確定でき、ON に戻すと元の場所に戻る。どちらも 1 回で戻せる', async () => {
+      const { props } = await start();
+      await toggle('見つけるゲーム');
+      expect(await ui()).toEqual(['top', 'bottom', 'none', false]);
+      await toggle('花火');
+      expect(await ui()).toEqual(['top', 'none', 'none', false]);
+      expect(screen.queryByText('確定する前に直してください')).toBeNull();
+      await open('確定');
+      expect(props.onConfirm).toHaveBeenCalledWith({
+        ...game,
+        features: editConfig.features,
+        ui: { ...editConfig.ui, compass: 'top' },
+      });
+      await userEvent.click(undo());
+      expect(await ui()).toEqual(['top', 'bottom', 'none', false]);
+      await toggle('見つけるゲーム');
+      expect(await ui()).toEqual(SHOWN);
+    });
+
+    it('R3: OFF → ON の後に「元に戻す」を押しても、もう一度 ON にすれば戻る', async () => {
+      await start();
+      await toggle('見つけるゲーム');
+      await toggle('見つけるゲーム');
+      await userEvent.click(undo());
+      expect(await ui()).toEqual(['top', 'bottom', 'none', false]);
+      await toggle('見つけるゲーム');
+      expect(await ui()).toEqual(SHOWN);
+    });
+
+    it('R3: 取り消した置き場所には戻さない', async () => {
+      await start(editConfig);
+      await toggle('見つけるゲーム');
+      await open('体験中の UI');
+      await userEvent.selectOptions(screen.getByRole('combobox', { name: '見つけた数' }), 'top');
+      await open('機能');
+      await toggle('見つけるゲーム');
+      for (let i = 0; i < 3; i += 1) await userEvent.click(undo());
+      expect(undo()).toBeDisabled();
+      await toggle('見つけるゲーム');
+      expect(await ui()).toEqual(['none', 'none', 'none', false]);
+    });
+
+    it.each([
+      ['すぐに', 0],
+      ['間を空けて', 2000],
+    ])('R3: OFF の間に自分で%s選び直した物は、戻さない', async (_, ms) => {
+      const { tick } = await start();
+      await toggle('花火');
+      await open('体験中の UI');
+      const sound = () => screen.getByRole('combobox', { name: '音のボタン' });
+      await userEvent.selectOptions(sound(), 'top');
+      expect(screen.getByText('確定する前に直してください')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '確定' })).toBeDisabled();
+      tick(ms);
+      await userEvent.selectOptions(sound(), 'none');
+      await open('機能');
+      await toggle('花火');
+      expect(await ui()).toEqual(['top', 'none', 'top', true]);
+    });
+
+    it('R3: OFF を取り消した後に選び直した場所を、次の OFF → ON で残す', async () => {
+      await start();
+      await toggle('見つけるゲーム');
+      await userEvent.click(undo());
+      await open('体験中の UI');
+      await userEvent.selectOptions(screen.getByRole('combobox', { name: '見つけた数' }), 'none');
+      await open('機能');
+      await toggle('見つけるゲーム');
+      await toggle('見つけるゲーム');
+      expect(await ui()).toEqual(['top', 'bottom', 'none', true]);
+    });
+
+    it('R3: 途中で画面が狭くなっても、ON に戻すと戻る', async () => {
+      const { media } = await start();
+      await toggle('見つけるゲーム');
+      media.set(false);
+      media.set(true);
+      await toggle('見つけるゲーム');
+      expect(await ui()).toEqual(SHOWN);
+    });
+
+    it('R3: 音は、環境音を選んでも・季節のセットで付けても戻る', async () => {
+      await start();
+      await toggle('花火');
+      await userEvent.selectOptions(screen.getByRole('combobox', { name: '環境音' }), 'waves');
+      expect(await ui()).toEqual(SHOWN);
+      await userEvent.selectOptions(screen.getByRole('combobox', { name: '環境音' }), 'none');
+      expect(await ui()).toEqual(['top', 'none', 'top', true]);
+      await open('季節・行事');
+      await open('雪');
+      expect(await ui()).toEqual(SHOWN);
+    });
+  });
+
   it('画像トラッキングでも、季節・行事は続けて押すと 1 回ずつ戻り、打ちかけの色の誤りも消える', async () => {
     stubMatchMedia(true);
     const at = { x: 0, y: 0, z: 0, size: 0.5, tilt: 90, appear: 'fade' } as const;
