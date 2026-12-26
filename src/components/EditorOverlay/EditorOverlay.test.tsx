@@ -2315,7 +2315,7 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
         const result = setup({ target: 'scene', config: front, ...options });
         pick(1);
         fireEvent.click(screen.getByRole('button', { name: /位置（m）/ }));
-        post({ type: 'facing', turn: 0 });
+        post({ type: 'facing', turn: 0, order: 1 });
         return result;
       };
 
@@ -2339,9 +2339,40 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
         expect(send.mock.calls.filter(([data]) => data.source === 'editor-overlay')).toEqual([]);
       });
 
+      it('3D ビューでドラッグした・選び直した分が描かれる前でも、その続きから動かす（R6）', () => {
+        open();
+        const view = frame().contentWindow as Window;
+        const tell = (data: object) =>
+          window.dispatchEvent(
+            new MessageEvent('message', {
+              data: { source: 'ar360-editor', ...data },
+              source: view,
+              origin: window.location.origin,
+            }),
+          );
+        const rotation = { x: 0, y: 0, z: 0 };
+        act(() => {
+          tell({
+            type: 'transform',
+            index: 1,
+            position: { x: 3, y: 0, z: -4 },
+            rotation,
+            scale: 1,
+          });
+          view.dispatchEvent(new KeyboardEvent('keydown', { ...RIGHT, repeat: true }));
+        });
+        expect(place()).toEqual({ x: 3.1, y: 0, z: -4 });
+        act(() => {
+          tell({ type: 'select', index: null });
+          view.dispatchEvent(new KeyboardEvent('keydown', { ...RIGHT, repeat: true }));
+        });
+        pick(1);
+        expect(place()).toEqual({ x: 3.1, y: 0, z: -4 });
+      });
+
       it('見ている向きが変わったら、それに合わせる（R2）', () => {
         open();
-        post({ type: 'facing', turn: 2 });
+        post({ type: 'facing', turn: 2, order: 2 });
         pressInFrame(RIGHT);
         expect(place()).toEqual({ x: -0.1, y: 0, z: -5 });
       });
@@ -2361,9 +2392,11 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
         touch(label);
         expect(press(label, RIGHT).defaultPrevented).toBe(false);
         pick(1);
-        post({ type: 'facing', turn: null });
+        post({ type: 'facing', turn: null, order: 3 });
+        // 並んでいた前の知らせが、ドラッグの始まりより後に届いた
+        post({ type: 'facing', turn: 0, order: 2 });
         expect(pressInFrame(RIGHT).defaultPrevented).toBe(false);
-        post({ type: 'facing', turn: 0 });
+        post({ type: 'facing', turn: 0, order: 4 });
         pick(null);
         expect(pressInFrame(RIGHT).defaultPrevented).toBe(false);
         await userEvent.click(screen.getByRole('button', { name: '背景' }));

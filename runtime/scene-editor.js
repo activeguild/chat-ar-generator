@@ -148,6 +148,8 @@ let facing;
 // 押したポインターと、ギズモを掴んでいるポインター（掴んでいなければ null）。別の指が触れることもあるので区別する
 let pressed = null;
 let grabbing = null;
+// ギズモで掴んでいる間に届いた state。映すとギズモが外れて、ついて来なくなるので、離すまで待たせる
+let heldState = null;
 window.addEventListener(
   'pointerdown',
   (e) => {
@@ -159,6 +161,7 @@ gizmo.addEventListener('dragging-changed', (e) => {
   orbit.enabled = !e.value;
   grabbing = e.value ? pressed : null;
   tellFacing();
+  if (!e.value && heldState !== null) release();
 });
 
 function makeLabel(text) {
@@ -239,6 +242,21 @@ function show() {
   items.forEach(pose);
   highlight();
   attachGizmo();
+}
+
+/** ギズモを離したときに、待たせていた state を映す。離した物は、その知らせの返りが届くまで、離したままの姿にしておく */
+function release() {
+  const { selected } = state;
+  const { position } = items[selected].holder;
+  const { rotation, scale } = items[selected].body;
+  state = heldState;
+  heldState = null;
+  show();
+  buildAmbient();
+  if (state.selected !== selected) return;
+  items[selected].holder.position.copy(position);
+  items[selected].body.rotation.copy(rotation);
+  items[selected].body.scale.copy(scale);
 }
 
 function build() {
@@ -443,6 +461,11 @@ window.addEventListener('message', (event) => {
   if (press !== null && press.index !== null && data.state.revision !== state.revision) {
     press = { ...press, x: Number.POSITIVE_INFINITY, index: null, moved: false };
   }
+  if (gizmo.dragging && data.state.revision === state.revision) {
+    heldState = data.state;
+    return;
+  }
+  heldState = null;
   state = data.state;
   show();
   buildAmbient();
@@ -462,16 +485,24 @@ buildAmbient();
 
 // 矢印キーで物を動かす向きを、チャット画面が決めるために、見ている向きを知らせる（変わったときだけ）。
 // 手前から見るのが 0 で、右へ 90 度回るごとに 1。物をドラッグしている間は null で、キーでは動かさせない
-// 並べる（tell）と、押し続けているキーより後に届いて、掴んだ後も物が動くことがあるので、その場で渡す
+// ドラッグの始まりは、並べる（tell）と押し続けているキーより後に届き、掴んだ物が動いてしまうので、その場で渡す。
+// 終わりは、離した場所の知らせ（transform）より先に届かないよう並べる。追い越しは order で見分ける
+let order = 0;
 function tellFacing() {
   const dragging = gizmo.dragging || (press !== null && press.index !== null);
   const quarter = Math.round(orbit.getAzimuthalAngle() / (Math.PI / 2));
   const turn = dragging ? null : (quarter + 4) % 4;
   if (turn === facing) return;
   facing = turn;
+  order += 1;
+  const message = { type: 'facing', turn, order };
+  if (turn !== null) {
+    tell(message);
+    return;
+  }
   window.parent.dispatchEvent(
     new MessageEvent('message', {
-      data: { source: 'ar360-editor', type: 'facing', turn },
+      data: { source: 'ar360-editor', ...message },
       origin: window.origin,
       source: window,
     }),
