@@ -401,6 +401,86 @@ describe('runTurn', () => {
       const result = await runTurn(made, { kind: 'text', text: '雰囲気を変えたい' }, d);
       expect(result.pendingQuestion?.id).toBe('toolu_3');
     });
+
+    describe('かざす画像が要るとき（R10）', () => {
+      const target = {
+        text: 'かざす画像を送ってください',
+        options: [],
+        multiple: false,
+        allowText: false,
+        image: true,
+        purpose: 'target',
+      };
+      const poster = {
+        file: 'image-1.jpg',
+        width: 1200,
+        height: 1600,
+        bytes: 1000,
+        target: { features: 9 },
+      };
+      const waiting = async () => {
+        const { deps: d } = deps([message([tool('toolu_t', 'ask_user', target)], 'tool_use')]);
+        return runTurn({ ...started(), uploads: [] }, { kind: 'start' }, d);
+      };
+      const upload: TurnInput = { kind: 'upload', image: poster, questionId: 'toolu_t' };
+      const { arType: _, ...trackingInput } = itConfig;
+
+      it('画像のカードは出し、届いたら、模様が少なくても質問せずに作りきる', async () => {
+        const asked = await waiting();
+        expect(asked.pendingQuestion).toMatchObject({ id: 'toolu_t', purpose: 'target' });
+        const { deps: d, calls } = deps([
+          message([ask('toolu_1')], 'tool_use'),
+          message([tool('toolu_2', 'set_image_tracking_config', trackingInput)], 'tool_use'),
+          message([text('作りました')]),
+        ]);
+        const sent = {
+          ...asked,
+          uploads: [poster],
+          media: [{ file: 'video-1.mp4', kind: 'video' as const, bytes: 1000, seconds: 30 }],
+          typedTexts: ['https://example.com/product'],
+        };
+        const result = await runTurn(sent, upload, d);
+        const answer = uploadAnswer(poster, 'target', true);
+        expect(calls[0]?.messages.at(-1)?.content).toEqual([
+          { type: 'tool_result', tool_use_id: 'toolu_t', content: answer },
+        ]);
+        expect(answer).toContain('聞かずにこのまま使い');
+        expect(answer).not.toContain('ask_user');
+        expect(result.pendingQuestion).toBeNull();
+        expect(result.publishedVersion).toBe(1);
+      });
+
+      it('画像の代わりに文を送っても、質問せずに作りきる', async () => {
+        const { deps: d } = deps([
+          message([ask('toolu_1')], 'tool_use'),
+          message([tool('toolu_2', 'set_ar_config', config)], 'tool_use'),
+          message([text('作りました')]),
+        ]);
+        const asked = { ...(await waiting()), uploads: project().uploads };
+        const result = await runTurn(asked, { kind: 'text', text: '画像はまだ無いです' }, d);
+        expect(result.pendingQuestion).toBeNull();
+        expect(result.publishedVersion).toBe(1);
+      });
+
+      it('届いた後の返答が失敗しても、再送・続きの文のどちらでも質問は断る', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const sent = { ...(await waiting()), uploads: [poster] };
+        const failed = await runTurn(sent, upload, deps([new Error('500')]).deps);
+        for (const next of [{ kind: 'retry' }, { kind: 'text', text: '青く' }] as const) {
+          const { deps: d } = deps([
+            message([ask('toolu_1')], 'tool_use'),
+            message([text('はい')]),
+          ]);
+          expect((await runTurn(failed, next, d)).pendingQuestion).toBeNull();
+        }
+      });
+
+      it('届いた画像の回答が断られても、届いたことは会話に残す', async () => {
+        const sent = { ...(await waiting()), uploads: [poster] };
+        const result = await runTurn(sent, upload, deps([message([], 'refusal')]).deps);
+        expect(JSON.stringify(result.history)).toContain('聞かずにこのまま使い');
+      });
+    });
   });
 
   it('例の設定を伝える前に文を送ったら、例の設定を伝える文を前に付ける（いままでの始め方では付けない）', async () => {

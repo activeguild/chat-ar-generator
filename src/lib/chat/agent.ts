@@ -143,21 +143,28 @@ export function uploadNotice(image: UploadedImage): string {
  * 画像のカードからアップロードしたときの、Claude への回答。360 度背景のカードでは 2:1 かどうかも伝え、
  * 2:1 でなければ同意を得るまで使わせない（「ゆがむ」と伝えた直後に「使って」と指示すると、指示のほうに従われる）
  */
-export function uploadAnswer(image: UploadedImage, purpose: UploadPurpose): string {
+export function uploadAnswer(
+  image: UploadedImage,
+  purpose: UploadPurpose,
+  finishing = false,
+): string {
   const { file, width, height } = image;
   const head = `画像がアップロードされました（ファイル名 ${file}、${width}×${height}）。`;
   const use = `この質問の用途に、file に "${file}" を指定して使ってください。`;
-  if (purpose === 'target') return `${head}${colorsNote(image)}${targetNote(image)}`;
+  if (purpose === 'target') return `${head}${colorsNote(image)}${targetNote(image, finishing)}`;
   if (purpose !== 'background') return `${head}${use}${colorsNote(image)}${edgeNote(image)}`;
   if (width === height * 2) return `${head}${shapeNote(image)}${use}`;
   return `${head}${shapeNote(image)}ゆがむことをユーザーに伝えて使うかを ask_user で確かめ、同意を得てから background の file に "${file}" を指定してください（同意の前は set_ar_config で使わない）。`;
 }
 
 /** かざす画像のカードの回答の後半。模様が少ない画像は、使えなくはしないが、確かめてもらう（R5） */
-function targetNote(image: UploadedImage): string {
+function targetNote(image: UploadedImage, finishing: boolean): string {
   const use = `かざす画像として認識用のデータを作りました。set_image_tracking_config の target の file に "${image.file}" を指定してください。`;
   const features = image.target?.features ?? 0;
   if (features >= LOW_DETAIL_FEATURES) return use;
+  if (finishing) {
+    return `${use}ただし、模様が少なく、認識しにくいかもしれません。聞かずにこのまま使い、仕上がりと一緒に、認識しにくいかもしれないので公開の前にスマホで確かめてほしいことと、別の画像に替えられることを伝えてください。`;
+  }
   return `${use}ただし、模様が少なく、認識しにくいかもしれません。このことをユーザーに伝え、別の画像にするか、このまま使ってスマホで確かめるかを ask_user で選んでもらってください（このまま使ってもよい）。`;
 }
 
@@ -248,7 +255,11 @@ function userBlocks(record: ProjectRecord, input: TurnInput): BetaContentBlockPa
         const question = imageQuestionFor(record, questionId);
         const bubble = uploadBubble(image);
         record.timeline.push({ kind: 'user', text: bubble });
-        return takePending(record, uploadAnswer(image, cardPurpose(question)), bubble);
+        return takePending(
+          record,
+          uploadAnswer(image, cardPurpose(question), record.finishing),
+          bubble,
+        );
       }
       record.timeline.push({ kind: 'notice', text: uploadNotice(image) });
       return [...takePending(record, UNANSWERED), { type: 'text', text: uploadMessage(image) }];
@@ -297,7 +308,7 @@ function appendUser(record: ProjectRecord, blocks: BetaContentBlockParam[]): voi
 }
 
 /**
- * この送信の返答では質問させないか（「残りはお任せ」・書いた文から作りきる）。
+ * この送信の返答では質問させないか。record は送信を入れる前のプロジェクト（「残りはお任せ」・書いた文から作りきる）。
  * 再送では、失敗した送信のときのまま続ける（docs/specs/chat-leave-rest.md の R5・start-from-idea.md の R5）
  */
 export function isFinishing(record: ProjectRecord, input: TurnInput): boolean | undefined {
@@ -363,6 +374,7 @@ function dropRefused(record: ProjectRecord, start: SendStart, kept: boolean): vo
       uploadAnswer(u, 'lp'),
       uploadAnswer(u, 'background'),
       uploadAnswer(u, 'target'),
+      uploadAnswer(u, 'target', true),
     ]),
     ...record.media.map(mediaAnswer),
   ]);
@@ -423,8 +435,8 @@ export async function runTurn(
   }
   const start = record.sendStart;
   const missed = missedStart(record, input, record.history.length > 0);
+  record.finishing = isFinishing(original, input);
   const blocks = userBlocks(record, input);
-  record.finishing = isFinishing(record, input);
   appendUser(record, missed === null ? blocks : [...textBlocks(missed), ...blocks]);
   await deps.checkpoint?.({ ...record, needsRetry: true });
   record.needsRetry = false;
@@ -514,7 +526,7 @@ export async function runTurn(
         const parsed = questionId === null ? parseQuestion(block.id, block.input) : null;
         const barred =
           record.finishing && questionId === null
-            ? refuseQuestion(original.config, record.config, parsed)
+            ? refuseQuestion(original.config, record, parsed)
             : null;
         if (barred !== null) {
           refuse(barred);

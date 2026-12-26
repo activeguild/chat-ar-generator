@@ -472,6 +472,57 @@ describe('runClaudeCodeTurn', () => {
       }
     });
 
+    it('かざす画像のカードは出し、届いたら質問せずに作りきる（R10）', async () => {
+      const target = {
+        ...ask,
+        text: 'かざす画像を送ってください',
+        allowText: false,
+        image: true,
+        purpose: 'target',
+      };
+      const asking = fakeSdk(async function* ({ callTool }) {
+        await callTool('ask_user', target);
+        yield* reply(init, success);
+      });
+      const asked = await runClaudeCodeTurn(
+        { ...started, uploads: [] },
+        { kind: 'start' },
+        deps(asking.sdk),
+      );
+      expect(asked.pendingQuestion).toMatchObject({ purpose: 'target' });
+      const image = {
+        file: 'image-1.jpg',
+        width: 1200,
+        height: 1600,
+        bytes: 1,
+        target: { features: 9 },
+      };
+      const prompts: string[] = [];
+      const { sdk } = fakeSdk(async function* ({ prompt, callTool }) {
+        prompts.push(prompt);
+        await callTool('ask_user', ask);
+        await callTool('ask_user', target);
+        const { arType: _, ...input } = itConfig;
+        await callTool('set_image_tracking_config', input);
+        yield* reply(init, text('作りました'), success);
+      });
+      const questionId = asked.pendingQuestion?.id ?? '';
+      const sent = {
+        ...asked,
+        uploads: [image],
+        media: [{ file: 'video-1.mp4', kind: 'video' as const, bytes: 1000, seconds: 30 }],
+        typedTexts: ['https://example.com/product'],
+      };
+      const result = await runClaudeCodeTurn(
+        sent,
+        { kind: 'upload', image, questionId },
+        deps(sdk),
+      );
+      expect(prompts[0]).toContain('聞かずにこのまま使い');
+      expect(result.pendingQuestion).toBeNull();
+      expect(result.publishedVersion).toBe(1);
+    });
+
     it('何を作りたいか読み取れないときの最初の 4 問は、断った後でも出す（R8）', async () => {
       const { sdk } = fakeSdk(async function* ({ callTool }) {
         await callTool('ask_user', ask);

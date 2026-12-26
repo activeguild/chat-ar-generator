@@ -95,9 +95,10 @@ export const IDEA_START =
   `${IDEA_BEGIN}\n` +
   'ユーザーは、足りない所をすべてあなたに任せています。質問や型の提案をせず、この返答で次のように作りきってください。\n' +
   '1. 書いた文に合うプリセットを 1 つ自分で選び、用途・雰囲気・オブジェクト・機能・LP・体験中の画面のうち書いていないことも、用途と体験に合うものにまとめて決めて、1 回で書き出す。書いた文にあった希望（数・色・場面・機能など）は、すべて設定に入れる\n' +
-  '2. 店名・日付・期間・場所・料金・景品・URL などの事実は作らず、無くても成り立つ文にする。届いていない画像・動画・声は使わない。先に同意が要る設定（環境音など）は、書いた文で頼まれているときだけ入れる\n' +
+  '2. 店名・日付・期間・場所・料金・景品・URL などの事実は作らず、無くても成り立つ文にする。届いていない画像・動画・声は使わない（動画などの代わりは 3D の形や文字で組む）。先に同意が要る設定（環境音など）は、書いた文で頼まれているときだけ入れる\n' +
   '3. 書き出したら ask_user は呼ばず、何をどう決めたかと、どれも後から変えられることを 2〜3 文で伝えて終える。事実や素材が足りずに入れられなかったものがあれば、何があれば足せるかも伝える\n' +
-  '次にユーザーが何かを送ったら、この決まりは終わりで、いつもどおり質問してよい。\n' +
+  '質問してよいのは、書いた文が、ポスター・チラシ・商品のパッケージなど決めた画像にカメラをかざす AR を求めているときの、かざす画像だけです。書き出す前に ask_user を image: true・purpose: "target" で 1 回だけ呼んで頼み、届いたら、動画やリンクの URL など、ほかの素材・事実は聞かずに上の 1〜3 のとおり作りきる。画像が無いと言われたら、360 度の AR で作りきり、画像があればかざす AR に作り直せると伝える。\n' +
+  '作りきった後にユーザーが何かを送ったら、この決まりは終わりで、いつもどおり質問してよい。\n' +
   '書いた文が無いとき・何を作りたいか読み取れないとき・使い方などの質問だけのときは、作らずに（質問には短く答えてから）、「進め方（共通）」の 1 の 4 問（用途・雰囲気・オブジェクト・機能）から始めてください。';
 
 type Published = Pick<ProjectRecord, 'config' | 'publishedVersion' | 'timeline'>;
@@ -165,13 +166,24 @@ export function heardStart({
   return publishedVersion > (fromIdea ? 0 : 1) + edits.length;
 }
 
-/** この送信で、書いた文から質問せずに作りきるか（まだ伝わっていない書いた文を、開始か続きの文と一緒に伝えるとき） */
+/**
+ * この送信で、書いた文から質問せずに作りきるか。record は送信を入れる前のプロジェクト。
+ * まだ伝わっていない書いた文を伝えるときと、作りきる途中（かざす画像を待っている・失敗した）の続きのとき
+ */
 export function makesFromIdea(
-  record: Pick<ProjectRecord, 'timeline' | 'publishedVersion'>,
+  record: Pick<
+    ProjectRecord,
+    'config' | 'timeline' | 'publishedVersion' | 'finishing' | 'needsRetry' | 'pendingQuestion'
+  >,
   input: TurnInput,
 ): boolean {
-  const telling = input.kind === 'start' || input.kind === 'text';
-  return telling && ideaOf(record.timeline) !== null && !heardStart(record);
+  if (input.kind !== 'start' && input.kind !== 'text') {
+    // チャット欄から添付した画像（questionId が null）は、用途を聞いてから使う
+    if (input.kind !== 'upload' || input.questionId === null) return false;
+  }
+  const interrupted = record.needsRetry || record.pendingQuestion?.purpose === 'target';
+  if (record.finishing === true && record.config === null && interrupted) return true;
+  return ideaOf(record.timeline) !== null && !heardStart(record);
 }
 
 /** 開始の文としてこちらが作った文か（断られた送信を外すとき、こちらが作った文として残す） */

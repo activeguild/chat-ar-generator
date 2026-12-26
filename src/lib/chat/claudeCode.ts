@@ -150,7 +150,7 @@ function promptFor(record: ProjectRecord, input: TurnInput): string {
         const bubble = uploadBubble(image);
         record.timeline.push({ kind: 'user', text: bubble });
         closeQuestion(record, bubble);
-        return answerPrompt(question, uploadAnswer(image, cardPurpose(question)));
+        return answerPrompt(question, uploadAnswer(image, cardPurpose(question), record.finishing));
       }
       record.timeline.push({ kind: 'notice', text: uploadNotice(image) });
       return `${skipNote(record)}${uploadMessage(image)}`;
@@ -203,8 +203,8 @@ export async function runClaudeCodeTurn(
   deps: ClaudeCodeDeps,
 ): Promise<ProjectRecord> {
   const record = structuredClone(original);
+  record.finishing = isFinishing(original, input);
   const sent = promptFor(record, input);
-  record.finishing = isFinishing(record, input);
   // 編集の知らせの吹き出しも数えるので、promptFor の後で見る
   const missed =
     missedStart(record, input, heardStart(record))?.join('\n\n') ?? lostEdit(record, input);
@@ -262,9 +262,7 @@ export async function runClaudeCodeTurn(
     async (args) => {
       if (asked) return error(ONE_QUESTION);
       const parsed = parseQuestion(randomUUID(), args);
-      const barred = record.finishing
-        ? refuseQuestion(original.config, record.config, parsed)
-        : null;
+      const barred = record.finishing ? refuseQuestion(original.config, record, parsed) : null;
       if (barred !== null) {
         declined = true;
         return error(barred);

@@ -1,4 +1,5 @@
 import type { ArConfig } from '../ar/config';
+import type { ProjectRecord } from '../projects/store';
 import type { Question } from '../projects/types';
 import { ANSWER_MESSAGES, type Answer, formatAnswer, sampleAnswerNote } from './a2ui';
 import { layoutMoveNote } from './layoutMove';
@@ -30,7 +31,7 @@ export const FINISH_CLOSING =
 
 /** 作りたいものを書いて始めた返答（docs/specs/start-from-idea.md）の中で質問を出そうとしたときに、Claude に返す文 */
 export const NO_QUESTIONS_FOR_IDEA =
-  '質問は出していません。ユーザーは作りたいものを書いて、足りない所をすべて任せたので、この返答では質問も型の提案も素材の依頼もできません。まだ書き出していなければ、書いていないことを自分で決めて書き出してください。書き出していれば、何をどう決めたかと、後から変えられること、足りない事実・素材があれば何があれば足せるかを文で伝えて終えてください。何を作りたいか読み取れないときだけ、書き出す前に、questions に見出し「用途」「雰囲気」「オブジェクト」「機能」の 4 問をちょうどそろえて ask_user を呼べます。';
+  '質問は出していません。ユーザーは作りたいものを書いて、足りない所をすべて任せたので、この返答では質問も型の提案もできません（素材は、下のかざす画像だけ頼めます）。まだ書き出していなければ、書いていないことを自分で決めて書き出してください。書き出していれば、何をどう決めたかと、後から変えられること、足りない事実・素材があれば何があれば足せるかを文で伝えて終えてください。書き出す前に ask_user を呼べるのは次の 2 つだけです。決めた画像にカメラをかざす AR を求められていて、かざす画像がまだ届いていないとき、image: true・purpose: "target" でその画像を頼む。何を作りたいか読み取れないとき、questions に見出し「用途」「雰囲気」「オブジェクト」「機能」の 4 問をちょうどそろえて聞く。';
 
 /** 書いた文から作って質問を断った後、Claude が何も言わずに終わったときに、代わりに出す締めの文 */
 export const IDEA_CLOSING = 'お任せで作りました。変えたいところがあれば、いつでも教えてください。';
@@ -47,15 +48,19 @@ function isOpening({ parts = [] }: Question): boolean {
 
 /**
  * 質問させない返答で出そうとした質問（形が正しくなければ null）を断る文。出してよければ null。
- * before は返答の始まりの設定。「残りはお任せ」は書き出した後だけなので、無ければ書いた文から作っている
+ * before は返答の始まりの設定、now はいまの状態。「残りはお任せ」は書き出した後だけなので、無ければ書いた文から作っている
  */
 export function refuseQuestion(
   before: ArConfig | null,
-  now: ArConfig | null,
+  now: Pick<ProjectRecord, 'config' | 'uploads'>,
   question: Question | null,
 ): string | null {
   if (before !== null) return NO_MORE_QUESTIONS;
-  if (now === null && question !== null && isOpening(question)) return null;
+  if (now.config === null && question !== null) {
+    if (isOpening(question)) return null;
+    const arrived = now.uploads.some((image) => image.target !== undefined);
+    if (question.purpose === 'target' && !arrived) return null;
+  }
   return NO_QUESTIONS_FOR_IDEA;
 }
 

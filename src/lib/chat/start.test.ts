@@ -276,6 +276,7 @@ describe('作りたいものを書いて始めたときの文', () => {
     for (const label of ['用途', '雰囲気', 'オブジェクト', '機能']) {
       expect(IDEA_START).toContain(label);
     }
+    expect(IDEA_START).toContain('purpose: "target" で 1 回だけ呼んで');
     // 事実は作らず、何があれば足せるかを伝える（R9）
     expect(IDEA_START).toContain('などの事実は作らず');
     expect(IDEA_START).toContain('何があれば足せるか');
@@ -319,12 +320,43 @@ describe('作りたいものを書いて始めたときの文', () => {
     const start = { kind: 'start' } as const;
     const typed = { kind: 'text', text: '色は青で' } as const;
     const image = { file: 'image-1.jpg', width: 100, height: 100, bytes: 1 };
-    expect(makesFromIdea(record, start)).toBe(true);
-    expect(makesFromIdea(record, typed)).toBe(true);
+    const attached = { kind: 'upload', image, questionId: null } as const;
+    const fresh = projectRecord({ timeline });
+    expect(makesFromIdea(fresh, start)).toBe(true);
+    expect(makesFromIdea(fresh, typed)).toBe(true);
     // 添付した画像は、用途を聞いてから使う
-    expect(makesFromIdea(record, { kind: 'upload', image, questionId: null })).toBe(false);
+    expect(makesFromIdea(fresh, attached)).toBe(false);
     const heard = [...timeline, { kind: 'assistant', text: 'はい' } as const];
-    expect(makesFromIdea({ ...record, timeline: heard }, typed)).toBe(false);
-    expect(makesFromIdea({ ...record, timeline: [] }, start)).toBe(false);
+    expect(makesFromIdea(projectRecord({ timeline: heard }), typed)).toBe(false);
+    expect(makesFromIdea(projectRecord(), start)).toBe(false);
+  });
+
+  it('作りきる途中で、かざす画像を待っているか失敗していれば、続きも質問せずに作りきる（R10）', () => {
+    const typed = { kind: 'text', text: '画像は無いです' } as const;
+    const image = { file: 'image-1.jpg', width: 100, height: 100, bytes: 1 };
+    const sent = { kind: 'upload', image, questionId: 'q1' } as const;
+    const card = {
+      id: 'q1',
+      text: 'かざす画像を送ってください',
+      options: [],
+      multiple: false,
+      allowText: false,
+      image: true,
+    };
+    const heard = [...timeline, { kind: 'assistant', text: 'はい' } as const];
+    const pendingQuestion = { ...card, purpose: 'target' as const };
+    const waiting = projectRecord({ timeline: heard, finishing: true, pendingQuestion });
+    expect(makesFromIdea(waiting, sent)).toBe(true);
+    expect(makesFromIdea(waiting, typed)).toBe(true);
+    expect(makesFromIdea({ ...waiting, pendingQuestion: null, needsRetry: true }, typed)).toBe(
+      true,
+    );
+    // 「質問に答えながら作る」で始めた会話の、かざす画像のカード
+    expect(makesFromIdea({ ...waiting, finishing: undefined }, sent)).toBe(false);
+    // 最初の 4 問に答えた後は、いつもどおり質問する
+    expect(makesFromIdea({ ...waiting, pendingQuestion: card }, typed)).toBe(false);
+    // 書き出した後の「残りはお任せ」の失敗の続きは、質問してよい（chat-leave-rest.md の R5）
+    const made = { ...waiting, config: exampleConfig('aquarium'), needsRetry: true };
+    expect(makesFromIdea(made, typed)).toBe(false);
   });
 });

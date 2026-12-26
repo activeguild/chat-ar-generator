@@ -236,15 +236,19 @@ describe('refuseQuestion', () => {
     })),
   });
   const opening = card(['用途', '雰囲気', 'オブジェクト', '機能']);
+  const target: Question = { ...question, options: [], image: true, purpose: 'target' };
+  const none = { config: null, uploads: [] };
 
   it('残りを任された返答では、どの質問も断る（chat-leave-rest.md の R5）', () => {
-    expect(refuseQuestion(config, config, question)).toBe(NO_MORE_QUESTIONS);
-    expect(refuseQuestion(config, config, opening)).toBe(NO_MORE_QUESTIONS);
+    const made = { config, uploads: [] };
+    expect(refuseQuestion(config, made, question)).toBe(NO_MORE_QUESTIONS);
+    expect(refuseQuestion(config, made, opening)).toBe(NO_MORE_QUESTIONS);
+    expect(refuseQuestion(config, made, target)).toBe(NO_MORE_QUESTIONS);
   });
 
   it('書いた文から作るときは、最初の 4 問のカードだけを、書き出す前に限って通す（start-from-idea.md の R3・R8）', () => {
-    expect(refuseQuestion(null, null, opening)).toBeNull();
-    expect(refuseQuestion(null, config, opening)).toBe(NO_QUESTIONS_FOR_IDEA);
+    expect(refuseQuestion(null, none, opening)).toBeNull();
+    expect(refuseQuestion(null, { ...none, config }, opening)).toBe(NO_QUESTIONS_FOR_IDEA);
     for (const other of [
       question,
       bundle,
@@ -252,7 +256,19 @@ describe('refuseQuestion', () => {
       card(['用途', '雰囲気', 'オブジェクト', '場所']),
       null,
     ]) {
-      expect(refuseQuestion(null, null, other)).toBe(NO_QUESTIONS_FOR_IDEA);
+      expect(refuseQuestion(null, none, other)).toBe(NO_QUESTIONS_FOR_IDEA);
     }
+  });
+
+  it('書いた文から作るときも、かざす画像のカードは、画像が届くまで通す（start-from-idea.md の R10）', () => {
+    const image = { file: 'image-1.jpg', width: 1200, height: 1600, bytes: 1 };
+    expect(refuseQuestion(null, none, target)).toBeNull();
+    // かざす画像ではない画像しか届いていない
+    expect(refuseQuestion(null, { ...none, uploads: [image] }, target)).toBeNull();
+    const arrived = { ...none, uploads: [{ ...image, target: { features: 900 } }] };
+    expect(refuseQuestion(null, arrived, target)).toBe(NO_QUESTIONS_FOR_IDEA);
+    expect(refuseQuestion(null, { ...none, config }, target)).toBe(NO_QUESTIONS_FOR_IDEA);
+    const lp: Question = { ...target, purpose: 'lp' };
+    expect(refuseQuestion(null, none, lp)).toBe(NO_QUESTIONS_FOR_IDEA);
   });
 });
