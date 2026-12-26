@@ -5,7 +5,7 @@ type Target = ImageTrackingConfig['target'];
 /**
  * Claude が target.showOnPc（lp-target-on-pc.md）を省いた書き出しに前の true を残し、残したことを Claude に伝える文を返す。
  * 編集画面で付けた分が、別の頼みの書き出しで黙って消えないようにする。
- * fromSample は、前のかざす画像が例の見本か。見本を試すために付いていた true は、替えた画像には引き継がない（start-from-image-example.md の R4）
+ * fromSample は、前のかざす画像が例の見本か。例には見本を試すために最初から true が付いていて、ユーザーが付けたかは見分けられないので、替えた画像には引き継がずに確かめさせる（start-from-image-example.md の R4）
  */
 export function keepShowOnPc(
   previous: Target | null,
@@ -17,7 +17,7 @@ export function keepShowOnPc(
     return {
       target: next,
       notice:
-        '見本を試すための値だった target.showOnPc は外しました。PC で見た人にも試してもらいたいとユーザーが答えているなら、target.showOnPc に true を書いてください。',
+        'かざす画像を見本から替えたので、target.showOnPc（true）は引き継いでいません（例には、見本を試すために最初から付いています）。ユーザーが編集画面で付けた・PC で見た人にも試してもらいたいと言っていたなら、target.showOnPc に true を書いてください。分からなければ、どちらにするかをユーザーに聞いてください。',
     };
   }
   return {
