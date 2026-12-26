@@ -44,7 +44,7 @@ const DATE = new RegExp(
     `(?:(?:(?<year>\\d{4})|(?<era>${Object.keys(ERAS).join('|')}) ?(?<eraYear>元|\\d{1,2})) ?年 ?|(?<!\\d|年 ?|(?<![\\d-])(?:19|20)\\d{2} ))(?<month>\\d{1,2}) ?月 ?(?<date>\\d{1,2}) ?日(?![間目前後]|以[内上])`,
     '(?<![\\d/.])(?<numYear>\\d{4})(?<mark>[/.])(?<numMonth>\\d{1,2})\\k<mark>(?<numDate>\\d{1,2})(?!\\d|[/.]\\d)',
     '(?<![\\d-])(?<isoYear>\\d{4})-(?<isoMonth>\\d{1,2})-(?<isoDate>\\d{1,2})(?![\\d-])',
-    '(?<![\\d/.])(?<slashMonth>\\d{1,2})/(?<slashDate>\\d{1,2})(?!\\d|[/.]\\d)',
+    '(?<!\\d|[/.]|第 ?)(?<slashMonth>\\d{1,2})/(?<slashDate>\\d{1,2})(?!\\d|[/.]\\d)',
     '(?<!\\d)(?<onlyDate>\\d{1,2}) ?日(?![間目前後]|以[内上])',
   ].join('|'),
   'g',
@@ -59,9 +59,11 @@ const RANGE = new RegExp(`^ ?(?:${TIME})? ?(?:(?<mark>[〜~\\-–—])|から|�
 const LIST = new RegExp(`^ ?(?:${TIME}(?: ?[〜~\\-–—] ?${TIME})?)? ?[・、] ?$`, 'i');
 const TIMES = new RegExp(`${TIME}(?: ?(?:[〜~\\-–—]|から) ?${TIME})?`, 'gi');
 /** 日付として読めなかった年。これがあるときは、年の無い日付の年を決められない */
-const UNREAD_YEAR = /(?<![\d-])(?:19|20)\d{2}(?![\d-])|\d ?年|元年|[来翌昨去今]年/;
-/** 終わりの日を読み切れていないかもしれない文（「〜」「3日間」「20（日）」「12.27」など） */
-const UNREAD = /\d|[〜~\-–—]|から|より|以降|年/;
+const UNREAD_YEAR = /(?<![\d-])(?:19|20)\d{2}(?!\d)|\d ?年|元年|[来翌昨去今]年/;
+/** 終わった催しの行に残っていてよい言葉。ほかの言葉（「スタート」「は休み」「3日間」など）が残れば、読み切れていない */
+const PLAIN = /[\s・、,。()/]|まで|に|開催|開場|開演|終演|閉演|終了|閉幕|締切|予備日/g;
+/** NFKC で数字になり、日付の数字とつながる丸数字など（「①5月3日」） */
+const ENCLOSED = /[\u2460-\u24ff\u2776-\u2793\u3251-\u325f\u32b1-\u32bf]/g;
 /** 過ぎていて当たり前の日付の項目 */
 const PAST_BY_NATURE = /開始|発売|設立|創業|創立|竣工|オープン|開店|公開日|誕生/;
 
@@ -112,9 +114,7 @@ function readWritten(text: string): Written[] {
     const before = all.at(-1);
     const gap = before === undefined ? null : text.slice(before.end, start);
     const end = bare + (after?.[0].length ?? 0);
-    // 「12月1日〜（改行）12月20日は休み」の 12月20日は、終わりではない
-    const aside = gap?.includes('\n') === true && /^ ?は/.test(text.slice(end));
-    const ranged = gap !== null && RANGE.test(gap) && !aside;
+    const ranged = gap !== null && RANGE.test(gap);
     const at = { weekday, ranged, joined: false, start, end };
 
     if (g.onlyDate !== undefined) {
@@ -137,8 +137,8 @@ function readWritten(text: string): Written[] {
     const year = yearOf(g);
     const month = Number(g.month ?? g.numMonth ?? g.isoMonth ?? g.slashMonth);
     const date = Number(g.date ?? g.numDate ?? g.isoDate ?? g.slashDate);
-    // 「12/31」は、曜日が続くか、期間の終わりのときだけ（分数と見分けられないため）
-    if (g.slashMonth !== undefined && weekday === undefined && !ranged) continue;
+    // 「12/31」は、「（木）」が続くか、期間の終わりのときだけ（分数や「第2/4土曜」と見分けられないため）
+    if (g.slashMonth !== undefined && after?.[1] === undefined && !ranged) continue;
     if (g.month === undefined && isCode(year, month, date)) continue;
     all.push({ ...at, year, month, date });
   }
@@ -246,15 +246,35 @@ const isVague = (all: Written[], rest: string) =>
   UNREAD_YEAR.test(rest) ||
   all.some(({ year, month, date }) => year !== null && !exists(year, month, date));
 
-/** 日付と曜日の食い違いと、暦に無い日付 */
-export function dateNotes(source: string, now: number): string[] {
-  const text = evened(source);
+const textOf = (source: string) => evened(source.replace(ENCLOSED, ' '));
+
+/** 文に書いてある日付の年 */
+const yearsIn = (source: string) =>
+  readWritten(textOf(source)).flatMap(({ year }) => (year === null ? [] : [year]));
+
+/** 今日から見て、終わったばかりか、これからのいちばん早い日 */
+function nearToday(written: Written, today: Day): Day | undefined {
+  const { year } = partsOf(today);
+  const years = Array.from({ length: LEAP_GAP_YEARS + 2 }, (_, i) => year - 1 + i);
+  return daysIn(years, written).find((day) => day >= today - RECENT_DAYS);
+}
+
+/** 日付と曜日の食い違いと、暦に無い日付。years は、ページのほかの文に書いてある年 */
+export function dateNotes(source: string, now: number, years: number[] = []): string[] {
+  const text = textOf(source);
   const all = readWritten(text);
+  const today = todayOf(now);
   const vague = isVague(all, restOf(text, all));
-  const notes = resolve(all, todayOf(now)).flatMap(([day], i) => {
+  const dated = all.some((written) => written.year !== null);
+  const notes = resolve(all, today).flatMap(([day], i) => {
     const written = all[i] as Written;
-    const { year, month, date } = written;
-    if (vague && year === null && exists(LEAP_YEAR, month, date)) return [];
+    const { year, month, date, weekday } = written;
+    if (year === null) {
+      if (vague && exists(LEAP_YEAR, month, date)) return [];
+      // 同じ文の年とは別の年の日付（ほかの文にある年・昔の開店の日と並べた今回の日）かもしれない
+      const others = [...daysIn(years, written), dated ? nearToday(written, today) : undefined];
+      if (weekday !== undefined && others.some((other) => fits(other, written))) return [];
+    }
     if (day === undefined) {
       return [`${year === null ? '' : `${year}年`}${month}月${date}日という日付はありません`];
     }
@@ -268,11 +288,11 @@ export function dateNotes(source: string, now: number): string[] {
 /** 開催概要の 1 行が、終わった催しのままかもしれないか。読み切れない書き方では、知らせない */
 function isOver(label: string, value: string, today: Day): boolean {
   if (PAST_BY_NATURE.test(label)) return false;
-  const text = evened(value);
+  const text = textOf(value);
   const all = readWritten(text);
   const rest = restOf(text, all);
   const days = resolve(all, today).flat();
-  if (days.length === 0 || UNREAD.test(rest) || isVague(all, rest)) return false;
+  if (days.length === 0 || rest.replace(PLAIN, '') !== '' || isVague(all, rest)) return false;
   const last = Math.max(...days);
   const { year, month, date } = partsOf(today);
   return last < today && last >= dayOf(year - 2, month, date);
@@ -297,9 +317,11 @@ export type DateMark = { heading: string; index: number; notes: string[] };
  */
 export function dateMarks(config: ArConfig, now: number): DateMark[] {
   const today = todayOf(now);
-  return pageTexts(config).flatMap(({ heading, items }) =>
+  const groups = pageTexts(config);
+  const years = groups.flatMap(({ items }) => items.flatMap(({ text }) => yearsIn(text)));
+  return groups.flatMap(({ heading, items }) =>
     items.flatMap(({ name, text }, index) => {
-      const notes = dateNotes(text, now);
+      const notes = dateNotes(text, now, years);
       if (name === COUNTDOWN_AT_NAME && isPassed(text, now)) notes.unshift(COUNTDOWN_NOTE);
       if (name.startsWith(OVERVIEW_NAME) && isOver(name.slice(OVERVIEW_NAME.length), text, today)) {
         notes.unshift(PAST_NOTE);
