@@ -341,24 +341,20 @@ describe('書き出すページと Claude への説明（R8・R9）', () => {
   });
 
   it('影が自動で付き、設定が無いことを伝える', () => {
-    expect(SYSTEM_PROMPT).toContain('影は自動で付く');
-    expect(SYSTEM_PROMPT).toContain('消す・濃さ・向きを変える設定は無い');
-    expect(SYSTEM_PROMPT).toContain('3D の形にはいつも付く');
-    // 作品全体ではなく、頼まれた部品で分ける（影の付く部品と付かない部品が混ざった作品があるため）
-    expect(SYSTEM_PROMPT).toContain('影を付けたい・影が出ないと言われたら、頼まれた部品で決める');
-    // 「寝かせた部品」と書くと、tilt が 0 でも影の付く物（浮かせた部品・3D の形）まで含んで読める
-    expect(SYSTEM_PROMPT).not.toContain('寝かせた部品なら、書き出し直しても');
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('画像の面に影を落とす')) ?? '';
+    expect(line).toContain('設定に書かなくてもいつも付き、消す・濃さ・向きを変えることはできない');
+    // 影の付く条件（R4）は 1 か所に書き、後の文はそれを指すだけにする
+    expect(line).toContain(
+      '影が付くのは、3D の形と、tilt が 0 でないか z が 0.02 より大きいほかの部品。画像全体に重ねた動画には付かない',
+    );
     // 前に書き出したページには、書き出し直すまで付かない
-    expect(SYSTEM_PROMPT).toContain(
-      '影の付く部品なら、まず同じ設定で set_image_tracking_config を呼んで書き出し直してから伝える',
+    expect(line).toContain(
+      '影の付く部品なら、同じ設定で書き出し直してから、付いていることを伝える',
     );
-    expect(SYSTEM_PROMPT).toContain(
-      '影の付かない部品と、書き出し直しても影が見えない部品なら、書き出し直しをくり返さず、z を上げて浮かせる提案をする',
+    expect(line).toContain('まだ一度も書き出していなければ、作るページにいつも付くと伝える');
+    expect(line).toContain('影の付かない部品なら、書き出し直さずに、影の付く条件を伝える');
+    expect(line).toContain(
+      '書き出し直した後も見えないと言われたら、くり返し書き出さずに、暗い画像の上や部品の下に隠れた所では見えにくいことを伝える',
     );
-    // 3D の形は tilt を変えても見た目が変わらないため、どの部品にも効く z を勧める。影は黒いので、暗い画像の上では付いていても見えにくい
-    expect(SYSTEM_PROMPT).toContain('かざす画像が暗いと影は見えにくいことも伝える');
-    // 画像全体に重ねた動画は tilt・z を使わないので、起こす提案をしない
-    expect(SYSTEM_PROMPT).toContain('画像全体に重ねた動画なら、付けられないと伝える');
-    expect(SYSTEM_PROMPT).toContain('ほかの部品は、tilt が 0 で z が 0.02 以下なら付かない');
   });
 });
