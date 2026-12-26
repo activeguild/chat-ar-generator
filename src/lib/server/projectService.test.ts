@@ -1954,6 +1954,7 @@ describe('projectService（画像トラッキング）', () => {
       const input = {
         ...rest,
         target: { file: 'image-1.png' },
+        ui: { sound: 'none' },
         parts: parts.filter((p) => p.type === 'card').map((p) => ({ ...p, afterVideo: false })),
       };
       createMessage.mockResolvedValue(reply([{ type: 'text', text: 'はい' }]));
