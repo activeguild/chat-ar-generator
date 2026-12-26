@@ -65,6 +65,7 @@ describe('PartsHierarchy', () => {
       '1. 動画',
       '2. 新発売',
       '配色',
+      '季節・行事',
       '機能',
       '体験中の UI',
       'かざす画像',
@@ -77,6 +78,8 @@ describe('PartsHierarchy', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: '配色' }));
     expect(selected()).toEqual({ kind: 'section', section: 'colors' });
+    await userEvent.click(screen.getByRole('button', { name: '季節・行事' }));
+    expect(selected()).toEqual({ kind: 'section', section: 'season' });
     await userEvent.click(screen.getByRole('button', { name: '機能' }));
     expect(selected()).toEqual({ kind: 'section', section: 'features' });
     await userEvent.click(screen.getByRole('button', { name: '体験中の UI' }));
@@ -119,8 +122,9 @@ describe('PartsHierarchy', () => {
     await userEvent.click(screen.getByRole('button', { name: '機能' }));
     expect(screen.queryByRole('button', { name: /^選んだ部品を/ })).toBeNull();
     const mark = (name: string) => iconOf(screen.getByRole('button', { name }));
-    expect(['配色', '機能', '体験中の UI', 'かざす画像'].map(mark)).toEqual([
+    expect(['配色', '季節・行事', '機能', '体験中の UI', 'かざす画像'].map(mark)).toEqual([
       'palette',
+      'calendar-days',
       'sparkles',
       'smartphone',
       'scan-line',

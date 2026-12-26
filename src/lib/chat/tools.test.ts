@@ -2183,6 +2183,11 @@ describe('画像トラッキングの新しい部品・演出（R21〜R25）', (
     expect(line).toContain('商品・作品・記念の品・写真');
     expect(line).toContain('説明のある物は、押すと説明が出る');
     expect(line).toContain('省くと前の値が残り、やめるときは false を書く');
+    // 大きくして見る（part-pick-up-zoom.md の R9）
+    expect(line).toContain('2 本の指（PC はホイール）で 4 倍まで大きくできる');
+    expect(line).toContain('いつも付いていて、選ぶ設定は無い');
+    expect(line).toContain('前に書き出したページには、書き出し直すまで付かない');
+    expect(pickUp.description).toContain('2 本の指で大きくでき');
   });
 
   it('プロンプトで、PC の画面でも試してもらうか、来てもらうかを聞かせる（lp-target-on-pc.md の R7）', () => {

@@ -1,4 +1,5 @@
 import {
+  CalendarDays,
   Copy,
   type LucideIcon,
   Palette,
@@ -25,7 +26,7 @@ import { EditorRow } from '../EditorRow/EditorRow';
 import styles from './PartsHierarchy.module.scss';
 
 /** 一覧で選べる、部品以外の設定のまとまり */
-export type PartsSection = 'colors' | 'features' | 'ui' | 'target';
+export type PartsSection = 'colors' | 'season' | 'features' | 'ui' | 'target';
 
 /** 画像トラッキングの 3D の編集画面で選んでいるもの */
 export type PartsSelection =
@@ -33,6 +34,7 @@ export type PartsSelection =
 
 export const PARTS_SECTION_NAMES: Record<PartsSection, string> = {
   colors: '配色',
+  season: '季節・行事',
   features: '機能',
   ui: '体験中の UI',
   target: 'かざす画像',
@@ -40,6 +42,7 @@ export const PARTS_SECTION_NAMES: Record<PartsSection, string> = {
 
 const SECTION_ICONS: Record<PartsSection, LucideIcon> = {
   colors: Palette,
+  season: CalendarDays,
   features: Sparkles,
   ui: Smartphone,
   target: ScanLine,
@@ -54,7 +57,7 @@ type Props = {
   onChange: (config: ImageTrackingConfig) => void;
 };
 
-/** 画像トラッキングの 3D の編集画面の左の一覧。部品と、配色・機能・体験中の UI・かざす画像（R15・R16） */
+/** 画像トラッキングの 3D の編集画面の左の一覧。部品と、配色・季節・行事・機能・体験中の UI・かざす画像（R15・R16） */
 export function PartsHierarchy({ config, uploads, media, selection, onSelect, onChange }: Props) {
   const { parts } = config;
   const selectedPart = selection?.kind === 'part' ? selection.index : null;
