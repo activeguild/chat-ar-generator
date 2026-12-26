@@ -25,6 +25,7 @@
 | [ar360-chat-generator.md](./ar360-chat-generator.md) | チャットで 360 度 AR ページを作る（プリセット・周囲の演出・撮影ボタン・クリアのメッセージ・雲と虹を含む） | 確定 |
 | [scene-background.md](./scene-background.md) | ヒアリングの答えに合う 360 度画像（用意した景色）を選んで、背景にする（360 度） | 確定 |
 | [start-from-example.md](./start-from-example.md) | 用途別の例を選んで、動く AR ができた状態から作り始める（360 度） | 確定 |
+| [start-from-image-example.md](./start-from-image-example.md) | 見本のかざす画像つきの例を選んで、動く AR ができた状態から作り始める（画像トラッキング） | 確定 |
 | [editor-undo.md](./editor-undo.md) | 編集画面（LP・3D）で、直した内容を元に戻す・やり直す | 確定 |
 | [editor-duplicate.md](./editor-duplicate.md) | 編集画面（LP・3D）で、選んだ物・部品を複製する | 確定 |
 | [editor-selection-keys.md](./editor-selection-keys.md) | 編集画面（LP・3D）で、選んだ物・部品をキーで消す・複製する | 確定 |
@@ -181,6 +182,7 @@
 | [lp-heading-mark.md](./lp-heading-mark.md) | LP（開始画面）の見出しに、飾りを付ける（360 度・画像トラッキング） | 確定 |
 | [ar360-look-hint.md](./ar360-look-hint.md) | 360 度の体験を始めた直後に、スマホを動かして見回せることを案内する | 確定 |
 | [ar-page-look.md](./ar-page-look.md) | AR ページの見た目を、AR ページ用のデザインルール（`design-ar.md`）にそろえる（360 度・画像トラッキング） | 実装済み |
+| [ambient-music.md](./ambient-music.md) | 環境音に、オルゴール・お祭りの太鼓・冬の鈴の曲を足す（360 度・画像トラッキング） | 確定 |
 | [ambient-sound-kinds.md](./ambient-sound-kinds.md) | 環境音に、川のせせらぎ・たき火・セミの声・風鈴を足す（360 度） | 確定 |
 | [lp-callout.md](./lp-callout.md) | LP（開始画面）に、特典やお知らせを目立たせる「お知らせの枠」を置く（360 度・画像トラッキング） | 確定 |
 | [sound-choice-samples.md](./sound-choice-samples.md) | チャットで環境音を選ぶとき、その場で聞いて選ぶ（360 度） | 確定 |

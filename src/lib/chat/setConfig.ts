@@ -16,6 +16,7 @@ import { keepPartFeatures } from './partFeatures';
 import { keepPartInfo } from './partInfo';
 import { keepPartMotion } from './partMotion';
 import { keepPartPickUp } from './partPickUp';
+import { isSampleTarget } from './sampleTarget';
 import { keepShowOnPc } from './showOnPc';
 import { missingStepIcons, withoutNoneIcons } from './stepIcons';
 import { type SET_AR_CONFIG, SET_IMAGE_TRACKING_CONFIG } from './tools';
@@ -112,7 +113,11 @@ function parseInput(
       before?.features,
     );
     if (!parsed.ok) return parsed;
-    const { target, notice } = keepShowOnPc(before?.target ?? null, parsed.config.target);
+    const { target, notice } = keepShowOnPc(
+      before?.target ?? null,
+      parsed.config.target,
+      before !== null && isSampleTarget(before, record.uploads),
+    );
     const pickUp = keepPartPickUp(before?.features ?? null, parsed.config.features);
     const features = keepPartFeatures(before?.features ?? null, pickUp.features);
     const motion = keepPartMotion(before?.parts ?? null, parsed.config.parts);

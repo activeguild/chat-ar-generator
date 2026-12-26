@@ -16,6 +16,7 @@ import { UPLOAD_LIMITS } from '../ar360/images';
 import type { AgentDeps } from '../chat/agent';
 import { BAD_QUESTION } from '../chat/tools';
 import type { ImageTrackingConfig } from '../imageTracking/config';
+import { imageExample } from '../imageTracking/examples';
 import { createProjectStore } from '../projects/store';
 import {
   createProjectService,
@@ -121,6 +122,7 @@ describe('defaultPaths', () => {
       threeDir: '/app/node_modules/three/build',
       scenesDir: '/app/assets/scenes',
       engineDir: '/app/vendor/8thwall',
+      examplesDir: '/app/assets/examples',
     });
   });
 });
@@ -184,6 +186,67 @@ describe('projectService', () => {
     expect(createMessage).toHaveBeenCalledTimes(1);
   });
 
+  it('画像トラッキングの例から作ると、見本のかざす画像を送られた画像と同じ形で持って書き出す', async () => {
+    const created = await service.create('seaCard');
+    const { config } = imageExample('seaCard');
+    expect(created).toMatchObject({
+      title: '魚が泳ぎ出すカード',
+      config,
+      publishedVersion: 1,
+      uploads: [{ file: 'image-1.jpg', width: 1200, height: 1600, sample: true }],
+      timeline: [{ kind: 'user', text: '例「魚が泳ぎ出すカード」から始めます' }],
+      awaitingStart: true,
+    });
+    expect(created.uploads[0]?.target?.features).toBeGreaterThan(0);
+    expect(createMessage).not.toHaveBeenCalled();
+    const written = await readdir(service.outputDir(created.id));
+    expect(written).toEqual(
+      expect.arrayContaining(['image-1.jpg', 'image-1-target.png', 'image-1-guide.png']),
+    );
+    const sample = await readFile(join(process.cwd(), 'assets', 'examples', 'seaCard.jpg'));
+    const saved = await readFile(join(service.outputDir(created.id), 'image-1.jpg'));
+    expect(saved.equals(sample)).toBe(true);
+    expect(await service.list()).toMatchObject([{ arType: 'imageTracking', published: true }]);
+
+    const copied = await service.copy(created.id);
+    expect(copied).toMatchObject({
+      ok: true,
+      value: { config, uploads: created.uploads, title: '魚が泳ぎ出すカード（コピー）' },
+    });
+    // 読み直しても見本の印が残る
+    expect(await service.get(created.id)).toMatchObject({
+      ok: true,
+      value: { uploads: [{ sample: true }] },
+    });
+
+    // ユーザーが後から送った画像には、見本の印を付けない
+    const added = await service.addImage(created.id, png(2, 1), 'background');
+    const uploads = added.ok ? added.value.project.uploads : [];
+    expect(uploads.map(({ file, sample }) => [file, sample])).toEqual([
+      ['image-1.jpg', true],
+      ['image-2.png', undefined],
+    ]);
+  });
+
+  it('見本のかざす画像を使えなければ例外にし、作りかけのプロジェクトを残さない', async () => {
+    const examplesDir = join(root, 'examples');
+    await mkdir(examplesDir);
+    await writeFile(join(examplesDir, 'cakeMenu.jpg'), 'not an image');
+    const broken = createProjectService({
+      ...defaultPaths(process.cwd()),
+      root,
+      examplesDir,
+      createMessage,
+      claudeCodeSdk: fakeClaudeCodeSdk().sdk,
+      backend: 'api',
+    });
+    await expect(broken.create('cakeMenu')).rejects.toThrow(
+      '見本のかざす画像 cakeMenu.jpg を使えません',
+    );
+    await expect(broken.create('seaCard')).rejects.toThrow('seaCard.jpg');
+    expect(await broken.list()).toEqual([]);
+  });
+
   it('作りたいものを書いて作ると、書き出さずに吹き出しだけを置き、打った文として残す', async () => {
     const created = await service.createFromIdea('チラシから https://example.com/menu を開く');
     expect(created).toMatchObject({
@@ -207,7 +270,10 @@ describe('projectService', () => {
     await writeFile(join(root, 'output'), '');
     vi.spyOn(console, 'error').mockImplementation(() => {});
     await expect(service.create('ourStory')).rejects.toThrow();
+    // 見本のかざす画像は、書き出しの前に保存している
+    await expect(service.create('seaCard')).rejects.toThrow();
     expect(await service.list()).toEqual([]);
+    expect(await readdir(join(root, 'data', 'projects'))).toEqual([]);
   });
 
   describe('前に作った AR を元に作る', () => {
@@ -1949,8 +2015,25 @@ describe('projectService（画像トラッキング）', () => {
   it('トップで書いた文の URL は、ユーザーが打った URL としてリンクに使える（書いていない URL は断る）', async () => {
     const versionOf = async (idea: string) => {
       const { id } = await service.createFromIdea(idea);
+      createMessage.mockResolvedValueOnce(card('target'));
+      await service.send(id, { kind: 'start' });
+      // 書いた文から作るときは、かざす画像のほかの素材（動画など）を頼まずに作りきる
+      const { arType: _, parts, ...rest } = itConfig;
+      const input = {
+        ...rest,
+        target: { file: 'image-1.png' },
+        ui: { sound: 'none' },
+        parts: parts.filter((p) => p.type === 'card').map((p) => ({ ...p, afterVideo: false })),
+      };
       createMessage.mockResolvedValue(reply([{ type: 'text', text: 'はい' }]));
-      const project = await service.get(await publishedItWithLink(id, '次へ'));
+      createMessage.mockResolvedValueOnce(
+        reply(
+          [{ type: 'tool_use', id: 'c', name: 'set_image_tracking_config', input }],
+          'tool_use',
+        ),
+      );
+      await service.upload(id, pngImage(480, 660, true), 'toolu_card');
+      const project = await service.get(id);
       return project.ok && project.value.publishedVersion;
     };
     expect(await versionOf('チラシから https://example.com/product を開く')).toBe(1);
@@ -2191,14 +2274,11 @@ describe('projectService（画像トラッキング）', () => {
     expect(await files()).not.toContain('image-tracking.js');
   });
 
-  async function publishedItWithLink(
-    from?: string,
-    text = 'リンクは https://example.com/product',
-  ): Promise<string> {
-    const id = await asked('target', from);
+  async function publishedItWithLink(): Promise<string> {
+    const id = await asked('target');
     await service.upload(id, pngImage(480, 660, true), 'toolu_card');
     createMessage.mockResolvedValueOnce(card('video'));
-    await service.send(id, { kind: 'text', text });
+    await service.send(id, { kind: 'text', text: 'リンクは https://example.com/product' });
     const { arType: _, ...input } = { ...itConfig, target: { file: 'image-1.png' } };
     createMessage.mockResolvedValueOnce(
       reply([{ type: 'tool_use', id: 'c', name: 'set_image_tracking_config', input }], 'tool_use'),

@@ -16,7 +16,7 @@
 
 ## 要件
 
-- R1: 画像トラッキングの設定に `features.ambientSound` を書ける。値は 360 度と同じ（`none`・`waves`・`rain`・`wind`・`birds`・`insects`・`underwater`・`stream`・`fire`・`cicadas`・`windchime`）。省略は `none` と同じ
+- R1: 画像トラッキングの設定に `features.ambientSound` を書ける。値は 360 度と同じ（`none`・`waves`・`rain`・`wind`・`birds`・`insects`・`underwater`・`stream`・`fire`・`cicadas`・`windchime`・`musicbox`・`matsuri`・`sleigh`）。省略は `none` と同じ
 - R2: 選んだ音は、画像が見えている間だけ流れる。見つけると約 1.5 秒かけて大きくなり、見失うと約 1 秒で消える。見つけ直すとまた流れる。手に取った部品を見ている間は、画像から外しても流れ続ける
 - R3: 動画・声が聞こえている間は、環境音を約 1/3 に小さくして重ねる。終わると戻る。音の入っていない動画と分かるときは、小さくしない
 - R4: 音のボタン（`ui.sound`）は、環境音だけでも出せる。「音なし」にするとすぐ消え、「音あり」に戻すとまた流れる。どの音も無いのに出すと `ui.sound: 音のボタンは、動画か声のある部品か、押したときの音（features.tapSound）か、環境音（features.ambientSound）があるときだけ出せます` で断る
@@ -74,3 +74,4 @@
 ## 変更履歴
 
 - 2026-12-26 作成（定期実行）
+- 2026-12-26 オルゴール・お祭りの太鼓・冬の鈴の曲を足した（`ambient-music.md`）

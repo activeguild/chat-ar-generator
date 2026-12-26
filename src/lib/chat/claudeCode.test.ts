@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import type { Ar360Config } from '../ar360/config';
 import { exampleConfig } from '../ar360/examples';
+import { imageExample } from '../imageTracking/examples';
 import type { ProjectRecord } from '../projects/store';
 import type { Question } from '../projects/types';
 import { EMPTY_USAGE } from '../projects/usage';
@@ -25,10 +26,23 @@ import {
   runClaudeCodeTurn,
 } from './claudeCode';
 import { editMessage, restoreMessage, unheardEdit } from './edit';
-import { FINISH_NOTE, FINISH_TEXT, NO_MORE_QUESTIONS } from './finish';
+import {
+  FINISH_NOTE,
+  FINISH_TEXT,
+  NO_MORE_QUESTIONS,
+  NO_QUESTIONS_FOR_IDEA,
+  ONLY_QUESTIONS_FOR_IDEA,
+} from './finish';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { READ_COLOR_FIRST, READ_COUNTDOWN_FIRST, READ_FAILURE_FIRST } from './readFirst';
-import { copyBubble, copyMessage, exampleMessage, IDEA_START, ideaBubble } from './start';
+import {
+  copyBubble,
+  copyMessage,
+  exampleBubble,
+  exampleMessage,
+  IDEA_START,
+  ideaBubble,
+} from './start';
 import { BAD_QUESTION, TOOLS } from './tools';
 
 // 書き出すときに付く種類（arType）を付けておく（付けるのは setConfig のテストで見る）
@@ -308,6 +322,15 @@ describe('使用量', () => {
 });
 
 describe('runClaudeCodeTurn', () => {
+  it('画像トラッキングの例から始めたときも、例の設定を伝える文で開始する', async () => {
+    const { config: example } = imageExample('cakeMenu');
+    const timeline = [{ kind: 'user' as const, text: exampleBubble(example.title) }];
+    const base = project({ config: example, publishedVersion: 1, timeline });
+    const { sdk, calls } = fakeSdk(() => reply(init, text('はい'), success));
+    await runClaudeCodeTurn(base, { kind: 'start' }, deps(sdk));
+    expect(calls[0]?.prompt).toBe(exampleMessage(example, 1));
+  });
+
   it('例の設定が Claude に届かないうちに文を送ったら、例の設定を伝える文を前に付ける', async () => {
     const bubble = { kind: 'user' as const, text: '例「空飛ぶ水族館」から始めます' };
     const example = exampleConfig('aquarium');
@@ -414,6 +437,281 @@ describe('runClaudeCodeTurn', () => {
       `${IDEA_START}\n\n夏祭り`,
       `${IDEA_START}\n\n夏祭り\n\n色は青で`,
     ]);
+  });
+
+  describe('作りたいものを書いて始めたら、質問せずに作りきる（start-from-idea.md）', () => {
+    const started = project({ timeline: [{ kind: 'user', text: ideaBubble('夏祭り') }] });
+    const ask = { text: 'これでよいですか？', options: [], multiple: false, allowText: true };
+    const opening = {
+      text: '何を作りますか？',
+      options: [],
+      multiple: false,
+      allowText: false,
+      questions: ['用途', '雰囲気', 'オブジェクト', '機能'].map((label) => ({
+        label,
+        text: `${label}は？`,
+        options: [],
+        multiple: false,
+        allowText: true,
+      })),
+    };
+
+    it('質問は断り、書き出しと文で終わる（R3）', async () => {
+      const replies: object[] = [];
+      const { sdk } = fakeSdk(async function* ({ callTool }) {
+        replies.push(await callTool('ask_user', ask));
+        await callTool('set_ar_config', config);
+        replies.push(await callTool('ask_user', ask));
+        yield* reply(init, text('お任せで作りました'), success);
+      });
+      const result = await runClaudeCodeTurn(started, { kind: 'start' }, deps(sdk));
+      const refused = { text: NO_QUESTIONS_FOR_IDEA, isError: true, stop: false };
+      expect(replies).toEqual([{ ...refused, text: ONLY_QUESTIONS_FOR_IDEA }, refused]);
+      expect(result.publishedVersion).toBe(1);
+      expect(result.pendingQuestion).toBeNull();
+      expect(result.timeline.at(-1)).toMatchObject({
+        kind: 'assistant',
+        text: 'お任せで作りました',
+      });
+    });
+
+    it('質問を断られた後に何も言わずに終わったら、書き出していれば締めの文、いなければ再送を出す（R3・R5）', async () => {
+      for (const writes of [[config], []]) {
+        const { sdk } = fakeSdk(async function* ({ callTool }) {
+          for (const input of writes) await callTool('set_ar_config', input);
+          await callTool('ask_user', ask);
+          yield* reply(init, success);
+        });
+        const result = await runClaudeCodeTurn(started, { kind: 'start' }, deps(sdk));
+        expect(result.needsRetry).toBe(writes.length === 0);
+        expect(result.timeline.at(-1)).toMatchObject(
+          writes.length === 0
+            ? { kind: 'error', text: MESSAGES.failed }
+            : {
+                kind: 'assistant',
+                text: 'お任せで作りました。変えたいところがあれば、いつでも教えてください。',
+              },
+        );
+      }
+    });
+
+    it('かざす画像のカードは出し、届いたら質問せずに作りきる（R10）', async () => {
+      const target = {
+        ...ask,
+        text: 'かざす画像を送ってください',
+        allowText: false,
+        image: true,
+        purpose: 'target',
+      };
+      const asking = fakeSdk(async function* ({ callTool }) {
+        await callTool('ask_user', target);
+        yield* reply(init, success);
+      });
+      const asked = await runClaudeCodeTurn(
+        { ...started, uploads: [] },
+        { kind: 'start' },
+        deps(asking.sdk),
+      );
+      expect(asked.pendingQuestion).toMatchObject({ purpose: 'target' });
+      const image = {
+        file: 'image-1.jpg',
+        width: 1200,
+        height: 1600,
+        bytes: 1,
+        target: { features: 9 },
+      };
+      const prompts: string[] = [];
+      const { sdk } = fakeSdk(async function* ({ prompt, callTool }) {
+        prompts.push(prompt);
+        await callTool('ask_user', ask);
+        await callTool('ask_user', target);
+        const { arType: _, ...input } = itConfig;
+        await callTool('set_image_tracking_config', input);
+        yield* reply(init, text('作りました'), success);
+      });
+      const questionId = asked.pendingQuestion?.id ?? '';
+      const sent = {
+        ...asked,
+        uploads: [image],
+        media: [{ file: 'video-1.mp4', kind: 'video' as const, bytes: 1000, seconds: 30 }],
+        typedTexts: ['https://example.com/product'],
+      };
+      const result = await runClaudeCodeTurn(
+        sent,
+        { kind: 'upload', image, questionId },
+        deps(sdk),
+      );
+      expect(prompts[0]).toContain('聞かずにこのまま使い');
+      expect(result.pendingQuestion).toBeNull();
+      expect(result.publishedVersion).toBe(1);
+    });
+
+    it('質問を断られた後に文で聞いて終わったら、答えた後も質問せずに作りきる（R5）', async () => {
+      const first = fakeSdk(async function* ({ callTool }) {
+        await callTool('ask_user', ask);
+        yield* reply(init, text('和風と洋風のどちらにしますか？'), success);
+      });
+      const stopped = await runClaudeCodeTurn(started, { kind: 'start' }, deps(first.sdk));
+      expect(stopped.needsRetry).toBe(false);
+      const { sdk, calls } = fakeSdk(async function* ({ callTool }) {
+        await callTool('ask_user', ask);
+        await callTool('set_ar_config', config);
+        yield* reply(init, text('できました'), success);
+      });
+      const result = await runClaudeCodeTurn(stopped, { kind: 'text', text: '和風で' }, deps(sdk));
+      expect(calls[0]?.prompt).toBe('和風で');
+      expect(result.pendingQuestion).toBeNull();
+      expect(result.publishedVersion).toBe(1);
+    });
+
+    const published = { publishedVersion: 1, pendingQuestion: null, needsRetry: false };
+    const making: Parameters<typeof fakeSdk>[0] = async function* ({ callTool }) {
+      await callTool('ask_user', ask);
+      await callTool('set_ar_config', config);
+      yield* reply(init, text('できました'), success);
+    };
+
+    it('失敗の再送・断られた後の別の内容でも、質問せずに作りきる。作りきった後は質問する（R3・R5）', async () => {
+      const silent = fakeSdk(async function* ({ callTool }) {
+        await callTool('ask_user', ask);
+        yield* reply(init, success);
+      });
+      const failed = await runClaudeCodeTurn(started, { kind: 'start' }, deps(silent.sdk));
+      const refusing = fakeSdk(() =>
+        reply(init, { type: 'system', subtype: 'model_refusal_no_fallback' }, success),
+      );
+      const refused = await runClaudeCodeTurn(started, { kind: 'start' }, deps(refusing.sdk));
+      expect(refused.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.refusal });
+      const { sdk } = fakeSdk(making);
+      const made = await runClaudeCodeTurn(failed, { kind: 'retry' }, deps(sdk));
+      expect(made).toMatchObject(published);
+      const other: TurnInput = { kind: 'text', text: '花火の AR' };
+      expect(await runClaudeCodeTurn(refused, other, deps(sdk))).toMatchObject(published);
+      const asking = fakeSdk(async function* ({ callTool }) {
+        await callTool('ask_user', ask);
+        yield* reply(init, success);
+      });
+      const next = await runClaudeCodeTurn(made, other, deps(asking.sdk));
+      expect(next.pendingQuestion?.text).toBe('これでよいですか？');
+    });
+
+    it('書き出しに失敗したまま「作りました」と文で終わったら、失敗にする（R5）', async () => {
+      const { sdk } = fakeSdk(async function* ({ callTool }) {
+        await callTool('ask_user', ask);
+        await callTool('set_ar_config', { ...config, layout: { type: 'ring', distance: 0 } });
+        yield* reply(init, text('お任せで作りました'), success);
+      });
+      const failed = await runClaudeCodeTurn(started, { kind: 'start' }, deps(sdk));
+      expect(failed.needsRetry).toBe(true);
+    });
+
+    it('形の合わない書き出しを SDK が断り、ツールに届かないまま文で終わっても、失敗にする（R5）', async () => {
+      const said = text('お任せで作りました');
+      const call = { type: 'tool_use', id: 't1', name: CLAUDE_CODE_TOOLS.setArConfig, input: {} };
+      const tried = { ...said, message: { ...said.message, id: 'msg0', content: [call] } };
+      const { sdk } = fakeSdk(() => reply(init, tried, said, success));
+      const failed = await runClaudeCodeTurn(started, { kind: 'start' }, deps(sdk));
+      expect(failed.needsRetry).toBe(true);
+      expect(failed.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
+    });
+
+    it('開始も画像の添付も届かずに失敗した後の文に、書いた文と画像を 1 回ずつ付ける（R5）', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const image = { file: 'image-7.jpg', width: 100, height: 100, bytes: 1 };
+      const down = fakeSdk(async function* () {
+        yield init;
+        throw new Error('spawn failed');
+      });
+      let record = await runClaudeCodeTurn(started, { kind: 'start' }, deps(down.sdk));
+      const upload: TurnInput = { kind: 'upload', image, questionId: null };
+      record = await runClaudeCodeTurn(record, upload, deps(down.sdk));
+      const { sdk, calls } = fakeSdk(() => reply(init, text('はい'), success));
+      await runClaudeCodeTurn(record, { kind: 'text', text: '色は青で' }, deps(sdk));
+      expect(calls[0]?.prompt.split('夏祭り')).toHaveLength(2);
+      expect(calls[0]?.prompt.split('ファイル名 image-7.jpg')).toHaveLength(2);
+      expect(calls[0]?.prompt).toMatch(/色は青で$/);
+    });
+
+    it('かざす画像のカードに文を送ると、出し直しは 1 度だけで、画像が無ければ質問せずに作りきる（R10）', async () => {
+      const target = { ...ask, allowText: false, image: true, purpose: 'target' };
+      const showing = fakeSdk(async function* ({ callTool }) {
+        await callTool('ask_user', target);
+        yield* reply(init, text('大丈夫です'), success);
+      });
+      const typed: TurnInput = { kind: 'text', text: 'スマホの写真でもいい？' };
+      const first = await runClaudeCodeTurn(
+        { ...started, uploads: [] },
+        { kind: 'start' },
+        deps(showing.sdk),
+      );
+      const again = await runClaudeCodeTurn(first, typed, deps(showing.sdk));
+      expect(again.pendingQuestion?.purpose).toBe('target');
+      expect((await runClaudeCodeTurn(again, typed, deps(showing.sdk))).pendingQuestion).toBeNull();
+      const { sdk } = fakeSdk(making);
+      const none: TurnInput = { kind: 'text', text: '画像はまだ無いです' };
+      const uploads = project().uploads;
+      expect(await runClaudeCodeTurn({ ...first, uploads }, none, deps(sdk))).toMatchObject(
+        published,
+      );
+    });
+
+    it('画像を送った返答が届かずに失敗し、再送せずに文を送っても、届いた画像を伝える（R10）', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const image = {
+        file: 'image-7.jpg',
+        width: 1200,
+        height: 1600,
+        bytes: 1,
+        target: { features: 900 },
+      };
+      const question = {
+        id: 'q1',
+        text: 'かざす画像を送ってください',
+        options: [],
+        multiple: false,
+        allowText: false,
+        image: true,
+        purpose: 'target' as const,
+      };
+      const waiting = project({
+        timeline: [...started.timeline, { kind: 'question', question, answer: null }],
+        pendingQuestion: question,
+        pendingToolUseId: 'q1',
+        finishing: true,
+        sessionId: 's1',
+        uploads: [image],
+      });
+      const down = fakeSdk(async function* () {
+        yield init;
+        throw new Error('spawn failed');
+      });
+      const upload: TurnInput = { kind: 'upload', image, questionId: 'q1' };
+      const failed = await runClaudeCodeTurn(waiting, upload, deps(down.sdk));
+      const { sdk, calls } = fakeSdk(() => reply(init, text('はい'), success));
+      await runClaudeCodeTurn(failed, { kind: 'text', text: '青くして' }, deps(sdk));
+      expect(calls[0]?.prompt).toBe(`${failed.retryPrompt}\n\n青くして`);
+      expect(calls[0]?.prompt).toContain('image-7.jpg');
+    });
+
+    it('何を作りたいか読み取れないときの最初の 4 問は、断った後でも出す（R8）', async () => {
+      const { sdk } = fakeSdk(async function* ({ callTool }) {
+        await callTool('ask_user', ask);
+        await callTool('ask_user', opening);
+        yield* reply(init, success);
+      });
+      const result = await runClaudeCodeTurn(started, { kind: 'start' }, deps(sdk));
+      expect(result.pendingQuestion?.parts).toHaveLength(4);
+      expect(result.timeline.at(-1)?.kind).toBe('question');
+      const asking = fakeSdk(async function* ({ callTool }) {
+        await callTool('ask_user', ask);
+        yield* reply(init, success);
+      });
+      const parts = opening.questions.map((_, i) => ({ choices: [], text: i === 0 ? '宣伝' : '' }));
+      const questionId = result.pendingQuestion?.id ?? '';
+      const answer: TurnInput = { kind: 'answer', questionId, choices: [], text: '', parts };
+      const next = await runClaudeCodeTurn(result, answer, deps(asking.sdk));
+      expect(next.pendingQuestion?.text).toBe('これでよいですか？');
+    });
   });
 
   it('書いた文が断られたら、次の送信に書いた文を付けない', async () => {

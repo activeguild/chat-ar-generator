@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { projectRecord } from '../../../test/projectRecord';
 import { exampleConfig } from '../ar360/examples';
+import { imageExample } from '../imageTracking/examples';
 import { MESSAGES } from './agent';
 import { editBubble, restoreBubble } from './edit';
 import { LEGACY_START_MESSAGES, START_MESSAGE, SYSTEM_PROMPT } from './prompt';
@@ -16,6 +17,7 @@ import {
   IDEA_START,
   ideaBubble,
   isStartMessage,
+  makesFromIdea,
   missedStart,
   startTexts,
 } from './start';
@@ -40,8 +42,62 @@ describe('例から始めたときの文', () => {
     }
   });
 
+  it('360 度の例の文は、画像トラッキングの例を足した後も変わらない', () => {
+    expect(exampleMessage(config, 1)).toBe(
+      'ユーザーは用途別の例「夜空の星さがし」を選んで AR を作り始めました。書き出しは済んでいて（バージョン 1）、ユーザーの画面のプレビューに出ています。\n' +
+        `いまの設定:\n${JSON.stringify(config)}\n` +
+        'これは出発点の見本で、文言・色・置く物はユーザーが決めたものではありません。これをユーザー自身のものに変えていきます。最初のまとめた 4 問とプリセットの提案はせず、次のように進めてください。\n' +
+        '1. 例ができていることを 1 文で伝え、ask_user の questions で次の 3 問をまとめて聞く: 見出し「使う場面」（どこで・だれに見せるか）、見出し「載せる言葉」（お店・会社・イベントの名前や伝えたいこと。選択肢は出さず自由記述だけにする）、見出し「変えたい所」（色・雰囲気、置く物、機能、このままでよい、など。複数選択）\n' +
+        '2. 答えに合わせて set_ar_config で書き出し直し、ask_user で「これでよいか・どこを変えたいか」を確認する。変えたいと言われていない所は、いまの設定のまま書く。空欄の質問は「お任せ」なので、いまの設定を残す\n' +
+        'その後は「360 度の進め方」の 4 から、まだ決まっていない項目だけを確かめてください。例とまったく違うものを作りたいと言われたら、「進め方（共通）」の 1 から始め直してかまいません。',
+    );
+  });
+
   it('システムプロンプトにも、例から始めたときは進め方の 1・2 を飛ばすと書いてある', () => {
     expect(SYSTEM_PROMPT).toContain('用途別の例を選んで始めたと伝えられたときは、下の 1・2 をせず');
+  });
+});
+
+describe('画像トラッキングの例から始めたときの文', () => {
+  const { config: poster } = imageExample('festivalPoster');
+
+  it('かざす画像が見本の絵であることと、4 問を聞いて差し替えることを、画像トラッキングのツールで伝える', () => {
+    const text = exampleMessage(poster, 1);
+    expect(text).toContain('ユーザーは用途別の例「花火の上がるポスター」を選んで');
+    expect(text).toContain(`いまの設定:\n${JSON.stringify(poster)}\n`);
+    expect(text).toContain('かざす画像（image-1.jpg）は見本の絵');
+    expect(text).toContain('次の 4 問をまとめて聞く');
+    for (const label of ['使う場面', 'かざす画像', '載せる言葉', '変えたい所']) {
+      expect(text).toContain(`見出し「${label}」`);
+    }
+    expect(text).toContain('purpose: "target"');
+    expect(text).toContain('set_image_tracking_config で書き出し直し');
+    expect(text).not.toContain('set_ar_config');
+    expect(text).not.toContain('360 度の進め方');
+    expect(isStartMessage(text)).toBe(true);
+  });
+
+  it('自分の画像に替えるときは、見本のための「PC の画面にかざす画像を出す」を引き継がせない', () => {
+    const { config } = imageExample('festivalPoster');
+    const rule = '自分の画像に替えるときは target.showOnPc に false を書き';
+    expect(exampleMessage(config, 1)).toContain(rule);
+    // 編集画面でオフにした後は、見本の値が残っていない
+    const off = { ...config, target: { file: config.target.file } };
+    expect(exampleMessage(off, 2)).not.toContain('showOnPc');
+  });
+
+  it('伝わる前に手で直していても、見本の絵であることを伝える', () => {
+    const text = exampleMessage({ ...poster, title: '山田カフェ' }, 2);
+    expect(text).toContain('編集画面で自分で直しました');
+    expect(text).toContain('手で直した所が混ざっている');
+    expect(text).toContain('かざす画像（image-1.jpg）は見本の絵');
+    expect(text).not.toContain('例「山田カフェ」');
+  });
+
+  it('360 度の例には、かざす画像のことを書かない', () => {
+    expect(exampleMessage(config, 1)).not.toContain('かざす画像');
+    expect(exampleMessage(config, 1)).toContain('次の 3 問をまとめて聞く');
+    expect(exampleMessage(config, 1)).not.toContain('set_image_tracking_config');
   });
 });
 
@@ -67,21 +123,21 @@ describe('手で直した後に伝える文', () => {
       config: edited,
       version: 2,
     } as const;
-    const record = { config: edited, publishedVersion: 2, timeline: fromExample };
+    const record = { config: edited, publishedVersion: 2, uploads: [], timeline: fromExample };
     expect(missedStart(record, edit, false)).toEqual([exampleMessage(config, 1)]);
     expect(missedStart(record, { kind: 'text', text: 'a' }, false)).toEqual([
       exampleMessage(edited, 2),
     ]);
     expect(missedStart(record, edit, true)).toBeNull();
     const restore = { kind: 'restore', from: 1, before: edited, config, version: 3 } as const;
-    const restored = { config, publishedVersion: 3, timeline: fromExample };
+    const restored = { config, publishedVersion: 3, uploads: [], timeline: fromExample };
     expect(missedStart(restored, restore, false)).toEqual([exampleMessage(edited, 2)]);
   });
 
   it('例から始めていないとき・開始と再送のときは付けない', () => {
-    const none = { config: null, publishedVersion: 0, timeline: [] };
+    const none = { config: null, publishedVersion: 0, uploads: [], timeline: [] };
     expect(missedStart(none, { kind: 'text', text: 'a' }, false)).toBeNull();
-    const example = { config, publishedVersion: 1, timeline: fromExample };
+    const example = { config, publishedVersion: 1, uploads: [], timeline: fromExample };
     expect(missedStart(example, { kind: 'start' }, false)).toBeNull();
     expect(missedStart(example, { kind: 'retry' }, false)).toBeNull();
   });
@@ -114,6 +170,44 @@ describe('前に作った AR を元に始めたときの文', () => {
     expect(copyMessage(itConfig, 1)).not.toContain('set_ar_config');
   });
 
+  describe('見本のかざす画像のまま写したとき', () => {
+    const { config: sample } = imageExample('festivalPoster');
+    const image = { file: 'image-1.jpg', width: 1200, height: 1600, bytes: 1 };
+    const record = { config: sample, publishedVersion: 1, timeline: fromCopy };
+
+    it('見本の絵であることと、差し替えの質問・手順を伝える', () => {
+      const [text] = startTexts({ ...record, uploads: [{ ...image, sample: true }] });
+      expect(text).toContain('かざす画像（image-1.jpg）は見本の絵');
+      expect(text).toContain('次の 4 問をまとめて聞く');
+      expect(text).toContain('見出し「かざす画像」');
+      expect(text).toContain('purpose: "target"');
+      expect(text).toContain('自分の画像に替えるときは target.showOnPc に false を書き');
+      // ユーザーが前に決めた文字と置き場所を、画像を替えただけで書き換えさせない
+      expect(text).toContain('部品は、新しい絵に合わない置き場所だけを直し、文字は変えない');
+    });
+
+    it('伝わる前に手で直していても、見本の絵であることを伝える', () => {
+      const uploads = [{ ...image, sample: true as const }];
+      const [text] = startTexts({ ...record, publishedVersion: 2, uploads });
+      expect(text).toContain('そのあと編集画面で自分で直しました');
+      expect(text).toContain('かざす画像（image-1.jpg）は見本の絵');
+    });
+
+    it('自分の画像に替えた後の写しでは、見本のことを書かない', () => {
+      const uploads = [
+        { ...image, sample: true as const },
+        { ...image, file: 'image-2.jpg' },
+      ];
+      const swapped = { ...sample, target: { file: 'image-2.jpg', showOnPc: true } };
+      expect(startTexts({ ...record, config: swapped, uploads })).toEqual([
+        copyMessage(swapped, 1),
+      ]);
+      expect(copyMessage(swapped, 1)).not.toContain('見本');
+      expect(copyMessage(swapped, 1)).not.toContain('showOnPc に');
+      expect(copyMessage(swapped, 1)).toContain('次の 3 問をまとめて聞く');
+    });
+  });
+
   it('伝わる前に手で直していたら、直した後のタイトルを元の名前として書かない', () => {
     const text = copyMessage({ ...config, title: '山田カフェ' }, 2);
     expect(text).toContain('そのあと編集画面で自分で直しました');
@@ -125,7 +219,7 @@ describe('前に作った AR を元に始めたときの文', () => {
 
   it('開始の依頼より先に別の送信が来たら、写しの文を前に付ける', () => {
     const edited = { ...config, title: '山田カフェ' };
-    const record = { config: edited, publishedVersion: 2, timeline: fromCopy };
+    const record = { config: edited, publishedVersion: 2, uploads: [], timeline: fromCopy };
     const edit = {
       kind: 'edit',
       target: 'lp',
@@ -147,6 +241,7 @@ describe('前に作った AR を元に始めたときの文', () => {
     const record = {
       config,
       publishedVersion: 1,
+      uploads: [],
       timeline: [...fromCopy, { kind: 'notice' as const, text: notice }],
     };
     const [text] = startTexts(record);
@@ -180,10 +275,18 @@ describe('heardStart', () => {
   it('例から始めて、Claude の返答も質問もまだ無いあいだだけ false', () => {
     expect(heardStart({ publishedVersion: 1, timeline: [bubble] })).toBe(false);
     expect(
-      heardStart({ publishedVersion: 1, timeline: [bubble, error, { kind: 'user', text: 'a' }] }),
+      heardStart({
+        publishedVersion: 1,
+
+        timeline: [bubble, error, { kind: 'user', text: 'a' }],
+      }),
     ).toBe(false);
     expect(
-      heardStart({ publishedVersion: 1, timeline: [bubble, { kind: 'assistant', text: 'd' }] }),
+      heardStart({
+        publishedVersion: 1,
+
+        timeline: [bubble, { kind: 'assistant', text: 'd' }],
+      }),
     ).toBe(true);
     const question = { kind: 'question', question: {} as never, answer: null } as const;
     expect(heardStart({ publishedVersion: 1, timeline: [bubble, question] })).toBe(true);
@@ -205,7 +308,11 @@ describe('heardStart', () => {
       expect(heardStart({ publishedVersion: 1, timeline: [copy, error] })).toBe(false);
       expect(heardStart({ publishedVersion: 2, timeline: [copy] })).toBe(true);
       expect(
-        heardStart({ publishedVersion: 1, timeline: [copy, { kind: 'assistant', text: 'd' }] }),
+        heardStart({
+          publishedVersion: 1,
+
+          timeline: [copy, { kind: 'assistant', text: 'd' }],
+        }),
       ).toBe(true);
     }
   });
@@ -213,20 +320,24 @@ describe('heardStart', () => {
   it('例から始めていなければ true', () => {
     expect(heardStart({ publishedVersion: 1, timeline: [] })).toBe(true);
     expect(heardStart({ publishedVersion: 1, timeline: [error] })).toBe(true);
-    expect(heardStart({ publishedVersion: 1, timeline: [{ kind: 'user', text: '夜の森' }] })).toBe(
-      true,
-    );
+    expect(
+      heardStart({
+        publishedVersion: 1,
+
+        timeline: [{ kind: 'user', text: '夜の森' }],
+      }),
+    ).toBe(true);
   });
 });
 
 describe('startMessage', () => {
   it('例からは例の文、前の AR からは写しの文、設定が無ければいままでの開始の文', () => {
-    const published = { config, publishedVersion: 1 };
+    const published = { config, publishedVersion: 1, uploads: [] };
     expect(startTexts({ ...published, timeline: fromExample })).toEqual([
       exampleMessage(config, 1),
     ]);
     expect(startTexts({ ...published, timeline: fromCopy })).toEqual([copyMessage(config, 1)]);
-    expect(startTexts({ config: null, publishedVersion: 0, timeline: [] })).toEqual([
+    expect(startTexts({ config: null, publishedVersion: 0, uploads: [], timeline: [] })).toEqual([
       START_MESSAGE,
     ]);
   });
@@ -262,7 +373,7 @@ describe('awaitingStart', () => {
 describe('作りたいものを書いて始めたときの文', () => {
   const idea = '夏祭りで金魚を集めるゲーム\n子ども向け';
   const timeline = [{ kind: 'user' as const, text: ideaBubble(idea) }];
-  const record = { config: null, publishedVersion: 0, timeline };
+  const record = { config: null, publishedVersion: 0, uploads: [], timeline };
 
   it('吹き出しに、書いた文を出す', () => {
     expect(ideaBubble('夏祭り')).toBe('作りたいもの: 夏祭り');
@@ -270,17 +381,21 @@ describe('作りたいものを書いて始めたときの文', () => {
 
   it('Claude に、進め方の文と、書いた文をそのまま分けて伝える', () => {
     expect(startTexts(record)).toEqual([IDEA_START, idea]);
-    expect(IDEA_START).toContain('書いた文から分かることは聞き直さず');
+    expect(IDEA_START).toContain('質問や型の提案をせず');
+    expect(IDEA_START).toContain('1 回で書き出す');
     for (const label of ['用途', '雰囲気', 'オブジェクト', '機能']) {
       expect(IDEA_START).toContain(label);
     }
-    expect(IDEA_START).toContain('4 問とも分かるときは聞かずに 2 へ進む');
+    expect(IDEA_START).toContain('purpose: "target" で 1 回だけ呼んで');
+    // 事実は作らず、何があれば足せるかを伝える（R9）
+    expect(IDEA_START).toContain('などの事実は作らず');
+    expect(IDEA_START).toContain('何があれば足せるか');
     expect(IDEA_START).toContain('読み取れないとき');
   });
 
   it('システムプロンプトにも、伝えられた文の進め方に従うと書いてある', () => {
     expect(SYSTEM_PROMPT).toContain(
-      '作りたいものを書いて始めたと伝えられたときは、下の 1 の代わりに、伝えられた文の進め方に従う',
+      '作りたいものを書いて始めたと伝えられたときは、下の 1・2 をせず、伝えられた文の進め方に従って、質問せずに 1 回で作りきる',
     );
   });
 
@@ -304,6 +419,58 @@ describe('作りたいものを書いて始めたときの文', () => {
 
   it('進め方の文はこちらが作った文、書いた文はユーザーの文として扱う', () => {
     expect(isStartMessage(IDEA_START)).toBe(true);
+    // 前の版で始めた会話に残っている文
+    const legacy =
+      'ユーザーは作りたいものを自分の言葉で書いて、AR を作り始めました。書いた文は、この次に続きます。\n書いた文から分かることは聞き直さず、次のように進めてください。';
+    expect(isStartMessage(legacy)).toBe(true);
     expect(isStartMessage(idea)).toBe(false);
+  });
+
+  it('書いた文がまだ伝わっていない開始と文の送信だけ、質問せずに作りきる（R3・R5）', () => {
+    const start = { kind: 'start' } as const;
+    const typed = { kind: 'text', text: '色は青で' } as const;
+    const image = { file: 'image-1.jpg', width: 100, height: 100, bytes: 1 };
+    const attached = { kind: 'upload', image, questionId: null } as const;
+    const fresh = projectRecord({ timeline });
+    expect(makesFromIdea(fresh, start)).toBe(true);
+    expect(makesFromIdea(fresh, typed)).toBe(true);
+    // 添付した画像は、用途を聞いてから使う
+    expect(makesFromIdea(fresh, attached)).toBe(false);
+    // 届かずに失敗した添付が残っていれば、続きの文でも用途を聞けるようにする
+    const notice = { kind: 'notice', text: '画像（100×100）をアップロードしました' } as const;
+    expect(makesFromIdea(projectRecord({ timeline: [...timeline, notice] }), typed)).toBe(false);
+    expect(IDEA_START).toContain('用途');
+    expect(IDEA_START).toContain('添付した画像の用途は聞いてよい');
+    const heard = [...timeline, { kind: 'assistant', text: 'はい' } as const];
+    expect(makesFromIdea(projectRecord({ timeline: heard }), typed)).toBe(false);
+    expect(makesFromIdea(projectRecord(), start)).toBe(false);
+  });
+
+  it('作りきる途中で、まだ書き出していなければ、続きも質問せずに作りきる（R5・R10）', () => {
+    const typed = { kind: 'text', text: '画像は無いです' } as const;
+    const image = { file: 'image-1.jpg', width: 100, height: 100, bytes: 1 };
+    const sent = { kind: 'upload', image, questionId: 'q1' } as const;
+    const card = {
+      id: 'q1',
+      text: 'かざす画像を送ってください',
+      options: [],
+      multiple: false,
+      allowText: false,
+      image: true,
+    };
+    const heard = [...timeline, { kind: 'assistant', text: 'はい' } as const];
+    const pendingQuestion = { ...card, purpose: 'target' as const };
+    const waiting = projectRecord({ timeline: heard, finishing: true, pendingQuestion });
+    expect(makesFromIdea(waiting, sent)).toBe(true);
+    expect(makesFromIdea(waiting, typed)).toBe(true);
+    // 失敗した・断られた・文だけで終わった後
+    expect(makesFromIdea({ ...waiting, pendingQuestion: null }, typed)).toBe(true);
+    // 「質問に答えながら作る」で始めた会話の、かざす画像のカード
+    expect(makesFromIdea({ ...waiting, finishing: undefined }, sent)).toBe(false);
+    // 最初の 4 問に答えた後は、いつもどおり質問する
+    expect(makesFromIdea({ ...waiting, pendingQuestion: card }, typed)).toBe(false);
+    // 書き出した後の「残りはお任せ」の失敗の続きは、質問してよい（chat-leave-rest.md の R5）
+    const made = { ...waiting, config: exampleConfig('aquarium'), pendingQuestion: null };
+    expect(makesFromIdea(made, typed)).toBe(false);
   });
 });

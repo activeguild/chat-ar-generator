@@ -485,8 +485,19 @@ export const AMBIENT_SOUNDS = [
   'fire',
   'cicadas',
   'windchime',
+  'musicbox',
+  'matsuri',
+  'sleigh',
 ] as const;
 export type AmbientSound = (typeof AMBIENT_SOUNDS)[number];
+
+/** 環境音のうち、景色の音ではなく曲（docs/specs/ambient-music.md） */
+const TUNES: readonly (AmbientSound | undefined)[] = ['musicbox', 'matsuri', 'sleigh'];
+
+/** 使い方に書く、流れる音の名前 */
+export function ambientSoundWord(sound: AmbientSound | undefined): string {
+  return TUNES.includes(sound) ? '曲' : '景色の音';
+}
 
 /** オブジェクトを押したときに鳴る音（docs/specs/ar360-tap-sound.md） */
 export const TAP_SOUNDS = [

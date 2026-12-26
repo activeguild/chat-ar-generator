@@ -748,6 +748,28 @@ describe('setConfig（かざす画像を PC の画面に出すか。lp-target-on
     expect(stopped.text).not.toContain('target.showOnPc');
   });
 
+  it('例の見本の画像からユーザーの画像に替えた書き出しでは、省いても見本の true を引き継がない', async () => {
+    const swap = async (uploads: UploadedImage[], file: string) => {
+      const record = { ...itRecord(), uploads, config: shown };
+      const input = { ...itInput, target: { file } };
+      const { text } = await setConfig(record, SET_IMAGE_TRACKING_CONFIG, input, async () => {});
+      return { text, target: (record.config as typeof itConfig).target };
+    };
+    const own = { ...target, file: 'image-2.jpg' };
+    const swapped = await swap([{ ...target, sample: true }, own], 'image-2.jpg');
+    expect(swapped.target).toEqual({ file: 'image-2.jpg' });
+    expect(swapped.text).toContain(
+      'かざす画像を見本から替えたので、target.showOnPc（true）は引き継いでいません',
+    );
+    // 編集画面で付け直した true かは設定から見分けられないので、言い切らずに確かめさせる
+    expect(swapped.text).toContain('分からなければ、どちらにするかをユーザーに聞いてください');
+    // 見本のままなら残す。ユーザーの画像どうしの差し替えでも残す
+    const stayed = await swap([{ ...target, sample: true }], 'image-1.jpg');
+    expect(stayed.target).toEqual({ file: 'image-1.jpg', showOnPc: true });
+    const own2 = await swap([target, own], 'image-2.jpg');
+    expect(own2.target).toEqual({ file: 'image-2.jpg', showOnPc: true });
+  });
+
   it('360 度から切り替えた書き出しでは、何も足さない', async () => {
     const { text, target: next } = await run(editConfig, itInput);
     expect(next).toEqual({ file: 'image-1.jpg' });
