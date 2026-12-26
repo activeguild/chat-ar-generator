@@ -247,13 +247,15 @@ describe('ロゴを入れる（qr-logo.md）', () => {
     expect(qr()).toBeNull();
   });
 
-  it('書き出し直してロゴが変わったり無くなったりしたら、前のロゴの QR コードを消す', async () => {
+  it('書き出し直してロゴ・開始ボタンの色が変わったら、前の QR コードを消す', async () => {
     const { user, input, check, update } = await openWithLogo();
     await user.click(check);
     await user.type(input, 'https://example.com/{Enter}');
     await screen.findByRole('img', { name: '印刷用の QR コード' });
     update({ ...poster, title: '春の宝探し' });
     expect(qr()).toBeInTheDocument();
+    update({ ...poster, color: '#2e6be5' });
+    expect(qr()).toBeNull();
     update({ ...poster, logo: 'image-2.png' });
     expect(qr()).toBeNull();
     update({ ...poster, logo: undefined });

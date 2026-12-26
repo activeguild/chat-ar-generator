@@ -30,16 +30,23 @@ export function logoHole(size: number, aspect: number): { width: number; height:
 
 /** 白い紙の上で、白と見分けられるとみなす、いちばん暗い成分の値 */
 const SEEN_BELOW = 192;
-/** 見分けられる画素がこの割合より少ないロゴは、白い紙では見えない */
-const SEEN_SHARE = 0.01;
+/** 透けない所のうち、見分けられる所がこの割合より少ないロゴは、白い紙では見えない */
+const SEEN_SHARE = 0.2;
+/** 白い板に絵や文字が載ったロゴは、見分けられる所が少しでもあればよい（細い文字の黒は、面積では 1% に届かない） */
+const PLATE = { opaque: 0.6, seen: 0.001 };
 
-/** ロゴの下に敷く色。pixels は、白い地に重ねたロゴの RGBA。buttonColor は「#rrggbb」 */
+/** ロゴの下に敷く色。pixels はロゴの RGBA、buttonColor は「#rrggbb」 */
 export function logoGround(pixels: Uint8ClampedArray, buttonColor: string): string {
+  let opaque = 0;
   let seen = 0;
   for (let i = 0; i < pixels.length; i += 4) {
-    if (Math.min(...pixels.subarray(i, i + 3)) < SEEN_BELOW) seen += 1;
+    const [red = 0, green = 0, blue = 0, alpha = 0] = pixels.subarray(i, i + 4);
+    if (alpha < 128) continue;
+    opaque += 1;
+    if (Math.min(red, green, blue) < SEEN_BELOW) seen += 1;
   }
-  if (seen / (pixels.length / 4) >= SEEN_SHARE) return WHITE;
+  const plate = opaque / (pixels.length / 4) >= PLATE.opaque;
+  if (seen >= opaque * (plate ? PLATE.seen : SEEN_SHARE)) return WHITE;
   const parts = [1, 3, 5].map((at) => Number.parseInt(buttonColor.slice(at, at + 2), 16));
   return Math.min(...parts) < SEEN_BELOW ? buttonColor : DARK_GROUND;
 }

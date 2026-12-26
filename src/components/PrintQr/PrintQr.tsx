@@ -19,7 +19,12 @@ type Props = {
   poster?: PosterStyle;
 };
 
-type Result = PrintQrImages & { url: string; localOnly: boolean; logo: QrLogo | null };
+type Result = PrintQrImages & {
+  url: string;
+  localOnly: boolean;
+  logo: QrLogo | null;
+  look: string | null;
+};
 
 const LOGO_FAILED =
   'ロゴを読み込めませんでした。もう一度お試しください。チェックを外すと、ロゴの無い QR コードを作れます';
@@ -36,8 +41,9 @@ export function PrintQr({ projectId, poster }: Props) {
   const latest = useRef(0);
 
   const logoFile = withLogo ? poster?.logo : undefined;
-  // 書き出し直してロゴが変わったら、前のロゴの QR コードを保存させない
-  const shown = result !== null && result.logo?.file === logoFile ? result : null;
+  // 書き出し直してロゴや、白いロゴの下に敷く色が変わったら、前の QR コードを保存させない
+  const look = logoFile === undefined ? null : `${logoFile} ${poster?.color}`;
+  const shown = result !== null && result.look === look ? result : null;
 
   const clear = () => {
     latest.current += 1;
@@ -65,7 +71,7 @@ export function PrintQr({ projectId, poster }: Props) {
         failed = making;
       }
       const images = await createPrintQr(parsed.url, logo);
-      if (request === latest.current) setResult({ ...images, ...parsed, logo });
+      if (request === latest.current) setResult({ ...images, ...parsed, logo, look });
     } catch (cause) {
       console.error(cause);
       if (request === latest.current) setError({ message: failed, ofUrl: false });

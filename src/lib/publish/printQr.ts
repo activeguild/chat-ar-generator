@@ -1,6 +1,6 @@
 import QRCode from 'qrcode';
 import { BLACK, cellsAroundLogo, drawQr, loadPicture, paintPng, QUIET_ZONE } from './printPoster';
-import { drawLogo, logoGround, type QrLogo, WHITE } from './qrLogo';
+import { drawLogo, logoGround, type QrLogo } from './qrLogo';
 
 const MAX_URL_LENGTH = 300;
 const MIN_PNG_SIZE = 1200;
@@ -96,7 +96,8 @@ function toSvg(modules: Cells, picture = ''): string {
   ].join('');
 }
 
-const LOGO_SAMPLE_SIZE = 64;
+/** 細い文字の色が、縮めて薄まらない大きさ */
+const LOGO_SAMPLE_SIZE = 256;
 
 /** ロゴを読み、下に敷く色を決める。読めないときは reject する */
 export async function loadQrLogo(
@@ -110,8 +111,6 @@ export async function loadQrLogo(
   canvas.height = LOGO_SAMPLE_SIZE;
   const g = canvas.getContext('2d');
   if (g === null) throw new Error('キャンバスを使えません');
-  g.fillStyle = WHITE;
-  g.fillRect(0, 0, LOGO_SAMPLE_SIZE, LOGO_SAMPLE_SIZE);
   g.drawImage(image, 0, 0, LOGO_SAMPLE_SIZE, LOGO_SAMPLE_SIZE);
   const { data } = g.getImageData(0, 0, LOGO_SAMPLE_SIZE, LOGO_SAMPLE_SIZE);
   return { file, image, ground: logoGround(data, buttonColor) };
