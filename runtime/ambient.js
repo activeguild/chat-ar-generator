@@ -1,4 +1,4 @@
-// 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタン・蝶・ホタル・流れ星）。生成ページ（ar360.js）と 3D の編集画面（scene-editor.js）の両方で使う。
+// 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタン・蝶・ホタル・流れ星・バラの花びら・羽）。生成ページ（ar360.js）と 3D の編集画面（scene-editor.js）の両方で使う。
 // 位置は体験する人が原点（高さ 0 が目の高さ）。粒は体験する人の周り（水平に INNER〜OUTER m）を満たし、
 // 群ごと体験する人に付いて動く（歩いて近づくで前後に動いても、周りから粒が無くならない）。
 // three.js は呼び出し側から受け取る（生成ページと編集画面で読み込み方が違うため）
@@ -27,6 +27,8 @@ const COUNTS = {
   fireflies: { few: 120, normal: 240, many: 480 },
   // 空に同時に見える数ではなく、くり返し流れる流れ星の数。ほとんどの間は消えている
   shootingStars: { few: 20, normal: 40, many: 80 },
+  rosePetals: { few: 90, normal: 180, many: 360 },
+  feathers: { few: 70, normal: 140, many: 280 },
 };
 
 // 種類ごとの動き。fall は落ちる速さ（m/秒。負なら昇る）、sway は横の揺れ（m）、spin は回る速さ（rad/秒）
@@ -43,7 +45,13 @@ const MOTION = {
   // 雨は揺れずにまっすぐ速く降る（決定 250）
   rain: { fall: [5, 7], sway: 0, spin: 0 },
   lanterns: { fall: [-0.35, -0.15], sway: 0.35, spin: 0 },
+  rosePetals: { fall: [0.35, 0.6], sway: 0.5, spin: 1.3 },
+  // 羽は回さず、横の揺れに合わせて傾ける（回すと落ち葉に見える）
+  feathers: { fall: [0.2, 0.35], sway: 0.8, spin: 0 },
 };
+// 大きいので、東西と南北の揺れが重なって内側へ寄っても、体験する人から 2 m より近づかない所に置く
+const WIDE_SHEET_INNER = { rosePetals: 2.75, feathers: 3.2 };
+const FEATHER_ROCK = (35 * Math.PI) / 180;
 
 // 画面に正対する点で描く種類と、点の大きさ（m）。それ以外は向きのある板を回しながら動かす
 const POINT_SIZES = {
@@ -345,6 +353,102 @@ function leafGeometry(THREE) {
   s.quadraticCurveTo(0.14, -0.03, 0, 0.16);
   s.quadraticCurveTo(-0.14, -0.03, 0, -0.15);
   return new THREE.ShapeGeometry(s, 8);
+}
+
+/** 頂点ごとの明るさを付けた形。粒ごとの色が掛かる */
+function shadedGeometry(THREE, position, light, index) {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  const tint = light.flatMap((v) => [v, v, v]);
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
+  if (index) geometry.setIndex(index);
+  return geometry;
+}
+
+// バラの花びら: 幅の広い丸い形（長さ 0.28 m）。両脇と先を手前へ反らし、横から見ても線にならないようにする
+const ROSE_SIDES = 24;
+const ROSE_RINGS = 3;
+
+function rosePetalGeometry(THREE) {
+  const position = [];
+  const light = [];
+  const index = [];
+  for (let ring = 0; ring <= ROSE_RINGS; ring++) {
+    for (let side = 0; side < ROSE_SIDES; side++) {
+      // 0 が付け根。先（π）へ行くほど幅が広く、先の真ん中は少しくぼむ
+      const turn = (side / ROSE_SIDES) * Math.PI * 2;
+      const up = (1 - Math.cos(turn)) / 2;
+      const notch = 0.012 * Math.exp(-(((turn - Math.PI) / 0.3) ** 2));
+      const reach = ring / ROSE_RINGS;
+      const x = reach * 0.135 * Math.sin(turn) * (0.42 + 0.72 * up ** 0.7);
+      const y = reach * (0.288 * up - 0.14 - notch);
+      const v = (y + 0.14) / 0.28;
+      position.push(x, y, 3 * x * x + 1.6 * (y + 0.02) ** 2);
+      light.push(0.55 + 0.45 * Math.min(1, v / 0.7));
+      if (ring === 0) continue;
+      const next = (side + 1) % ROSE_SIDES;
+      const [near, far] = [(ring - 1) * ROSE_SIDES, ring * ROSE_SIDES];
+      index.push(near + side, far + side, far + next, near + side, far + next, near + next);
+    }
+  }
+  return shadedGeometry(THREE, position, light, index);
+}
+
+// 羽: 軸の両側に、先へ斜めに伸びる毛の束を並べる（長さ 0.46 m）。束ごとに明るさを変えて、白い羽でも毛の筋が見えるようにする
+const FEATHER_BARBS = 16;
+const FEATHER_SPLITS = [6, -9]; // 割れ目の上の束の番号（負は反対側）
+const FEATHER_RIM = 0.8; // 軸からこの割合より外を縁とみなす
+
+function featherGeometry(THREE) {
+  const position = [];
+  const light = [];
+  // 軸の上の点。先ほど横と手前へ反る
+  const spine = (v) => [0.012 * Math.sin(v * Math.PI), -0.23 + 0.46 * v, 0.1 * (v - 0.35) ** 2];
+  const add = (points, lights) => {
+    for (const [x, y, z] of points) position.push(x, y, z);
+    light.push(...lights);
+  };
+  for (const side of [1, -1]) {
+    for (let i = 0; i < FEATHER_BARBS; i++) {
+      // 下の 2 割は軸だけ
+      const from = 0.2 + (0.8 * i) / FEATHER_BARBS;
+      const to = 0.2 + (0.8 * (i + 1)) / FEATHER_BARBS;
+      const reach = (v) => {
+        const t = (v - 0.2) / 0.8;
+        // 片側を広くし、付け根のふわふわした毛から先へ細くする
+        return (side === 1 ? 0.062 : 0.048) * Math.sin(Math.PI * (0.1 + 0.9 * t ** 0.9)) ** 0.7;
+      };
+      const edge = (v) => {
+        const [x, y, z] = spine(v);
+        return [x + side * reach(v), y + reach(v) * 0.75, z + reach(v) * 0.35];
+      };
+      // 束の間を 2 か所だけ割って、葉ではなく羽に見せる
+      const split = FEATHER_SPLITS.includes(side * i);
+      const [low, high] = [spine(from), spine(to)];
+      const [lowEdge, highEdge] = [edge(split ? from + (to - from) * 0.55 : from), edge(to)];
+      const inside = (a, b) => a.map((v, k) => v + (b[k] - v) * FEATHER_RIM);
+      const [lowIn, highIn] = [inside(low, lowEdge), inside(high, highEdge)];
+      const tone = i % 2 === 0 ? 1 : 0.88;
+      add([low, lowIn, highIn, low, highIn, high], [0.86, tone, tone, 0.86, tone, 0.86]);
+      // 白い背景でも輪郭が分かるように、縁へ向かって暗くする
+      add([lowIn, lowEdge, highEdge, lowIn, highEdge, highIn], [tone, 0.7, 0.7, tone, 0.7, tone]);
+    }
+  }
+  for (let i = 0; i < 12; i++) {
+    const at = (v) => {
+      const [x, y, z] = spine(v);
+      const half = 0.0045 * (1 - 0.8 * v);
+      // 毛の板と同じ高さだと、重なる所がちらつくので、軸を少し手前に置く
+      return [
+        [x - half, y, z + 0.002],
+        [x + half, y, z + 0.002],
+      ];
+    };
+    const [a, b] = at(i / 12);
+    const [c, d] = at((i + 1) / 12);
+    add([a, b, c, c, b, d], Array(6).fill(0.68));
+  }
+  return shadedGeometry(THREE, position, light);
 }
 
 // ランタン: 口が下・丸い頭が上の紙の袋。明るさは頂点の色で付け、粒ごとの色が掛かる。
@@ -740,7 +844,7 @@ export function createAmbient(THREE, ambient, { reduceMotion = false, place = 's
   const { type } = ambient;
   const count = COUNTS[type][ambient.amount] ?? COUNTS[type].normal;
   const motion = MOTION[type];
-  const inner = type === 'lanterns' ? LANTERN_INNER : INNER;
+  const inner = type === 'lanterns' ? LANTERN_INNER : (WIDE_SHEET_INNER[type] ?? INNER);
   // 色は粒ごとに順に割り当てる（3 色ならおよそ 3 分の 1 ずつ）
   const palette = ambient.colors.map((hex) => new THREE.Color(hex));
   if (type === 'butterflies') return createButterflies(THREE, palette, count, reduceMotion);
@@ -948,23 +1052,32 @@ export function createAmbient(THREE, ambient, { reduceMotion = false, place = 's
     };
   }
 
-  // 桜・紙吹雪・落ち葉は向きのある薄い板を回しながら落とす（1 回の描画で全部を描く）
+  // 桜・紙吹雪・落ち葉・バラの花びら・羽は向きのある薄い板を回しながら落とす（1 回の描画で全部を描く）
   let shape;
   if (type === 'petals') {
     shape = new THREE.CircleGeometry(0.12, 6);
     shape.scale(1, 0.6, 1); // 花びらの細長い形
   } else if (type === 'leaves') {
     shape = leafGeometry(THREE);
+  } else if (type === 'rosePetals') {
+    shape = rosePetalGeometry(THREE);
+  } else if (type === 'feathers') {
+    shape = featherGeometry(THREE);
   } else {
     shape = new THREE.PlaneGeometry(0.16, 0.09);
   }
-  const material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  const material = new THREE.MeshBasicMaterial({
+    side: THREE.DoubleSide,
+    vertexColors: shape.hasAttribute('color'),
+  });
   const mesh = new THREE.InstancedMesh(shape, material, count);
   mesh.frustumCulled = false;
   for (let i = 0; i < count; i++) mesh.setColorAt(i, palette[i % palette.length]);
   mesh.instanceColor.needsUpdate = true;
   group.add(mesh);
   const dummy = new THREE.Object3D();
+  const tilt = new THREE.Quaternion();
+  const hinge = new THREE.Vector3();
   const axis = new Float32Array(count * 3); // 粒ごとの回る向き
   for (let i = 0; i < count * 3; i++) axis[i] = between(-1, 1);
 
@@ -979,13 +1092,25 @@ export function createAmbient(THREE, ambient, { reduceMotion = false, place = 's
         const j = i * 3;
         home[j + 1] -= fall[i] * dt;
         wrap(i);
+        const swayX = Math.sin(time * 0.9 + phase[i]);
+        const swayZ = Math.cos(time * 0.6 + phase[i]);
         dummy.position.set(
-          home[j] + Math.sin(time * 0.9 + phase[i]) * motion.sway,
+          home[j] + swayX * motion.sway,
           home[j + 1],
-          home[j + 2] + Math.cos(time * 0.6 + phase[i]) * motion.sway,
+          home[j + 2] + swayZ * motion.sway,
         );
-        const spin = time * motion.spin + phase[i];
-        dummy.rotation.set(spin * axis[j], spin * axis[j + 1], spin * axis[j + 2]);
+        if (type === 'feathers') {
+          // 水平に近いと横から線に見えるので、少し立てて寝かせる
+          dummy.rotation.set(0.8 + 0.4 * axis[j], phase[i], 0.6 * axis[j + 1], 'YXZ');
+          // 揺れた側が上がるように傾ける。どの方角から見ても揺れと合うように、前後の揺れにも合わせる
+          hinge.set(-swayZ, 0, swayX);
+          const lean = hinge.length();
+          if (lean > 0) hinge.divideScalar(lean);
+          dummy.quaternion.premultiply(tilt.setFromAxisAngle(hinge, lean * FEATHER_ROCK));
+        } else {
+          const spin = time * motion.spin + phase[i];
+          dummy.rotation.set(spin * axis[j], spin * axis[j + 1], spin * axis[j + 2]);
+        }
         dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix);
       }
