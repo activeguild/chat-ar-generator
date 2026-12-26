@@ -128,6 +128,16 @@ describe('resolveAnswer', () => {
     }
   });
 
+  it('季節・行事の見本を選んで任せたときも、セットの値を Claude にだけ添える（season-choice-samples.md の R4）', () => {
+    const seasons = { ...question, options: [{ label: '雪', value: 'season-snow' }] };
+    const answer = { choices: ['season-snow'], text: '', finish: true as const };
+    const result = resolveAnswer(seasons, answer, config);
+    expect(result).toMatchObject({ ok: true, shown: `雪\n${FINISH_TEXT}` });
+    for (const sent of ['（選んだ見本の季節・行事のセット: ', FINISH_NOTE]) {
+      expect(result).toHaveProperty('sent', expect.stringContaining(sent));
+    }
+  });
+
   it('LP の部品の見本を選んで任せたときは、部品の種類と、聞けないときの足し方を Claude にだけ添える（lp-part-choice-samples.md の R4）', () => {
     const parts = { ...question, options: [{ label: '応募の手順', value: 'lpblock-steps' }] };
     const answer = { choices: ['lpblock-steps'], text: '3 つで', finish: true as const };

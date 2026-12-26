@@ -1073,23 +1073,34 @@ describe('runClaudeCodeTurn', () => {
     expect(result.pendingToolUseId).toBeNull();
   });
 
-  it('季節・行事を選ぶ質問には、音も流れることを足して出す（season-choice-samples.md の R5）', async () => {
+  it('季節・行事を選ぶ質問には、一緒に変わる物を足し、並べ方の断りは最後のままにする（season-choice-samples.md の R5）', async () => {
+    const aquarium = exampleConfig('aquarium');
     const { sdk } = fakeSdk(async function* ({ callTool }) {
       await callTool('ask_user', {
         text: 'どの季節に合わせますか？',
-        options: [{ label: 'クリスマス', value: 'season-christmas' }],
+        options: [
+          { label: 'クリスマス', value: 'season-christmas' },
+          { label: 'らせん', value: 'layout-spiral' },
+        ],
         multiple: false,
         allowText: true,
       });
       yield success;
     });
     const result = await runClaudeCodeTurn(
-      { ...project(), config: exampleConfig('aquarium') },
+      {
+        ...project(),
+        config: {
+          ...aquarium,
+          layout: { type: 'manual' },
+          lp: { ...aquarium.lp, background: { type: 'blurredPanorama' } },
+        },
+      },
       { kind: 'text', text: '季節に合わせたい' },
       deps(sdk),
     );
-    expect(result.pendingQuestion?.text).toContain(
-      'どの季節に合わせますか？ 季節に合う音も流れます。',
+    expect(result.pendingQuestion?.text).toBe(
+      'どの季節に合わせますか？ 季節に合う音も流れます。開始画面の背景も、同じ景色に変わります。 いまは物を 1 つずつ好きな場所に置いているので、並べ方を選ぶと、置いた場所が変わります。',
     );
   });
 

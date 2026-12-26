@@ -291,7 +291,8 @@ export async function runClaudeCodeTurn(
       if (parsed === null) return error(BAD_QUESTION);
       const mismatch = refuseSeason(parsed, record.config);
       if (mismatch !== null) return error(mismatch);
-      const question = tellSeason(tellLayoutMove(parsed, record.config), record.config);
+      // 並べ方の断りは質問の文の終わりで見分けるので、最後に足す（layoutMove.ts）
+      const question = tellLayoutMove(tellSeason(parsed, record.config), record.config);
       asked = true;
       declined = false;
       record.pendingQuestion = question;

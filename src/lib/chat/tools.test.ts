@@ -323,6 +323,10 @@ describe('TOOLS', () => {
       expect(line).toContain(part);
     }
     const how = lines.find((l) => l.startsWith('当て方: '));
+    expect(how).toContain('足りなければ 1 色目に戻る');
+    expect(how).toContain(
+      '（features.clearScene）にもあれば、そちらから外して、外したことを伝える',
+    );
     expect(how).toContain('ui.photoFrame は撮影ボタン（ui.photo）があるときだけ書く');
     expect(how).toContain('音のボタンが無ければ、ui.sound も一緒に付ける');
     expect(how).toContain('LP の背景も新しい景色に替わる');

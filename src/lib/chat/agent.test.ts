@@ -724,6 +724,23 @@ describe('runTurn', () => {
     expect(result.timeline[1]).toEqual({ kind: 'user', text: '海辺：明るい' });
   });
 
+  it('季節・行事の見本を選んだ回答には、Claude にだけセットの値を添える（season-choice-samples.md の R4）', async () => {
+    const { deps: d, calls } = deps([message([text('クリスマスにしました')])]);
+    const record = questionedProject();
+    const options = [{ label: '贈り物に合う', value: 'season-christmas' }];
+    record.pendingQuestion = { ...(record.pendingQuestion as Question), options };
+    const result = await runTurn(
+      record,
+      { kind: 'answer', questionId: 'toolu_q', choices: ['season-christmas'], text: '' },
+      d,
+    );
+    expect(JSON.stringify(calls[0]?.messages.at(-1))).toContain(
+      '贈り物に合う\\n（選んだ見本の季節・行事のセット: ',
+    );
+    expect(result.timeline[0]).toMatchObject({ answer: '贈り物に合う' });
+    expect(result.timeline[1]).toEqual({ kind: 'user', text: '贈り物に合う' });
+  });
+
   it('型の見本を選んだ回答には、Claude にだけプリセットの値を添える（preset-choice-samples.md の R4）', async () => {
     const { deps: d, calls } = deps([message([text('宝探しにしました')])]);
     const record = questionedProject();
@@ -860,24 +877,34 @@ describe('runTurn', () => {
     expect(result.timeline[1]).toEqual({ kind: 'user', text: '贈り物らしく / ゆっくりめで' });
   });
 
-  it('季節・行事を選ぶ質問には、音も流れることを足して出す（season-choice-samples.md の R5）', async () => {
+  it('季節・行事を選ぶ質問には、一緒に変わる物を足し、並べ方の断りは最後のままにする（season-choice-samples.md の R5）', async () => {
+    const aquarium = exampleConfig('aquarium');
     const { deps: d } = deps([
       message([
         tool('t1', 'ask_user', {
           text: 'どの季節に合わせますか？',
-          options: [{ label: 'クリスマス', value: 'season-christmas' }],
+          options: [
+            { label: 'クリスマス', value: 'season-christmas' },
+            { label: 'らせん', value: 'layout-spiral' },
+          ],
           multiple: false,
           allowText: true,
         }),
       ]),
     ]);
     const result = await runTurn(
-      project({ config: exampleConfig('aquarium') }),
+      project({
+        config: {
+          ...aquarium,
+          layout: { type: 'manual' },
+          lp: { ...aquarium.lp, background: { type: 'blurredPanorama' } },
+        },
+      }),
       { kind: 'text', text: '季節に合わせたい' },
       d,
     );
-    expect(result.pendingQuestion?.text).toContain(
-      'どの季節に合わせますか？ 季節に合う音も流れます。',
+    expect(result.pendingQuestion?.text).toBe(
+      'どの季節に合わせますか？ 季節に合う音も流れます。開始画面の背景も、同じ景色に変わります。 いまは物を 1 つずつ好きな場所に置いているので、並べ方を選ぶと、置いた場所が変わります。',
     );
   });
 

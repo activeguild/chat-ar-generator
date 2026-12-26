@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SEASONS } from '../ar360/seasons';
 import { sampleSeason, seasonGuide, seasonSampleImage, seasonSettings } from './seasonSamples';
@@ -25,6 +26,10 @@ describe('季節・行事の見本（season-choice-samples.md の R1）', () => 
     };
     expect(image('season-christmas')).toBe('/scenes/christmas-room.jpg');
     expect(image('partseason-christmas')).toBe('/ambients/stars.jpg');
+    for (const { id } of SEASONS) {
+      expect(existsSync(`public${image(`season-${id}`)}`)).toBe(true);
+      expect(existsSync(`public${image(`partseason-${id}`)}`)).toBe(true);
+    }
   });
 });
 

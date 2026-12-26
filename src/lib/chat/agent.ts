@@ -567,7 +567,8 @@ export async function runTurn(
           refuse(mismatch);
           continue;
         }
-        const question = tellSeason(tellLayoutMove(parsed, record.config), record.config);
+        // 並べ方の断りは質問の文の終わりで見分けるので、最後に足す（layoutMove.ts）
+        const question = tellLayoutMove(tellSeason(parsed, record.config), record.config);
         questionId = question.id;
         declined = false;
         record.pendingQuestion = question;
