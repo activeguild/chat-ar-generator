@@ -10,7 +10,7 @@ const COLOR =
 const COUNTDOWN =
   'カウントダウンの日時（年も）がユーザーの話と合っているかを確かめ、違っていれば直して書き出し直してから、もう一度質問してください。';
 const ON_PC =
-  'かざす画像を見本から替えて target.showOnPc（true）を外したので、ユーザーが付けた・望んでいたものかを確かめ、そうなら true を書いて書き出し直してから、もう一度質問してください。分からなければ、その質問も一緒に聞いてください。';
+  'この返答の書き出しで target.showOnPc（true）が無くなりました（かざす画像を例の見本から替えたときは、サーバーが外します）。ユーザーが付けた・望んでいたものかを確かめ、そうなら true を書いて書き出し直してから、もう一度質問してください。分からなければ、その質問も一緒に聞いてください。';
 
 /** 書き出しの失敗（lp-step-icons.md の R8）・読みにくい色（docs/specs/chat-lp-readable.md の R9）・カウントダウンの日時（lp-countdown.md の R8）・見本から替えて外した showOnPc（start-from-image-example.md の R4）を断る文 */
 export const READ_FAILURE_FIRST = WAIT + FAILED;
@@ -18,12 +18,11 @@ export const READ_COLOR_FIRST = WAIT + COLOR;
 export const READ_COUNTDOWN_FIRST = WAIT + COUNTDOWN;
 export const READ_ON_PC_FIRST = WAIT + ON_PC;
 
-/** この返答の書き出しで、サーバーが showOnPc を外したか（true が undefined になるのは、見本から替えて外したときだけ。やめると書いた後は false のまま。showOnPc.ts） */
+/** この返答の書き出しで、やめると書かれないまま showOnPc の true が無くなったか（見本から替えて外したときなど。やめると書いた後は false のまま。showOnPc.ts） */
 const droppedOnPc = (before: ArConfig | null, now: ArConfig): boolean =>
   before !== null &&
   isImageTracking(before) &&
   isImageTracking(now) &&
-  before.target.file !== now.target.file &&
   before.target.showOnPc === true &&
   now.target.showOnPc === undefined;
 
