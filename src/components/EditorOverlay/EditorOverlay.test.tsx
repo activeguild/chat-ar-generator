@@ -1133,6 +1133,43 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(screen.queryByRole('list', { name: '揺れ方の見本' })).toBeNull();
   });
 
+  it('押したときの演出の見本は、続けて押しても 1 回ずつ戻り、いまの演出では増えない（editor-tap-picker.md の R4・R7）', async () => {
+    stubMatchMedia(true);
+    const { unmount } = setup({ target: 'scene' });
+    const open = async () => {
+      await userEvent.click(screen.getByRole('button', { name: '機能' }));
+      return within(screen.getByRole('group', { name: '機能' }));
+    };
+    const features = await open();
+    await userEvent.click(
+      within(
+        features.getByLabelText('押したときの演出').closest('[data-picker]') as HTMLElement,
+      ).getByRole('button', { name: '見本から選ぶ' }),
+    );
+    const sample = (name: string) =>
+      within(screen.getByRole('list', { name: '押したときの演出の見本' })).getByRole('button', {
+        name,
+      });
+    await userEvent.click(sample('出さない'));
+    expect(undo()).toBeDisabled();
+    await userEvent.click(sample('紙吹雪'));
+    await userEvent.click(sample('ハート'));
+    await userEvent.click(undo());
+    expect(screen.getByLabelText('押したときの演出')).toHaveValue('confetti');
+    await userEvent.click(undo());
+    expect(screen.getByLabelText('押したときの演出')).toHaveValue('none');
+    expect(undo()).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: '背景' }));
+    expect(screen.queryByRole('list', { name: '押したときの演出の見本' })).toBeNull();
+    await open();
+    expect(sample('出さない')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('list', { name: '登場のしかたの見本' })).toBeNull();
+    unmount();
+    setup({ target: 'scene' });
+    await open();
+    expect(screen.queryByRole('list', { name: '押したときの演出の見本' })).toBeNull();
+  });
+
   it('登場のしかたの見本は、続けて押しても 1 回ずつ戻り、いまの登場のしかたでは増えない（editor-entrance-picker.md の R4・R7）', async () => {
     stubMatchMedia(true);
     const { unmount } = setup({ target: 'scene' });
@@ -1141,7 +1178,11 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       return within(screen.getByRole('group', { name: '機能' }));
     };
     const features = await open();
-    await userEvent.click(features.getByRole('button', { name: '見本から選ぶ' }));
+    await userEvent.click(
+      within(
+        features.getByLabelText('登場のしかた').closest('[data-picker]') as HTMLElement,
+      ).getByRole('button', { name: '見本から選ぶ' }),
+    );
     const sample = (name: string) =>
       within(screen.getByRole('list', { name: '登場のしかたの見本' })).getByRole('button', {
         name,

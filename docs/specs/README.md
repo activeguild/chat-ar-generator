@@ -195,6 +195,7 @@
 | [entrance-choice-samples.md](./entrance-choice-samples.md) | チャットで物の登場のしかたを選ぶとき、動く見本を見て選ぶ（360 度・画像トラッキング） | 確定 |
 | [motion-choice-samples.md](./motion-choice-samples.md) | チャットで物の揺れ方を選ぶとき、動く見本を見て選ぶ（360 度・画像トラッキング） | 確定 |
 | [editor-entrance-picker.md](./editor-entrance-picker.md) | 3D の編集画面で、物の登場のしかたを動く見本から選ぶ（360 度・画像トラッキング） | 確定 |
+| [editor-tap-picker.md](./editor-tap-picker.md) | 3D の編集画面で、押したときの演出を動く見本から選ぶ（360 度・画像トラッキング） | 確定 |
 | [editor-motion-picker.md](./editor-motion-picker.md) | 3D の編集画面で、揺れ方を動く見本から選ぶ（360 度・画像トラッキング） | 確定 |
 | [lp-editor-style-samples.md](./lp-editor-style-samples.md) | LP の編集画面で、背景の模様・見出しの飾り・ボタンの動きを、見本を見て選ぶ（360 度・画像トラッキング） | 確定 |
 | [editor-logo-colors.md](./editor-logo-colors.md) | LP の編集画面で、ロゴの色に合わせた見た目を選ぶ（360 度・画像トラッキング） | 確定 |
