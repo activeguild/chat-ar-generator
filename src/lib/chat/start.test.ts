@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { projectRecord } from '../../../test/projectRecord';
 import { exampleConfig } from '../ar360/examples';
+import { imageExample } from '../imageTracking/examples';
 import { MESSAGES } from './agent';
 import { editBubble, restoreBubble } from './edit';
 import { LEGACY_START_MESSAGES, START_MESSAGE, SYSTEM_PROMPT } from './prompt';
@@ -42,6 +43,40 @@ describe('例から始めたときの文', () => {
 
   it('システムプロンプトにも、例から始めたときは進め方の 1・2 を飛ばすと書いてある', () => {
     expect(SYSTEM_PROMPT).toContain('用途別の例を選んで始めたと伝えられたときは、下の 1・2 をせず');
+  });
+});
+
+describe('画像トラッキングの例から始めたときの文', () => {
+  const { config: poster } = imageExample('festivalPoster');
+
+  it('かざす画像が見本の絵であることと、4 問を聞いて差し替えることを、画像トラッキングのツールで伝える', () => {
+    const text = exampleMessage(poster, 1);
+    expect(text).toContain('ユーザーは用途別の例「花火の上がるポスター」を選んで');
+    expect(text).toContain(`いまの設定:\n${JSON.stringify(poster)}\n`);
+    expect(text).toContain('かざす画像（image-1.jpg）は見本の絵');
+    expect(text).toContain('次の 4 問をまとめて聞く');
+    for (const label of ['使う場面', 'かざす画像', '載せる言葉', '変えたい所']) {
+      expect(text).toContain(`見出し「${label}」`);
+    }
+    expect(text).toContain('purpose: "target"');
+    expect(text).toContain('set_image_tracking_config で書き出し直し');
+    expect(text).not.toContain('set_ar_config');
+    expect(text).not.toContain('360 度の進め方');
+    expect(isStartMessage(text)).toBe(true);
+  });
+
+  it('伝わる前に手で直していても、見本の絵であることを伝える', () => {
+    const text = exampleMessage({ ...poster, title: '山田カフェ' }, 2);
+    expect(text).toContain('編集画面で自分で直しました');
+    expect(text).toContain('手で直した所が混ざっている');
+    expect(text).toContain('かざす画像（image-1.jpg）は見本の絵');
+    expect(text).not.toContain('例「山田カフェ」');
+  });
+
+  it('360 度の例には、かざす画像のことを書かない', () => {
+    expect(exampleMessage(config, 1)).not.toContain('かざす画像');
+    expect(exampleMessage(config, 1)).toContain('次の 3 問をまとめて聞く');
+    expect(exampleMessage(config, 1)).not.toContain('set_image_tracking_config');
   });
 });
 

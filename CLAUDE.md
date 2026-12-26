@@ -26,6 +26,7 @@
 | `src/styles/`     | `_variables.scss` にデザイントークン                                                                           |
 | `runtime/`        | 生成ページに入れる JavaScript と CSS（素の three.js）と、編集画面の 3D ビュー（`scene-editor.js`。`/editor/` で配る）。ブラウザでしか動かないため単体テストのカバレッジの対象外。変えたら QA でブラウザ（Playwright）の画面操作で確かめる |
 | `assets/scenes/` | 背景に使う 360 度画像（景色と、先に出す粗い景色 `<id>-preview.jpg`。一覧は `src/lib/ar360/scenes.ts`、編集画面の見本は `public/scenes/`） |
+| `assets/examples/` | 画像トラッキングの例に付ける、見本のかざす画像（`docs/specs/start-from-image-example.md`。設定は `src/lib/imageTracking/examples.ts`） |
 | `test/`           | テストの共通セットアップ（`setup.ts`）                                                                         |
 | `scripts/`        | 検査スクリプト（色の直書き、デザインルール、AR ページのデザインルール、ゲート回避コメント、仕様書、Dependabot の見直し日、学び）                          |
 | `lint/`           | Biome のプラグイン（`new Function` の検出）                                                                    |

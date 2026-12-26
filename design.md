@@ -237,7 +237,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | `ProjectThumbnail` | 一覧の行の見本の画像（96×64・角丸 `$radius-button`・地は `$color-gray-200`）。360 度の背景は枠いっぱい、かざす画像は全体を入れる。画像が無い・読めないときは地だけ（`docs/specs/project-list-thumbnail.md`） |
 | `Logo` | トップの「Chat de AR」のロゴ（幅 460px まで）。画像が読めないときは代わりの文を太字で出す（`docs/specs/top-page-look.md`） |
 | `IdeaForm` | トップの主役の「作りたいものを書いて始める」。`$color-tint` の囲みに見出し（ラベルを兼ねる）、その中の白い面（`$radius-composer`）に枠の無い 3 行の入力欄と、右下に塗りの「作る」（上向き矢印の印）。打っている間は白い面に 2px の `$color-primary` の枠を出す（`docs/specs/start-from-idea.md`・`docs/specs/top-page-look.md`） |
-| `ExamplePicker` | トップの「例から始める」。絵（8:5）・名前（太字）・使いみち（`$font-size-sm`・`$color-gray-700`）の、枠線の無い白いカード（`$radius-tile`）を 3 列（モバイルは 2 列）で並べる。hover は背景 `$color-tint`。絵は `public/examples/`（`docs/specs/start-from-example.md`） |
+| `ExamplePicker` | トップの「例から始める」。絵（8:5）・名前（太字）・使いみち（`$font-size-sm`・`$color-gray-700`）の、枠線の無い白いカード（`$radius-tile`）を 3 列（モバイルは 2 列）で並べる。することごとに分け、小さな見出し（`$font-size-base` の太字・`$color-tint-text`）「まわりを見回す」「ポスターやカードにかざす」を付ける（まとまりの間は `$spacing-xl`）。hover は背景 `$color-tint`。絵は `public/examples/`（`docs/specs/start-from-example.md`・`start-from-image-example.md`） |
 
 ### 6.6 作成画面の部品
 
