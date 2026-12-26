@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { editConfig } from '../../../test/editConfig';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { type Ar360Config, parseAr360Config } from './config';
 import {
@@ -15,6 +16,7 @@ import {
   moveObject,
   newBlock,
   normalizeAngle,
+  nudgeObject,
   objectPosition,
   placeObjectAt,
   previewConfig,
@@ -864,6 +866,57 @@ describe('並べ方の距離の欄が空のときの位置', () => {
       expect(twice.objects[4]?.azimuth).not.toBe(twice.objects[5]?.azimuth);
     },
   );
+});
+
+describe('nudgeObject（editor-arrow-keys.md の R1・R3・R4）', () => {
+  const at = (x: number, y: number, z: number) => placeObjectAt(editConfig, 0, { x, y, z });
+  const position = (config: Ar360Config) => objectPosition(config, 0);
+
+  it('選んだ向きにだけ 0.1 m 動く', () => {
+    const from = at(0, 0, -5);
+    expect(position(nudgeObject(from, 0, 'x', 1))).toEqual({ x: 0.1, y: 0, z: -5 });
+    expect(position(nudgeObject(from, 0, 'z', -1))).toEqual({ x: 0, y: 0, z: -5.1 });
+    expect(position(nudgeObject(from, 0, 'y', -1))).toEqual({ x: 0, y: -0.1, z: -5 });
+  });
+
+  it('範囲の端では、同じ設定を返す', () => {
+    const top = at(0, 5, -20);
+    expect(nudgeObject(top, 0, 'y', 1)).toBe(top);
+    expect(nudgeObject(top, 0, 'z', -1)).toBe(top);
+    expect(position(nudgeObject(top, 0, 'z', 1))).toEqual({ x: 0, y: 5, z: -19.9 });
+    const near = at(0, 0, -1);
+    expect(nudgeObject(near, 0, 'z', 1)).toBe(near);
+  });
+
+  it('方角と距離に丸めても、どこからでも 1 回ごとに動き、横にずれない（決定 5）', () => {
+    const stops: string[] = [];
+    let drift = 0;
+    for (let x = -13; x <= 13; x += 2.6) {
+      for (let z = -13; z <= 13; z += 2.6) {
+        for (const sign of [1, -1]) {
+          let config = at(x, 0, z);
+          const start = position(config);
+          for (let i = 0; i < 12; i += 1) {
+            const before = position(config);
+            config = nudgeObject(config, 0, 'x', sign);
+            const after = position(config);
+            const near = Math.hypot(before.x + sign * 0.2, before.z) <= 1.2;
+            if (!near && (after.x - before.x) * sign < 0.05) stops.push(JSON.stringify(before));
+            if (!near) drift = Math.max(drift, Math.abs(after.z - start.z));
+          }
+        }
+      }
+    }
+    expect(stops).toEqual([]);
+    expect(drift).toBeLessThan(0.25);
+  });
+
+  it('並べ方が型なら「個別に指定」になり、ほかの物は動かない', () => {
+    const ring = { ...editConfig, layout: { type: 'ring', distance: 4 } } as Ar360Config;
+    const next = nudgeObject(ring, 0, 'x', 1);
+    expect(next.layout).toEqual({ type: 'manual' });
+    expect(objectPosition(next, 1)).toEqual(objectPosition(ring, 1));
+  });
 });
 
 describe('normalizeAngle / transformObject', () => {

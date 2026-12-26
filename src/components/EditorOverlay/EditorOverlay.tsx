@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 import { type ArConfig, isImageTracking } from '../../lib/ar/config';
+import type { Ar360Config } from '../../lib/ar360/config';
 import { draftErrors, sameConfig } from '../../lib/ar360/editing';
 import type { EditTarget } from '../../lib/chat/edit';
 import { cutOutImage } from '../../lib/images/cutOutImage';
@@ -48,6 +49,9 @@ import {
   editSelection,
   isTyping,
   NOTHING,
+  type Nudge,
+  nudgeKey,
+  nudgeSelected,
   type Selection,
   type SelectionEdit,
   selectionKey,
@@ -90,6 +94,9 @@ function middlePage(columns: HTMLElement | null) {
 /** 直した後の入れ替えを待つ間のビュー（SteadyFrame）か */
 const isWaiting = (target: EventTarget | null) =>
   Boolean((target as Partial<Element> | null)?.closest?.('[data-waiting]'));
+
+/** キーでの操作。中央のページで押したキーは、message にして送り直す */
+type Order = { type: 'undo' | 'redo' | SelectionEdit } | { nudge: Nudge };
 
 /** 中央のページから届く、設定を直す知らせ */
 const EDITS = ['text', 'items', 'reorder', 'transform', 'move'];
@@ -175,6 +182,8 @@ export function EditorOverlay({
    * フォーカスは body に移り、キャンバスの文字を戻すと外枠に移るので、フォーカスだけでは見分けられない
    */
   const touched = useRef<'list' | 'middle' | 'waiting' | null>(null);
+  /** 3D ビュー（グリッド）が知らせてきた、見ている向き。物をドラッグしている間は null */
+  const facing = useRef<{ page: Window; turn: number } | null>(null);
   /** 直す前の中央のページ。直して組み直したか・そこにフォーカスがあったかを見る */
   const pageBefore = useRef<ReturnType<typeof middlePage>>(null);
   const keepsFocus = useRef(false);
@@ -229,23 +238,39 @@ export function EditorOverlay({
     focusSelectedRow(list.current as HTMLElement, focused.dataset.action ?? '');
     touched.current = last;
   };
-  // 中央のページで離した・打った直後のキーは、その知らせ（message）を追い越すことがある。先に送られた知らせの後ろに並べる
-  const stepInOrder = (type: Parameters<typeof step>[0], inFrame: boolean) => {
-    if (inFrame) window.postMessage({ source: 'editor-overlay', type }, window.location.origin);
-    else step(type);
+  /** 選んだ物を矢印キーで動かす（docs/specs/editor-arrow-keys.md）。動かせる間だけ、中央のページが見ている向きを知らせてくる */
+  const canNudge = () =>
+    scene?.kind === 'object' &&
+    facing.current !== null &&
+    facing.current.page === findFrame(columns.current)?.contentWindow;
+  const nudge = (to: Nudge) => {
+    if (!editable || !canNudge()) return;
+    const { index } = scene as Extract<SceneSelection, { kind: 'object' }>;
+    const next = nudgeSelected(draft as Ar360Config, index, to, facing.current?.turn as number);
+    // 続けて押したキーが、描き直す前の設定から動かさないようにする
+    flushSync(() => change(next));
   };
+  // 中央のページで離した・打った直後のキーは、その知らせ（message）を追い越すことがある。先に送られた知らせの後ろに並べる
+  const inOrder = (order: Order, inFrame: boolean) => {
+    if (inFrame) window.postMessage({ source: 'editor-overlay', ...order }, window.location.origin);
+    else run(order);
+  };
+  const run = (order: Order) => ('nudge' in order ? nudge(order.nudge) : step(order.type));
   const onSelectionKey = (event: KeyboardEvent, inFrame: boolean) => {
     const type = selectionKey(event);
-    if (type === null || !wide || hidden) return;
+    const to = canNudge() ? nudgeKey(event) : null;
+    if ((type === null && to === null) || !wide || hidden) return;
     // アップロードを待つ間は、どこを触ってもほかの操作はできない
     if ((touched.current === null && !uploading) || isTyping(event.target)) return;
-    // 消せない・複製できないときも、ブラウザのブックマークの画面を開かせない
+    // 消せない・複製できないときも、ブラウザのブックマークの画面を開かせない。矢印キーで一覧をスクロールさせない
     event.preventDefault();
-    if (uploading || asking || event.repeat) return;
+    if (uploading || asking) return;
+    if (to !== null) inOrder({ nudge: to }, inFrame);
+    if (type === null || event.repeat) return;
     // 押した物は選ばれていないので、選んだままの別の物を消さない
     if (type === 'remove' && touched.current === 'waiting') return;
     const inMiddle = type === 'remove' && touched.current === 'middle';
-    stepInOrder(inMiddle ? 'removeInMiddle' : type, inFrame);
+    inOrder({ type: inMiddle ? 'removeInMiddle' : type }, inFrame);
   };
   const onKey = (event: KeyboardEvent, inFrame: boolean) => {
     const type = historyKey(event);
@@ -263,7 +288,7 @@ export function EditorOverlay({
       field.focus();
       if (type === 'undo') return;
     }
-    stepInOrder(type, inFrame);
+    inOrder({ type }, inFrame);
   };
   // 中央のページを組み直すと、開くまでの間に押したキーがどこにも届かないので、フォーカスを編集画面に預かる
   // biome-ignore lint/correctness/useExhaustiveDependencies: 直した内容が変わったときにだけ確かめる（値は ref から読む）
@@ -281,8 +306,8 @@ export function EditorOverlay({
     if (hidden) stopSoundSample();
   }, [hidden]);
   // 受け口は付け直さず、いつも最新の処理を呼ぶ
-  const latest = useRef({ onKey, step, revision, renumbered });
-  latest.current = { onKey, step, revision, renumbered };
+  const latest = useRef({ onKey, run, revision, renumbered });
+  latest.current = { onKey, run, revision, renumbered };
   useEffect(() => {
     const onWindowKey = (event: KeyboardEvent) => latest.current.onKey(event, false);
     const onFrameKey = (event: KeyboardEvent) => latest.current.onKey(event, true);
@@ -325,10 +350,13 @@ export function EditorOverlay({
       if (source === null || origin !== window.location.origin) return;
       const frame = findFrame(columns.current);
       if (source === window && data?.source === 'editor-overlay') {
-        latest.current.step(data.type);
+        latest.current.run(data);
         return;
       }
       if (source !== frame?.contentWindow) return;
+      if (data?.type === 'facing') {
+        facing.current = data.turn === null ? null : { page: source as Window, turn: data.turn };
+      }
       (source as Window).addEventListener('keydown', onFrameKey, true);
       (source as Window).addEventListener('pointerdown', onFrameTouch, true);
       // 預かったフォーカスを、開いたページに返す（W・E・R や見回しのキーを続けて使えるように）

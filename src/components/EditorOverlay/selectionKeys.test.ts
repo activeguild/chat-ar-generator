@@ -2,8 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { editConfig } from '../../../test/editConfig';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import type { Ar360Config } from '../../lib/ar360/config';
+import { objectPosition, placeObjectAt } from '../../lib/ar360/editing';
 import type { ImageTrackingConfig } from '../../lib/imageTracking/config';
-import { editSelection, isTyping, NOTHING, selectionKey } from './selectionKeys';
+import {
+  editSelection,
+  isTyping,
+  NOTHING,
+  type Nudge,
+  nudgeKey,
+  nudgeSelected,
+  selectionKey,
+} from './selectionKeys';
 
 const scene = (index: number) => ({ ...NOTHING, scene: { kind: 'object' as const, index } });
 const part = (index: number) => ({ ...NOTHING, part: { kind: 'part' as const, index } });
@@ -158,6 +167,62 @@ describe('editSelection', () => {
           selection: { ...NOTHING, part: { kind: 'section', section: 'colors' } },
         }),
       ).toBeNull();
+    }
+  });
+});
+
+describe('矢印キー（editor-arrow-keys.md）', () => {
+  const key = (name: string, options: KeyboardEventInit = {}) =>
+    nudgeKey(new KeyboardEvent('keydown', { key: name, ...options }));
+
+  it('矢印キーは左右・奥・手前、Shift と一緒なら高さ（R1・R3）', () => {
+    expect(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'a'].map((k) => key(k))).toEqual([
+      'left',
+      'right',
+      'up',
+      'down',
+      null,
+    ]);
+    const shift = { shiftKey: true };
+    expect(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'a'].map((k) => key(k, shift))).toEqual([
+      'raise',
+      'lower',
+      null,
+      null,
+    ]);
+  });
+
+  it('Ctrl・⌘・Alt と一緒・日本語の変換中は働かない（R5）', () => {
+    for (const options of [
+      { ctrlKey: true },
+      { metaKey: true },
+      { altKey: true },
+      { isComposing: true },
+    ]) {
+      expect(key('ArrowUp', options)).toBeNull();
+    }
+  });
+
+  it.each([
+    [0, { right: [0.1, -5], up: [0, -5.1], left: [-0.1, -5], down: [0, -4.9] }],
+    [1, { right: [0, -5.1], up: [-0.1, -5], left: [0, -4.9], down: [0.1, -5] }],
+    [2, { right: [-0.1, -5], up: [0, -4.9], left: [0.1, -5], down: [0, -5.1] }],
+    [3, { right: [0, -4.9], up: [0.1, -5], left: [0, -5.1], down: [-0.1, -5] }],
+  ])('見ている向き %i に合わせて動く（R2）', (facing, expected) => {
+    const from = placeObjectAt(editConfig, 0, { x: 0, y: 0, z: -5 });
+    for (const [nudge, [x, z]] of Object.entries(expected)) {
+      expect(objectPosition(nudgeSelected(from, 0, nudge as Nudge, facing), 0)).toEqual({
+        x,
+        y: 0,
+        z,
+      });
+    }
+    for (const [nudge, y] of [
+      ['raise', 0.1],
+      ['lower', -0.1],
+    ] as const) {
+      const next = nudgeSelected(from, 0, nudge, facing);
+      expect(objectPosition(next, 0)).toEqual({ x: 0, y, z: -5 });
     }
   });
 });

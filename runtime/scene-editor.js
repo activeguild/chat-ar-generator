@@ -1,7 +1,7 @@
 // チャット画面の「3D の編集」の中央の 3D ビュー（床のグリッドを外から見る）。生成ページには入れない。
 // チャット画面とは postMessage でやりとりする:
 //   受け取る: { source: 'ar360-editor-host', type: 'state', state: { objects, placements, selected, mode, ambient, revision } }
-//   送る:     { source: 'ar360-editor', type: 'ready' | 'select' | 'transform' | 'mode', ... }
+//   送る:     { source: 'ar360-editor', type: 'ready' | 'select' | 'transform' | 'mode' | 'facing', ... }
 // 位置は体験する人が原点（X は右・Y は上・Z は手前が正）。高さ 0 が目の高さ。
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
@@ -404,6 +404,18 @@ resize();
 build();
 buildAmbient();
 
+// 矢印キーで物を動かす向きを、チャット画面が決めるために、見ている向きを知らせる（変わったときだけ）。
+// 手前から見るのが 0 で、右へ 90 度回るごとに 1。物をドラッグしている間は null で、キーでは動かさせない
+let facing;
+function tellFacing() {
+  const dragging = gizmo.dragging || (press !== null && press.index !== null);
+  const quarter = Math.round(orbit.getAzimuthalAngle() / (Math.PI / 2));
+  const turn = dragging ? null : (quarter + 4) % 4;
+  if (turn === facing) return;
+  facing = turn;
+  tell({ type: 'facing', turn });
+}
+
 // THREE.Clock は three 0.187 で非推奨になり、作るたびに警告を出すため performance.now() で測る
 let last = performance.now();
 renderer.setAnimationLoop(() => {
@@ -412,6 +424,7 @@ renderer.setAnimationLoop(() => {
   ambient?.update(Math.min((now - last) / 1000, 0.05));
   last = now;
   orbit.update();
+  tellFacing();
   renderer.render(scene, camera);
 });
 tell({ type: 'ready' });

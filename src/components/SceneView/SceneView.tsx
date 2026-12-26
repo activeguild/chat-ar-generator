@@ -33,7 +33,12 @@ type Props = {
 type View = 'grid' | 'experience';
 
 const MODES: { value: GizmoMode; label: string; title: string; Icon: LucideIcon }[] = [
-  { value: 'translate', label: '移動', title: '移動（W）', Icon: Move },
+  {
+    value: 'translate',
+    label: '移動',
+    title: '移動（W）。矢印キーで少しずつ動かせます（Shift＋↑↓ で高さ）',
+    Icon: Move,
+  },
   { value: 'rotate', label: '向き', title: '向き（E）', Icon: Rotate3d },
   { value: 'scale', label: '大きさ', title: '大きさ（R）', Icon: Scaling },
 ];

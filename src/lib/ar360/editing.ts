@@ -717,6 +717,27 @@ export function placeObjectAt(config: Ar360Config, index: number, at: Vector3): 
   };
 }
 
+/** 矢印キー 1 回で動かす幅（m） */
+const NUDGE = 0.1;
+
+/**
+ * オブジェクトを、X・Y・Z のどれか 1 つの向き（−1 か 1）へ 0.1 m 動かす（docs/specs/editor-arrow-keys.md）。
+ * 方角と距離に丸めると元の値に戻る所では、動くまで足す幅を広げる（決定 5）
+ */
+export function nudgeObject(
+  config: Ar360Config,
+  index: number,
+  axis: keyof Vector3,
+  sign: number,
+): Ar360Config {
+  const from = objectPosition(config, index);
+  for (const step of [NUDGE, NUDGE * 1.25, NUDGE * 1.5]) {
+    const next = placeObjectAt(config, index, { ...from, [axis]: from[axis] + sign * step });
+    if ((objectPosition(next, index)[axis] - from[axis]) * sign >= NUDGE / 2) return next;
+  }
+  return config;
+}
+
 /** 角度を −180〜180 度に収め、1 度に丸める */
 export function normalizeAngle(deg: number): number {
   const wrapped = ((((Math.round(deg) + 180) % 360) + 360) % 360) - 180;

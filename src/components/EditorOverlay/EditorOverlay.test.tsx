@@ -7,6 +7,7 @@ import { iconOf } from '../../../test/iconOf';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { stubMatchMedia } from '../../../test/matchMedia';
 import type { Ar360Config } from '../../lib/ar360/config';
+import { placeObjectAt } from '../../lib/ar360/editing';
 import { cutOutImage } from '../../lib/images/cutOutImage';
 import { readImageColors } from '../../lib/images/readImageColors';
 import type { ImageTrackingPart } from '../../lib/imageTracking/config';
@@ -2294,6 +2295,103 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       const key = (options_: KeyboardEventInit) => () => press(document.body, options_);
       expect(await result(key(CTRL_D))).toEqual(await result(click(copy)));
       expect(await result(key(DELETE))).toEqual(await result(click(remove)));
+    });
+
+    describe('矢印キー（editor-arrow-keys.md）', () => {
+      const RIGHT = { key: 'ArrowRight' };
+      const front: Ar360Config = placeObjectAt(three, 1, { x: 0, y: 0, z: -5 });
+      const place = () => {
+        const at = within(screen.getByRole('group', { name: /位置/ }));
+        const [x, y, z] = ['X', 'Y', 'Z'].map((name) =>
+          Number((at.getByLabelText(new RegExp(`^${name}`)) as HTMLInputElement).value),
+        );
+        return { x, y, z };
+      };
+      const expectUntouched = () =>
+        expect(screen.getByRole('button', { name: '元に戻す' })).toBeDisabled();
+      const open = (options: Partial<Props> = {}) => {
+        stubMatchMedia(true);
+        const result = setup({ target: 'scene', config: front, ...options });
+        pick(1);
+        fireEvent.click(screen.getByRole('button', { name: /位置（m）/ }));
+        post({ type: 'facing', turn: 0 });
+        return result;
+      };
+
+      it('選んだ物が動き、押し続けても動き、続けた分は 1 回で戻る（R1・R7）', () => {
+        open();
+        expect(pressInFrame(RIGHT).defaultPrevented).toBe(true);
+        pressInFrame({ ...RIGHT, repeat: true });
+        pressInFrame({ key: 'ArrowUp', shiftKey: true });
+        expect(place()).toEqual({ x: 0.2, y: 0.1, z: -5 });
+        pressInFrame(CTRL_Z);
+        expect(place()).toEqual({ x: 0, y: 0, z: -5 });
+        expect(objectNames()).toEqual(['1. あ', '2. い *', '3. う']);
+        expectUntouched();
+      });
+
+      it('見ている向きが変わったら、それに合わせる（R2）', () => {
+        open();
+        post({ type: 'facing', turn: 2 });
+        pressInFrame(RIGHT);
+        expect(place()).toEqual({ x: -0.1, y: 0, z: -5 });
+      });
+
+      it('左の一覧を触った後も動かせる（R5）', () => {
+        open();
+        const row = screen.getByRole('button', { name: '2. い' });
+        touch(row);
+        row.focus();
+        expect(press(row, RIGHT).defaultPrevented).toBe(true);
+        expect(place()).toEqual({ x: 0.1, y: 0, z: -5 });
+      });
+
+      it('右の設定の欄・選んでいないとき・ドラッグ中・体験の視点では働かない（R5・R6）', async () => {
+        open();
+        const label = screen.getByLabelText(/ラベル/);
+        touch(label);
+        expect(press(label, RIGHT).defaultPrevented).toBe(false);
+        pick(1);
+        post({ type: 'facing', turn: null });
+        expect(pressInFrame(RIGHT).defaultPrevented).toBe(false);
+        post({ type: 'facing', turn: 0 });
+        pick(null);
+        expect(pressInFrame(RIGHT).defaultPrevented).toBe(false);
+        await userEvent.click(screen.getByRole('button', { name: '体験の視点' }));
+        pick(1);
+        expect(pressInFrame(RIGHT).defaultPrevented).toBe(false);
+        expectUntouched();
+      });
+
+      it('捨てるかを確かめている間は動かさない（R5）', async () => {
+        open();
+        pressInFrame(RIGHT);
+        await userEvent.click(screen.getByRole('button', { name: '閉じる' }));
+        pick(1);
+        expect(pressInFrame(RIGHT).defaultPrevented).toBe(true);
+        expect(place()).toEqual({ x: 0.1, y: 0, z: -5 });
+      });
+
+      it('押したキーの知らせが届く前に、確定を送り始めたら・選択が外れたら動かさない（R5）', () => {
+        const { props, rerender } = open();
+        rerender(<EditorOverlay {...props} hidden />);
+        const order = { source: 'editor-overlay', nudge: 'right' };
+        const send = () =>
+          act(() => {
+            window.dispatchEvent(
+              new MessageEvent('message', {
+                data: order,
+                source: window,
+                origin: window.location.origin,
+              }),
+            );
+          });
+        send();
+        rerender(<EditorOverlay {...props} hidden={false} />);
+        post({ type: 'select', index: null });
+        send();
+        expectUntouched();
+      });
     });
 
     it('押し続けても 1 回だけ（R5）', () => {
