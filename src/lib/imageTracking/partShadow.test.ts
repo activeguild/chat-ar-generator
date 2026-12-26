@@ -344,6 +344,10 @@ describe('書き出すページと Claude への説明（R8・R9）', () => {
     expect(SYSTEM_PROMPT).toContain('影は自動で付く');
     expect(SYSTEM_PROMPT).toContain('消す・濃さ・向きを変える設定は無い');
     expect(SYSTEM_PROMPT).toContain('3D の形にはいつも付く');
+    // 前に書き出したページには、書き出し直すまで付かない
+    expect(SYSTEM_PROMPT).toContain(
+      '影を付けたい・影が出ないと言われたら、同じ設定で set_image_tracking_config を呼んで書き出し直してから伝える',
+    );
     expect(SYSTEM_PROMPT).toContain('ほかの部品は、tilt が 0 で z が 0.02 以下なら付かない');
   });
 });
