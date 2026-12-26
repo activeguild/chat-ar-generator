@@ -17,7 +17,7 @@ export async function POST(
   );
   if (input === null) return errorResponse(400, '送信の形が正しくありません');
   return resultResponse(
-    await projectService().restore(id, input.version),
+    await projectService().restore(id, input.version, input.baseVersion),
     (project): ProjectResponse => ({ project }),
   );
 }

@@ -212,5 +212,6 @@
 | [editor-steady-view.md](./editor-steady-view.md) | 3D の編集画面で、直すたびに中央のビューが黒くなるのをなくす（360 度・画像トラッキング） | 確定 |
 | [chat-point-object.md](./chat-point-object.md) | チャットの画面で、プレビューの物を押して頼む（360 度） | 確定 |
 | [image-tracking-start-wait.md](./image-tracking-start-wait.md) | 画像トラッキングを始めてからカメラが映るまで、準備中とカメラの許可の案内を出す | 確定 |
+| [chat-undo-change.md](./chat-undo-change.md) | チャットの返答の下から、その変更を元に戻す（360 度・画像トラッキング） | 確定 |
 | [image-tracking-ambient-sound.md](./image-tracking-ambient-sound.md) | 画像トラッキングで、画像が見えている間、絵に合う環境音を流せるようにする | 確定 |
 | [image-tracking-found-light.md](./image-tracking-found-light.md) | 画像トラッキングで、画像を見つけた瞬間に光が走ってから、中身が出るようにする | 確定 |

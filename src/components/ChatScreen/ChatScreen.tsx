@@ -1,6 +1,15 @@
 'use client';
 
-import { ArrowLeft, ArrowUp, History, ImagePlus, Settings, Share2, Smartphone } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowUp,
+  History,
+  ImagePlus,
+  Settings,
+  Share2,
+  Smartphone,
+  Undo2,
+} from 'lucide-react';
 import Link from 'next/link';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -25,6 +34,7 @@ import { canFinish } from '../../lib/chat/finish';
 import { nextRequests } from '../../lib/chat/nextRequests';
 import { objectRequests, pointsByOrder, STALE_OBJECT } from '../../lib/chat/objectRequests';
 import { pasteProblem, sendProblem, sendTarget } from '../../lib/chat/sendTarget';
+import { STALE_UNDO, undoTarget } from '../../lib/chat/undoTarget';
 import type { MessageRequest, ShareInfo } from '../../lib/projects/requests';
 import type {
   ImagePurpose,
@@ -64,6 +74,8 @@ import { useTabTitle } from './useTabTitle';
 export const MAX_TEXT_LENGTH = MAX_ANSWER_TEXT;
 export const TEXT_TOO_LONG = ANSWER_MESSAGES.tooLong;
 export const RESTORE_FAILED = '戻せませんでした。もう一度お試しください';
+export const UNDO_REFUSED =
+  '前の返答を待っているため、戻しませんでした。終わってから、戻す版を選んでください';
 export const RESTORE_REFUSED =
   '前の返答を待っているため、戻しませんでした。終わってから、もう一度押してください';
 /** 返答を待っているプロジェクトを開いたとき、終わったかを確かめる間隔 */
@@ -94,6 +106,40 @@ type Sent = Pick<ProjectView, 'updatedAt' | 'publishedVersion'> & {
   timeline: number;
   uploads: number;
 };
+
+/** 前の内容に戻す操作。baseVersion は「この変更を元に戻す」を出したときの版（一覧で版を選んだときは無い） */
+type Restoring = { version: number; baseVersion?: number };
+
+/** 戻す操作を受け付けて、戻し終えているか */
+function wasRestored({ version, baseVersion }: Restoring): Accepted {
+  const bubble = restoreBubble(version);
+  if (baseVersion === undefined) return said(bubble);
+  // 別のタブが同じ版に戻した後に別の変更をしていると、いまは戻った内容ではない。戻した返答の中で Claude が
+  // 書き出し直した版は、きっかけが同じ吹き出しになる
+  return ({ versions, publishedVersion }) =>
+    [baseVersion + 1, publishedVersion].every((version) =>
+      versions.some((v) => v.version === version && v.label === bubble),
+    );
+}
+
+/**
+ * 「この変更を元に戻す」（baseVersion のある操作）で戻せなかったとき、押し直しを勧めてはいけない理由。無ければ null。
+ * 版が進むと、ボタンは別の変更を戻すものに替わる
+ */
+function undoProblem({ baseVersion }: Restoring, latest: ProjectView): string | null {
+  if (baseVersion === undefined) return null;
+  if (latest.publishedVersion !== baseVersion) return STALE_UNDO;
+  return latest.waiting ? UNDO_REFUSED : null;
+}
+
+/** 戻せなかった理由。latest は取り直した内容（取り直せなければ null） */
+function restoreProblem(cause: unknown, restored: Restoring, latest: ProjectView | null): string {
+  const status = cause instanceof ApiError ? cause.status : null;
+  // 400 は戻す版そのものの問題なので、ほかの依頼の状態に関わらず、その理由を出す
+  if (latest === null || status === 400) return messageOf(cause);
+  const busy = latest.waiting && status === 409 ? RESTORE_REFUSED : messageOf(cause);
+  return undoProblem(restored, latest) ?? busy;
+}
 
 type Place = 'chat' | 'history';
 
@@ -204,7 +250,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const [place, setPlace] = useState<Place>('chat');
   const [error, setError] = useState<string | null>(null);
   // 押してから、終わるのを待っている戻す操作（応答が切れて取り直しで待つ間も）
-  const [awaited, setAwaited] = useState<{ version: number; sent: Sent } | null>(null);
+  const [awaited, setAwaited] = useState<(Restoring & { sent: Sent }) | null>(null);
   const [draft, setDraft] = useState('');
   // 「次に頼めること」で最後に入れた文。入力欄がこのままなら、自分で書いた文ではない
   const [picked, setPicked] = useState('');
@@ -239,14 +285,14 @@ export function ChatScreen({ projectId }: { projectId: string }) {
 
   /**
    * 送信を 1 つだけ走らせる。送れた（応答が届かなくても、取り直してサーバーが受け付けていたと分かった）なら true。
-   * restored は、前の内容に戻す操作のときの版（待ち状態とエラーの出し方が変わる）。
+   * restored は、前の内容に戻す操作のときだけ渡す（待ち状態とエラーの出し方が変わる）。
    * accepted は、応答が届かなかったときに、取り直した内容と送信の時点の画面からこの送信を受け付けていたかを判定する
    */
   const run = useCallback(
     async (
       work: () => Promise<void>,
       accepted: Accepted,
-      restored: number | null = null,
+      restored: Restoring | null = null,
     ): Promise<boolean> => {
       if (inFlight.current) return false;
       inFlight.current = true;
@@ -267,15 +313,17 @@ export function ChatScreen({ projectId }: { projectId: string }) {
             return null;
           });
         if (signal.aborted) return false;
+        let latest: ProjectView | null = null;
         if (notAnswered(cause)) {
           // サーバーは処理を続けて保存していることがある。送り直すと二重になりかねないので、取り直して確かめる。
           // 切れたのが送った直後だと、サーバーがまだ受け取り終えていないことがあるので、届いていなければ 1 回だけ待って確かめ直す
-          let latest = await refetch();
+          latest = await refetch();
           if (latest !== null && !accepted(latest, sent)) {
             setProject(latest);
             await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
             if (signal.aborted) return false;
-            latest = await refetch();
+            // 取り直せなくても、画面に出した 1 回目の内容で理由を決める
+            latest = (await refetch()) ?? latest;
           }
           if (latest !== null) {
             setProject(latest);
@@ -285,20 +333,22 @@ export function ChatScreen({ projectId }: { projectId: string }) {
         } else if (cause instanceof ApiError && (cause.status === 409 || cause.status === 400)) {
           // 画面がサーバーの状態とずれている（前の依頼がまだ処理中・別のタブで質問に答えた）ので取り直す。
           // まだ処理中なら待ち状態に戻し、そうでなければ最新の会話の上に文言を出す
-          const latest = await refetch();
+          latest = await refetch();
           if (latest !== null) {
             setProject(latest);
+            // 応答が切れた後に押し直した「この変更を元に戻す」は、前に押した分で版が進んで断られる
+            if (restored?.baseVersion !== undefined && accepted(latest, sent)) return true;
             if (latest.waiting) {
               // 戻す操作では、待っているのが前に押した同じ操作なら、そのまま待つ。別の依頼なら、戻していないことを伝える
               // （待ち終わった後も残るので、その時に読んでも正しい文にする）
-              if (restored !== null && latest.restoring !== restored) {
-                setError(cause.status === 409 ? RESTORE_REFUSED : messageOf(cause));
+              if (restored !== null && latest.restoring !== restored.version) {
+                setError(restoreProblem(cause, restored, latest));
               }
               return false;
             }
           }
         }
-        setError(messageOf(cause));
+        setError(restored === null ? messageOf(cause) : restoreProblem(cause, restored, latest));
         return false;
       } finally {
         inFlight.current = false;
@@ -406,9 +456,9 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     if (awaited === null || busy || load.phase !== 'ready' || load.project.restoring !== null)
       return;
     setAwaited(null);
-    if (error !== null || said(restoreBubble(awaited.version))(load.project, awaited.sent)) return;
+    if (error !== null || wasRestored(awaited)(load.project, awaited.sent)) return;
     setPlace('history');
-    setError(RESTORE_FAILED);
+    setError(undoProblem(awaited, load.project) ?? RESTORE_FAILED);
   }, [awaited, busy, load, error]);
 
   // LAN に公開するサーバーが起動中なら、公開できるまで（または失敗が分かるまで）取り直す
@@ -497,15 +547,16 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     composer.setSelectionRange(text.length, text.length);
   };
 
-  const restore = (version: number) => {
-    setAwaited({ version, sent: shown.current });
+  const restore = (restoring: Restoring) => {
+    const { version, baseVersion } = restoring;
+    setAwaited({ ...restoring, sent: shown.current });
     void run(
       async () => {
-        setProject(await restoreVersion(projectId, version));
+        setProject(await restoreVersion(projectId, version, baseVersion));
       },
       // 書き出している間は、まだ会話に吹き出しが無い
-      (latest, sent) => latest.restoring === version || said(restoreBubble(version))(latest, sent),
-      version,
+      (latest, sent) => latest.restoring === version || wasRestored(restoring)(latest, sent),
+      restoring,
     );
   };
 
@@ -679,6 +730,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const requests =
     config === null || pending !== null || locked || project.needsRetry ? [] : nextRequests(config);
   const requestsShown = requests.length > 0 && (draft.trim() === '' || draft === picked);
+  const undo = undoTarget(project);
   const asked =
     touched?.version === publishedVersion ? objectRequests(config, touched.index) : null;
   // 出せないときに押した物を覚えておくと、出せるようになったときに急に出る
@@ -723,7 +775,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                       disabled={locked}
                       restoring={restoring && historyError === null}
                       error={historyError}
-                      onRestore={restore}
+                      onRestore={(version) => restore({ version })}
                     />
                   ),
                 },
@@ -794,6 +846,19 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                     )}
                     {(item.kind === 'assistant' || item.kind === 'question') &&
                       item.changes !== undefined && <Changes changes={item.changes} />}
+                    {undo?.index === index && (
+                      <Button
+                        variant="compact"
+                        className={styles.undo}
+                        disabled={locked}
+                        onClick={() =>
+                          restore({ version: undo.version, baseVersion: publishedVersion })
+                        }
+                      >
+                        <Undo2 size={16} aria-hidden="true" />
+                        この変更を元に戻す
+                      </Button>
+                    )}
                   </li>
                 ))}
               </ol>

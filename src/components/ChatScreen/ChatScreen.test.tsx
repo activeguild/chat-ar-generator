@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
@@ -1100,6 +1100,285 @@ describe('ChatScreen', () => {
       await userEvent.click(await screen.findByRole('button', { name: '前の内容に戻す' }));
     }
 
+    describe('この変更を元に戻す', () => {
+      const changed: ProjectView = {
+        ...before,
+        versions: [version(2), version(1)],
+        timeline: [
+          { kind: 'user', text: '夕方にして' },
+          { kind: 'assistant', text: '夕方にしました', published: true, changes: ['背景'] },
+        ],
+      };
+      const restored = { ...version(3), label: 'バージョン 1 に戻しました' };
+      const undone: ProjectView = {
+        ...after,
+        versions: [restored, version(2), version(1)],
+        timeline: [...changed.timeline, ...after.timeline.slice(1)],
+      };
+      const undo = () => screen.getByRole('button', { name: 'この変更を元に戻す' });
+
+      async function show(initial: ProjectView) {
+        vi.mocked(restoreVersion).mockReset();
+        vi.mocked(fetchProject).mockResolvedValueOnce(initial);
+        render(<ChatScreen projectId="p1" />);
+        await screen.findByRole('list', { name: '会話' });
+      }
+
+      it('いちばん新しい返答の下のボタンで 1 つ前の版に戻し、待つ間は押せず、戻すと消える', async () => {
+        const reply = deferred<ProjectView>();
+        await show(changed);
+        expect(undo().closest('li')).toHaveTextContent('変わった所: 背景');
+        vi.mocked(restoreVersion).mockReturnValueOnce(reply.promise);
+        await userEvent.dblClick(undo());
+        expect(restoreVersion).toHaveBeenCalledExactlyOnceWith('p1', 1, 2);
+        expect(undo()).toBeDisabled();
+        expect(screen.getByRole('status')).toHaveTextContent('考えています…');
+        reply.resolve({ ...after, timeline: [...changed.timeline, ...after.timeline.slice(1)] });
+        expect(await screen.findByText('バージョン 1 に戻しました')).toHaveClass('user');
+        expect(screen.queryByRole('button', { name: 'この変更を元に戻す' })).toBeNull();
+        expect(screen.getByText('変わった所: 背景')).toBeInTheDocument();
+      });
+
+      it('断られたら「前の内容に戻す」の欄を開いて理由を出す', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        await show(changed);
+        vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError('戻せません', 400));
+        vi.mocked(fetchProject).mockResolvedValueOnce(changed);
+        await userEvent.click(undo());
+        const alert = await screen.findByRole('alert');
+        expect(alert).toHaveTextContent('戻せません');
+        expect(screen.getByRole('region', { name: '前の内容に戻す' })).toContainElement(alert);
+        expect(undo()).toBeEnabled();
+      });
+
+      it('質問で終わった回は、質問のカードの下に出す。前の回には変わった所だけが残る', async () => {
+        await show({
+          ...changed,
+          publishedVersion: 3,
+          versions: [version(3), version(2), version(1)],
+          timeline: [
+            ...changed.timeline,
+            { kind: 'user', text: '明るくして' },
+            { kind: 'question', question, answer: null, published: true, changes: ['物の色'] },
+          ],
+          pendingQuestion: question,
+        });
+        expect(screen.getByText('変わった所: 背景')).toBeInTheDocument();
+        expect(undo().closest('li')).toHaveTextContent('変わった所: 物の色');
+        vi.mocked(restoreVersion).mockResolvedValueOnce(after);
+        await userEvent.click(undo());
+        expect(restoreVersion).toHaveBeenCalledExactlyOnceWith('p1', 2, 3);
+      });
+
+      it('別のタブの手の編集で版が進んでいたら、返答待ちの間でも、押し直さずに版を選ぶよう伝える', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        await show(changed);
+        vi.mocked(restoreVersion).mockRejectedValueOnce(
+          new ApiError('前の返答を待っています', 409),
+        );
+        vi.mocked(fetchProject).mockResolvedValue({
+          ...changed,
+          waiting: true,
+          publishedVersion: 3,
+          versions: [version(3), ...changed.versions],
+          timeline: [...changed.timeline, { kind: 'user', text: 'LP を手で編集しました' }],
+        });
+        await userEvent.click(undo());
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+          'この後に内容が変わったため、戻しませんでした。戻す版を選んでください',
+        );
+        expect(screen.queryByRole('button', { name: 'この変更を元に戻す' })).toBeNull();
+      });
+
+      it.each([
+        ['断られた', new ApiError('前の返答を待っています', 409)],
+        ['応答が届かなかった', new ApiError(NETWORK_ERROR, null)],
+      ])(
+        '別のタブの依頼を待っていて%sら、押し直しではなく、終わってから版を選ぶよう伝える',
+        async (_, cause) => {
+          vi.spyOn(console, 'error').mockImplementation(() => {});
+          await show(changed);
+          vi.useFakeTimers({ shouldAdvanceTime: true });
+          vi.mocked(restoreVersion).mockRejectedValueOnce(cause);
+          vi.mocked(fetchProject).mockResolvedValue({ ...changed, waiting: true });
+          fireEvent.click(undo());
+          await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS));
+          expect(screen.getByRole('alert')).toHaveTextContent(
+            '前の返答を待っているため、戻しませんでした。終わってから、戻す版を選んでください',
+          );
+        },
+      );
+
+      it.each([
+        ['断られた', new ApiError('前の返答を待っています', 409)],
+        ['応答が届かなかった', new ApiError(NETWORK_ERROR, null)],
+      ])(
+        '%s後に取り直して版が進んでいたら、待ちが終わっていても、内容が変わったと伝える',
+        async (_, cause) => {
+          vi.spyOn(console, 'error').mockImplementation(() => {});
+          await show(changed);
+          vi.useFakeTimers({ shouldAdvanceTime: true });
+          vi.mocked(restoreVersion).mockRejectedValueOnce(cause);
+          vi.mocked(fetchProject).mockResolvedValue({
+            ...changed,
+            publishedVersion: 3,
+            versions: [version(3), ...changed.versions],
+            timeline: [
+              ...changed.timeline,
+              { kind: 'user', text: '明るくして' },
+              { kind: 'assistant', text: '明るくしました', published: true, changes: ['物の色'] },
+            ],
+          });
+          fireEvent.click(undo());
+          await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS));
+          expect(screen.getByRole('alert')).toHaveTextContent(
+            'この後に内容が変わったため、戻しませんでした。戻す版を選んでください',
+          );
+        },
+      );
+
+      it('応答も取り直しも届かなかった後に押し直し、もう戻っていたら、エラーにしない', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        await show(changed);
+        vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError(NETWORK_ERROR, null));
+        vi.mocked(fetchProject).mockRejectedValueOnce(new ApiError(NETWORK_ERROR, null));
+        await userEvent.click(undo());
+        expect(await screen.findByRole('alert')).toHaveTextContent(NETWORK_ERROR);
+        vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError('変わりました', 409));
+        vi.mocked(fetchProject).mockResolvedValueOnce(undone);
+        await userEvent.click(undo());
+        expect(await screen.findByText('戻しました')).toBeInTheDocument();
+        expect(screen.queryByRole('alert')).toBeNull();
+      });
+
+      it.each([
+        ['断られた', new ApiError('変わりました', 409)],
+        ['応答が届かなかった', new ApiError(NETWORK_ERROR, null)],
+      ])(
+        '同じ版に戻した後に別の変更（画像の添付など）が入っていて%sら、戻していないと伝える',
+        async (_, cause) => {
+          vi.spyOn(console, 'error').mockImplementation(() => {});
+          await show(changed);
+          vi.useFakeTimers({ shouldAdvanceTime: true });
+          vi.mocked(restoreVersion).mockRejectedValueOnce(cause);
+          vi.mocked(fetchProject).mockResolvedValue({
+            ...undone,
+            publishedVersion: 4,
+            versions: [version(4), ...undone.versions],
+            timeline: [...undone.timeline, { kind: 'notice', text: '画像を受け取りました' }],
+          });
+          fireEvent.click(undo());
+          await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS));
+          expect(screen.getByRole('alert')).toHaveTextContent(
+            'この後に内容が変わったため、戻しませんでした',
+          );
+        },
+      );
+
+      it('応答が届かず、戻した返答の中で Claude も書き出し直していたら、その後に発言が入っていても、戻ったものとして扱う', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        await show(changed);
+        vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError(NETWORK_ERROR, null));
+        vi.mocked(fetchProject).mockResolvedValueOnce({
+          ...undone,
+          publishedVersion: 4,
+          versions: [{ ...restored, version: 4 }, ...undone.versions],
+          timeline: [...undone.timeline, { kind: 'user', text: 'これは何?' }],
+        });
+        await userEvent.click(undo());
+        expect(await screen.findByText('戻しました')).toBeInTheDocument();
+        expect(screen.queryByRole('alert')).toBeNull();
+      });
+
+      it('戻した後に、書き出しの無い発言だけが入っていたら、戻ったものとして扱う', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        await show(changed);
+        vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError('変わりました', 409));
+        vi.mocked(fetchProject).mockResolvedValueOnce({
+          ...undone,
+          timeline: [...undone.timeline, { kind: 'user', text: 'これは何?' }],
+        });
+        await userEvent.click(undo());
+        expect(await screen.findByText('これは何?')).toBeInTheDocument();
+        await waitFor(() => expect(screen.getByLabelText('メッセージ')).toBeEnabled());
+        expect(screen.queryByRole('alert')).toBeNull();
+      });
+
+      it('2 回目の取り直しに失敗しても、1 回目で版が進んでいたら、押し直しを勧めない', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        await show(changed);
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError(NETWORK_ERROR, null));
+        vi.mocked(fetchProject)
+          .mockResolvedValueOnce({
+            ...changed,
+            publishedVersion: 3,
+            versions: [version(3), ...changed.versions],
+          })
+          .mockRejectedValueOnce(new ApiError(NETWORK_ERROR, null));
+        fireEvent.click(undo());
+        await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS));
+        expect(screen.getByRole('alert')).toHaveTextContent(
+          'この後に内容が変わったため、戻しませんでした',
+        );
+      });
+
+      it('思わぬ失敗では、その文を出す', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        await show(changed);
+        vi.mocked(restoreVersion).mockRejectedValueOnce(new Error('想定外です'));
+        await userEvent.click(undo());
+        expect(await screen.findByRole('alert')).toHaveTextContent('想定外です');
+      });
+
+      it('断られた理由が版そのものにあるときは、別の依頼が処理中でも、その理由を出す', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        await show(changed);
+        vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError('決まりに合いません', 400));
+        vi.mocked(fetchProject).mockResolvedValue({ ...changed, waiting: true });
+        await userEvent.click(undo());
+        expect(await screen.findByRole('alert')).toHaveTextContent('決まりに合いません');
+      });
+
+      it.each([
+        ['進んでいなければ、もう一度試すよう', 2, '戻せませんでした。もう一度お試しください'],
+        [
+          '進んでいたら、内容が変わったと',
+          3,
+          'この後に内容が変わったため、戻しませんでした。戻す版を選んでください',
+        ],
+      ])(
+        '待っている間にサーバーが失敗したとき、版が%s伝える',
+        async (_, publishedVersion, message) => {
+          vi.spyOn(console, 'error').mockImplementation(() => {});
+          await show(changed);
+          vi.useFakeTimers({ shouldAdvanceTime: true });
+          vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError(NETWORK_ERROR, null));
+          vi.mocked(fetchProject)
+            .mockResolvedValueOnce({ ...changed, waiting: true, restoring: 1 })
+            .mockResolvedValue({ ...changed, publishedVersion });
+          fireEvent.click(undo());
+          // 1 回目で待ち状態になり、画面の描画の後に始まる取り直しを 2 回目で進める
+          await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS));
+          await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS));
+          expect(screen.getByRole('alert')).toHaveTextContent(message);
+        },
+      );
+
+      it('別のタブの依頼を待っている間は押せない', async () => {
+        await show({ ...changed, waiting: true });
+        expect(undo()).toBeDisabled();
+      });
+
+      it('続けられないプロジェクトでは押せない。戻す先が無ければ出ない', async () => {
+        await show({ ...changed, blockedReason: '別の経路で作りました' });
+        expect(undo()).toBeDisabled();
+        cleanup();
+        await show({ ...changed, versions: [version(2)] });
+        expect(screen.queryByRole('button', { name: 'この変更を元に戻す' })).toBeNull();
+      });
+    });
+
     it('前の作りで書き出した AR には、書き出し直すまで、何が変わるかを出しておく', async () => {
       const note = '体験は、カメラの映像ではなく 360 度の背景から始まります。';
       await open({ ...before, versions: [{ ...version(2), note }, version(1)] });
@@ -1121,7 +1400,7 @@ describe('ChatScreen', () => {
       await open();
       vi.mocked(restoreVersion).mockReturnValueOnce(reply.promise);
       await userEvent.click(button(1));
-      expect(restoreVersion).toHaveBeenCalledExactlyOnceWith('p1', 1);
+      expect(restoreVersion).toHaveBeenCalledExactlyOnceWith('p1', 1, undefined);
       expect(button(1)).toBeDisabled();
       expect(screen.getByText('戻しています…')).toBeInTheDocument();
       expect(screen.getByRole('status')).toHaveTextContent('考えています…');
@@ -2112,7 +2391,7 @@ describe('ChatScreen', () => {
     await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
     expect(await screen.findByRole('button', { name: '質問カード:時間帯は？' })).toBeEnabled();
     expect(screen.queryByRole('status')).toBeNull();
-    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 2);
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
     expect(fetchProject).toHaveBeenCalledTimes(3);
     expect(sendMessage).not.toHaveBeenCalled();
     vi.useRealTimers();
@@ -2223,7 +2502,7 @@ describe('ChatScreen', () => {
     await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
     await waitFor(() => expect(fetchProject).toHaveBeenCalledTimes(2));
     unmount();
-    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 2);
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
     expect(console.error).not.toHaveBeenCalled();
     expect(fetchProject).toHaveBeenCalledTimes(2);
     vi.useRealTimers();
