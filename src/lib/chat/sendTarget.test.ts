@@ -43,6 +43,22 @@ describe('sendTarget', () => {
   );
 });
 
+describe('種類が空で届く HEIC（Windows など、OS に登録の無いとき。image-formats.md の R4）', () => {
+  it.each(['a.heic', 'IMG_1.HEIF'])('%s は画像として扱う', (name) => {
+    const heic = new File(['a'], name);
+    expect(sendTarget(heic, card('video'))).toBeNull();
+    expect(pasteProblem([heic], false, null)).toBeNull();
+  });
+
+  it.each(['a.mp4', 'heic', 'a.heic.zip'])('%s は、種類が空でも画像とみなさない', (name) => {
+    const file = new File(['a'], name);
+    expect(sendTarget(file, card('video'))).toEqual(card('video'));
+    expect(pasteProblem([file], false, null)).toBe(
+      '貼り付けて送れるのは画像だけです。ほかのファイルは、画面に落とすか、ボタンから選んでください',
+    );
+  });
+});
+
 describe('sendProblem', () => {
   it('送ってよければ null', () => {
     expect(sendProblem([png], false, null)).toBeNull();
@@ -58,8 +74,8 @@ describe('sendProblem', () => {
   });
 
   it('種類が合わないものは、送り先に合う文を返す', () => {
-    expect(sendProblem([pdf], false, null)).toBe('JPEG か PNG の画像を選んでください');
-    expect(sendProblem([mp4], false, null)).toBe('JPEG か PNG の画像を選んでください');
+    expect(sendProblem([pdf], false, null)).toBe('JPEG・PNG・WebP・AVIF の画像を選んでください');
+    expect(sendProblem([mp4], false, null)).toBe('JPEG・PNG・WebP・AVIF の画像を選んでください');
     expect(sendProblem([pdf], false, card('video'))).toBe(
       '動画は映像が H.264 の MP4 にしてください',
     );
@@ -87,6 +103,8 @@ describe('pasteProblem', () => {
     );
     expect(pasteProblem([png, png], false, null)).toBe('ファイルは 1 つずつ送ってください');
     const gif = new File(['a'], 'a.gif', { type: 'image/gif' });
-    expect(pasteProblem([gif], false, card('video'))).toBe('JPEG か PNG の画像を選んでください');
+    expect(pasteProblem([gif], false, card('video'))).toBe(
+      'JPEG・PNG・WebP・AVIF の画像を選んでください',
+    );
   });
 });

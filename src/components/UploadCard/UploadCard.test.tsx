@@ -29,7 +29,7 @@ describe('UploadCard', () => {
     expect(screen.getByRole('button', { name: '画像を使わない' })).toBeEnabled();
     expect(screen.getByLabelText('依頼された画像')).toHaveAttribute(
       'accept',
-      'image/jpeg,image/png',
+      'image/jpeg,image/png,image/webp,image/avif',
     );
   });
 
@@ -99,7 +99,7 @@ describe('UploadCard', () => {
     expect(screen.queryByRole('button', { name: '画像を使わない' })).toBeNull();
     expect(screen.getByLabelText('依頼された画像')).toHaveAttribute(
       'accept',
-      'image/jpeg,image/png',
+      'image/jpeg,image/png,image/webp,image/avif',
     );
   });
 });

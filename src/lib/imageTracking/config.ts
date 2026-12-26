@@ -47,6 +47,8 @@ export const MAX_LINKS = 3;
 export const MIN_SLIDES = 2;
 export const MAX_SLIDES = 10;
 export const MAX_DELAY = 10;
+/** 部品の幅（かざす画像の幅に対する割合） */
+export const PART_SIZE = { min: 0.05, max: 2 };
 /** 中心の周りを回る速さ（R24）。1 周にかかる秒数は runtime/image-tracking.js が持つ */
 export const ORBITS = ['slow', 'normal', 'fast'] as const;
 /** 出た後の動き（part-motion.md）。幅と速さは runtime/part-appear.js が持つ */
@@ -73,7 +75,7 @@ const placement = {
   x: z.number().min(-1.5).max(1.5),
   y: z.number().min(-1.5).max(1.5),
   z: z.number().min(0).max(1),
-  size: z.number().min(0.05).max(2),
+  size: z.number().min(PART_SIZE.min).max(PART_SIZE.max),
   tilt: z.number().min(0).max(90),
   appear: z.enum(APPEARS).describe(APPEAR_DESCRIPTION),
   /** 動画が終わってから出す（動画の部品が 1 つあり、くり返さないときだけ） */

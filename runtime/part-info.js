@@ -330,6 +330,8 @@ export function createPartInfo(
     return (painted || level) && drawnAfter(b.hit.object, a.hit.object);
   }
 
+  const frontOf = (solid) => solid.reduce((a, b) => (coversFront(b, a) ? b : a)).part;
+
   return {
     add,
     open,
@@ -346,7 +348,19 @@ export function createPartInfo(
     frontPart(hits, parts) {
       const solid = solidAt(hits, parts).filter(({ part }) => part.spec.type !== 'text');
       if (solid.length === 0) return null;
-      return solid.reduce((a, b) => (coversFront(b, a) ? b : a)).part;
+      return frontOf(solid);
+    },
+    /**
+     * チャットの画面で直す部品（docs/specs/chat-point-part.md）。押した所の「＋」の印の部品か、いちばん上に見える部品。
+     * 文字も数える。ほかに無ければ、印のまわりのゆとり（margin）、画像全体に重ねた動画の順に見る
+     */
+    touchedPart({ hits, parts, x, y, margin }) {
+      const marked = markAt(x, y, 0);
+      if (marked) return marked;
+      const solid = solidAt(hits, parts);
+      if (solid.length > 0) return frontOf(solid);
+      const owners = hits.map(({ object }) => ownerOf(object, parts));
+      return markAt(x, y, margin) ?? owners.find((part) => part?.spec.fitImage) ?? null;
     },
     /**
      * 押した所にあるもの。part は説明のある物、button は押せるボタンに当たったもの（どちらも無ければ null。

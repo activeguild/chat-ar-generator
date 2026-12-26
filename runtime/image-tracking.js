@@ -145,6 +145,14 @@ function imageFrame(props) {
   return { width, height, aspect: height / width };
 }
 
+/**
+ * 押した部品をチャットの画面のプレビューへ知らせる（docs/specs/chat-point-part.md）。受け口は ar360.js と同じ。
+ * ほかのファイルと分け合わないのは、前からあるファイルに export を足すと、前のファイルが残った端末で始まらなくなるため
+ */
+function tellTouch(index) {
+  window.dispatchEvent(new CustomEvent('ar-touch-object', { detail: index }));
+}
+
 export function startImageTracking(THREE, config) {
   const $ = (id) => document.getElementById(id);
   const note = $('note');
@@ -1481,25 +1489,32 @@ void main() {
       raycaster.setFromCamera(pointer, camera);
       return raycaster.intersectObjects(objects, true).filter((h) => shownInScene(h.object));
     };
+    const all = hitsAt(x, y);
+    const at = { parts, x, y, margin: INFO_TOUCH_MARGIN };
+    // 古い iPhone は版の付いた名前を読めず、手元に残った前の part-info.js と組み合わさることがある（そのときは知らせない）
+    const touched = infos.touchedPart?.({ hits: all, ...at });
+    const tell = (part) => part && tellTouch(config.parts.indexOf(part.spec));
     const looksAtAll = hand !== null || parts.some((part) => part.spec.info);
-    const hits = looksAtAll ? hitsAt(x, y) : hitsAt(x, y, clickable);
+    const hits = looksAtAll ? all : hitsAt(x, y, clickable);
     const pressed = looksAtAll
       ? infos.pressed({
           hits,
-          parts,
-          x,
-          y,
-          margin: INFO_TOUCH_MARGIN,
+          ...at,
           isButton: buttonAt,
         })
       : { part: null, button: hits[0], plain: false };
     // 説明を開いている間に別の物を押したら、閉じるだけにする（その後ろのボタンは押さない）
-    if (pressed.plain && infos.close()) return;
+    if (pressed.plain && infos.close()) {
+      tell(touched);
+      return;
+    }
     const button = pressed.button && buttonAt(pressed.button);
     // 手前がボタン・説明のある物でなければ、手に取る。後ろのボタンより手前の物を優先する（part-pick-up.md の R6）
     const reaches = hand !== null && !pressed.part && !infos.isOpen();
     const around = pressed.plain ? null : (dx, dy) => hitsAt(x + dx, y + dy);
     const taken = reaches && (pressed.plain || !pressed.button) ? takeableAt(hits, around) : null;
+    // 部品の少し外を押して手に取ったときは、後ろの動画ではなく、手に取った部品を知らせる
+    tell(touched && !touched.spec.fitImage ? touched : (taken ?? touched));
     // ボタン・説明のある物・手に取る物を押したときは、その動きだけにする（タップの演出は降らせない。R25・part-tap-info.md の R7）
     if (pressed.part) {
       infos.open(pressed.part);

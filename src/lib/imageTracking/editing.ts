@@ -11,6 +11,7 @@ import {
   MAX_LINKS,
   MAX_PARTS,
   MIN_SLIDES,
+  PART_SIZE,
   type PART_TYPES,
 } from './config';
 
@@ -28,17 +29,16 @@ export const PART_NAMES: Record<PartType, string> = {
   narration: 'ナレーション',
 };
 
+/** 部品に書いてある言葉（文字・解説カードの見出し・ボタンの文字）。言葉の無い種類は空 */
+export function partWords(part: ImageTrackingPart): string {
+  if (part.type === 'text') return part.text;
+  if (part.type === 'card') return part.heading;
+  return part.type === 'link' ? part.label : '';
+}
+
 /** 一覧に出す名前。文字・見出し・文言があればそれ、無ければ種類の名前 */
 export function partName(part: ImageTrackingPart, index: number): string {
-  const own =
-    part.type === 'text'
-      ? part.text
-      : part.type === 'card'
-        ? part.heading
-        : part.type === 'link'
-          ? part.label
-          : '';
-  return `${index + 1}. ${own === '' ? PART_NAMES[part.type] : own}`;
+  return `${index + 1}. ${partWords(part) || PART_NAMES[part.type]}`;
 }
 
 /** 足した部品の置き場所: 画像の中央に立てて、ふわっと出す（決定 54） */
@@ -264,7 +264,7 @@ export function transformPart(
     x: hundredths(clamp(t.x, -MAX_POSITION, MAX_POSITION)),
     y: hundredths(clamp(t.y, -MAX_POSITION, MAX_POSITION)),
     z: hundredths(clamp(t.z, 0, 1)),
-    size: hundredths(clamp(t.size, 0.05, 2)),
+    size: hundredths(clamp(t.size, PART_SIZE.min, PART_SIZE.max)),
     tilt: Math.round(clamp(t.tilt, 0, 90)),
   });
 }

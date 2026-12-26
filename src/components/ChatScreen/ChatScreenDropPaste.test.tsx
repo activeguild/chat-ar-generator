@@ -140,7 +140,9 @@ describe('画像を落とす', () => {
       'フォルダは送れません。画像を送ってください',
     );
     drop([pdf]);
-    expect(screen.getByRole('alert')).toHaveTextContent('JPEG か PNG の画像を選んでください');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'JPEG・PNG・WebP・AVIF の画像を選んでください',
+    );
     expect(uploadImage).not.toHaveBeenCalled();
   });
 

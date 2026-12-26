@@ -66,7 +66,7 @@ const color = { type: 'string', description: '#RRGGBB' };
 
 // 画像のカードの用途と、まとめた質問の説明。API の経路（JSON Schema）と Claude Code の経路（zod の describe）で同じ文を使う
 const PURPOSE_DESCRIPTION =
-  'アップロードのカードの用途（image が true のときは必須）。lp = LP の画像・ロゴ・LP の背景と、画像トラッキングの部品の画像・透過 PNG のキャラクター（5 MB・4096×4096 画素まで）、background = 360 度背景（10 MB・8192×4096 画素まで。回答で横:縦が 2:1 かどうかが返る）、target = 画像トラッキングのかざす画像（JPEG・PNG の 10 MB まで、短辺 480 画素以上・長辺 640〜4096 画素。回答で模様の少なさの注意が返ることがある）、video = 動画（映像が H.264 の MP4、50 MB・60 秒まで。グリーンバックのキャラクターの動画も）、audio = 声（MP3、5 MB・60 秒まで）';
+  'アップロードのカードの用途（image が true のときは必須）。画像は JPEG・PNG・WebP・AVIF を選べる。lp = LP の画像・ロゴ・LP の背景と、画像トラッキングの部品の画像・透過 PNG のキャラクター（5 MB・4096×4096 画素まで）、background = 360 度背景（10 MB・8192×4096 画素まで。回答で横:縦が 2:1 かどうかが返る）、target = 画像トラッキングのかざす画像（10 MB まで、短辺 480 画素以上・長辺 640〜4096 画素。回答で模様の少なさの注意が返ることがある）、video = 動画（映像が H.264 の MP4、50 MB・60 秒まで。グリーンバックのキャラクターの動画も）、audio = 声（MP3、5 MB・60 秒まで）';
 
 const PART_DESCRIPTIONS = {
   questions:
