@@ -40,5 +40,12 @@ export function useDateMarks(projectId: string, version: number, open: boolean) 
   }, [recheck, version, open]);
 
   // 文が書き換わると番号がずれるので、見せている版の印だけを使う
-  return { marks: checked?.version === version ? checked.marks : NONE, failed, recheck };
+  const current = checked?.version === version;
+  return {
+    marks: current ? checked.marks : NONE,
+    failed,
+    /** ほかの画面で書き出し直されて、この画面の文が古い */
+    outdated: checked !== null && checked.version > version,
+    recheck,
+  };
 }

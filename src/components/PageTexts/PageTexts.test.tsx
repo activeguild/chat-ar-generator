@@ -181,6 +181,20 @@ describe('PageTexts', () => {
       expect(screen.queryByText(FAILED)).toBeNull();
     });
 
+    it('ほかの画面で書き出し直されていたら、文が古いことを伝える（問題が無いようには見せない）', async () => {
+      const OUTDATED = /ほかの画面で書き出し直された/;
+      vi.mocked(fetchDateMarks).mockResolvedValue({ version: 2, marks: [mark] });
+      const { rerender } = render(<PageTexts {...props} version={1} config={base} />);
+      await userEvent.click(screen.getByText('公開の前に、文を確かめる'));
+      expect(await screen.findByText(OUTDATED)).toBeVisible();
+      // この画面で書き出し直している間は、版が先に新しくなる
+      rerender(<PageTexts {...props} updating version={1} config={base} />);
+      expect(screen.queryByText(OUTDATED)).toBeNull();
+      rerender(<PageTexts {...props} version={2} config={base} />);
+      expect(await screen.findByText('確かめる所 1')).toBeInTheDocument();
+      expect(screen.queryByText(OUTDATED)).toBeNull();
+    });
+
     it('横の欄を開くたびに確かめ直し、閉じている間は確かめない', async () => {
       const show = (open: boolean) => (
         <PageTexts {...props} open={open} version={1} config={base} />

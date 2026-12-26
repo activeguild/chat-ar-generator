@@ -22,7 +22,7 @@ type Props = {
 /** AR ページに出る文を、公開の前にまとめて確かめる欄（docs/specs/publish-text-check.md） */
 export function PageTexts({ projectId, version, open, config, updating }: Props) {
   const { copyState, copy } = useCopy();
-  const { marks, failed, recheck } = useDateMarks(projectId, version, open);
+  const { marks, failed, outdated, recheck } = useDateMarks(projectId, version, open);
   const sections = pageTexts(config);
   const notesAt = (heading: string, index: number) =>
     marks.find((mark) => mark.heading === heading && mark.index === index)?.notes ?? [];
@@ -61,6 +61,11 @@ export function PageTexts({ projectId, version, open, config, updating }: Props)
       {failed && (
         <p className={styles.note} role="status">
           日付と曜日は確かめられませんでした。この欄を開き直すと、もう一度確かめます
+        </p>
+      )}
+      {outdated && !updating && (
+        <p className={styles.note} role="status">
+          ほかの画面で書き出し直されたので、下の文は古いものです。ページを読み込み直してください
         </p>
       )}
       <Button
