@@ -38,7 +38,8 @@ const ALLOW = 'camera; gyroscope; accelerometer; magnetometer; autoplay';
  */
 function listenToFrame(frame: HTMLIFrameElement | null, onTouch: (event: Event) => void) {
   try {
-    frame?.contentWindow?.addEventListener('pointerdown', stopSoundSample);
+    // 中のページは、面をこする操作などをほかへ渡さずに止めるので、先に受ける
+    frame?.contentWindow?.addEventListener('pointerdown', stopSoundSample, true);
     frame?.contentWindow?.addEventListener('ar-touch-object', onTouch);
   } catch (err) {
     // 読み込みに失敗したページ（ブラウザのエラー画面）には触れられない

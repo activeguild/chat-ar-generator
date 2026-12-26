@@ -16,6 +16,7 @@ import { keepPartFeatures } from './partFeatures';
 import { keepPartInfo } from './partInfo';
 import { keepPartMotion } from './partMotion';
 import { keepPartPickUp } from './partPickUp';
+import { keepPartScratch } from './partScratch';
 import { isSampleTarget } from './sampleTarget';
 import { keepShowOnPc } from './showOnPc';
 import { missingStepIcons, withoutNoneIcons } from './stepIcons';
@@ -121,7 +122,8 @@ function parseInput(
     const pickUp = keepPartPickUp(before?.features ?? null, parsed.config.features);
     const features = keepPartFeatures(before?.features ?? null, pickUp.features);
     const motion = keepPartMotion(before?.parts ?? null, parsed.config.parts);
-    const info = keepPartInfo(before?.parts ?? null, motion.parts);
+    const scratch = keepPartScratch(before?.parts ?? null, motion.parts);
+    const info = keepPartInfo(before?.parts ?? null, scratch.parts);
     const photos = keepInfoPhotos(itemsOf(record.config), info.parts);
     const lost = before === null ? lostByKind(infosOf(record.config), infosOf(parsed.config)) : '';
     return {
@@ -132,6 +134,7 @@ function parseInput(
         pickUp.notice +
         features.notice +
         motion.notice +
+        scratch.notice +
         info.notice +
         photos.notice +
         lost,

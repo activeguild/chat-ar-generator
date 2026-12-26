@@ -225,6 +225,16 @@ describe('PreviewPanel', () => {
       expect(stopSoundSample).toHaveBeenCalledTimes(3);
     });
 
+    it('中のページが触れた知らせを止める所（こすって出す面）に触れても、試し聞きを止める', () => {
+      stubMatchMedia(true);
+      render(<PreviewPanel projectId="p1" version={2} />);
+      const frame = screen.getByTitle('体験画面のプレビュー') as HTMLIFrameElement;
+      const page = frame.contentDocument as Document;
+      page.addEventListener('pointerdown', (event) => event.stopImmediatePropagation());
+      page.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      expect(stopSoundSample).toHaveBeenCalledTimes(1);
+    });
+
     it('読み込みに失敗したプレビューに触れられなくても、画面は止まらず、理由を残す', () => {
       stubMatchMedia(true);
       const error = vi.spyOn(console, 'error').mockImplementation(() => {});

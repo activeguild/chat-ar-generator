@@ -932,6 +932,22 @@ describe('setConfig（部品の出た後の動きの引き継ぎ。part-motion.m
     expect(stopped.part).toEqual({ ...heart, info });
     expect(stopped.text).not.toContain('motion');
   });
+
+  it('省いた書き出しでは「こすって出す」も残して知らせ、false を書けばやめられる（part-scratch.md の R10）', async () => {
+    const { x, y, z, size, tilt, appear } = heart;
+    const text = { type: 'text' as const, text: '10% OFF', color: '#FF0000' };
+    const coupon = { ...text, x, y, z, size, tilt, appear };
+    const before = {
+      ...itConfig,
+      parts: [...itConfig.parts, { ...coupon, info, motion: 'pulse' as const, scratch: true }],
+    };
+    const kept = await run(before, { ...coupon, size: 1 });
+    expect(kept.part).toEqual({ ...coupon, size: 1, info, motion: 'pulse', scratch: true });
+    expect(kept.text).toContain('前の「こすって出す」を残しました');
+    const stopped = await run(before, { ...coupon, scratch: false });
+    expect(stopped.part).toEqual({ ...coupon, info, motion: 'pulse' });
+    expect(stopped.text).not.toContain('scratch');
+  });
 });
 
 describe('setConfig（開始ボタンの動き。lp-button-motion.md の R7）', () => {

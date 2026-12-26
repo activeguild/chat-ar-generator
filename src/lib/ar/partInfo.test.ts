@@ -176,6 +176,28 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
     expect([marks()[0].visible, hint()]).toEqual([false, INFO_HINT]);
   });
 
+  it('銀色の面で隠れている間は印を出さず、「次へ」でも飛ばす（part-scratch.md の R6）', () => {
+    vi.useFakeTimers();
+    const { infos, add, marks } = scene();
+    const { part } = add({ info: APPLE });
+    const hidden: object = add({ info: PEAR }).part;
+    Object.assign(hidden, { covered: true });
+    infos.update(0);
+    expect(marks().map((mark: { visible: boolean }) => mark.visible)).toEqual([true, false]);
+    infos.open(part);
+    const next = [...document.querySelectorAll('button')].find((b) => b.textContent === '次へ');
+    const heading = () => document.querySelector('.part-info h2')?.textContent;
+    vi.advanceTimersByTime(1000);
+    next?.click();
+    expect(heading()).toBe('りんご');
+    Object.assign(hidden, { covered: false });
+    infos.update(1);
+    expect(marks().map((mark: { visible: boolean }) => mark.visible)).toEqual([true, true]);
+    next?.click();
+    expect(heading()).toBe('なし');
+    vi.useRealTimers();
+  });
+
   it('説明のある物が無ければ、印も案内もカードも作らない（R12）', () => {
     const { infos, marks } = scene();
     infos.update(0);
@@ -294,6 +316,17 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       expect(press([hit, { object: star.mesh, distance: 1.5 }])).toBe(apple.part);
       expect(press([])).toBeNull();
       expect(press([{ object: new THREE.Mesh(), distance: 1 }])).toBeNull();
+    });
+
+    it('銀色の面で隠れている物の説明は、同じ高さに重ねた文字を押しても選ばない（part-scratch.md の R6）', () => {
+      const { apple, star, press } = setup();
+      const hits = [
+        { object: star.mesh, distance: 1 },
+        { object: apple.mesh, distance: 1 },
+      ];
+      expect(press(hits)).toBe(apple.part);
+      Object.assign(apple.part, { covered: true });
+      expect(press(hits)).toBeNull();
     });
 
     it('手前に説明の無い物があれば、後ろの物も、印のまわりのゆとりも使わない', () => {

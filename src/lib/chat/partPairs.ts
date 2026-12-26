@@ -1,7 +1,7 @@
 import { stableJson } from '../ar360/editing';
 import type { ImageTrackingPart } from '../imageTracking/config';
 
-/** 前の設定を引き継ぐ項目（info・motion）を持てる部品 */
+/** 前の設定を引き継ぐ項目（info・motion・scratch）を持てる部品 */
 export type Keepable = Extract<ImageTrackingPart, { type: 'shape' | 'image' | 'text' | 'link' }>;
 
 /** 部品の中身。これが変わった部品には、前の説明が合うとは限らない */
@@ -14,7 +14,7 @@ function contentOf(part: Keepable): string {
 const sameContent = (a: Keepable, b: Keepable) => contentOf(a) === contentOf(b);
 export const placeOf = ({ x, y, z }: Keepable) => stableJson({ x, y, z });
 const colorOf = (part: Keepable) => (part.type === 'image' ? '' : part.color.toUpperCase());
-/** 引き継ぐ項目（info・motion）のほかの設定すべて。省ける項目は、書いた既定の値と区別しない */
+/** 引き継ぐ項目（info・motion・scratch）のほかの設定すべて。省ける項目は、書いた既定の値と区別しない */
 const settingsOf = ({ delay = 0, afterVideo = false, ...part }: Keepable) =>
   stableJson({
     ...part,
@@ -23,6 +23,7 @@ const settingsOf = ({ delay = 0, afterVideo = false, ...part }: Keepable) =>
     color: colorOf(part as Keepable),
     info: null,
     motion: null,
+    scratch: null,
   });
 
 export const alike = <T extends Keepable>(list: T[], part: Keepable) =>

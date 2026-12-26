@@ -13,7 +13,8 @@ const VOLUME_UNDER_VOICE = VOLUME / 3;
 /**
  * media は動画・声の要素、
  * isOn() は「音あり」か。ring() で 1 回鳴らし（高さは押すたびに変わる）、update() で音のボタンの切り替えを映す。
- * 音の準備は、押した操作の中でしか始められない端末があるので、最初の ring() で行う
+ * 音の準備は、押した操作の中でしか始められない端末があるので、最初の ring() で行う。押すのではなくなぞって鳴らすときは、
+ * その前に押した操作の中で prepare() を呼んでおく
  */
 export function createPressSound({ sound, media, isOn }) {
   let actx = null;
@@ -57,5 +58,8 @@ export function createPressSound({ sound, media, isOn }) {
       });
     },
     update,
+    prepare() {
+      if (sound !== 'none') prepare();
+    },
   };
 }

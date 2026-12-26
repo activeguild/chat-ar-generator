@@ -410,6 +410,22 @@ function PartFields(props: PartProps) {
             onChange={(on) => set({ afterVideo: on ? true : undefined })}
           />
         )}
+        {(part.type === 'image' || part.type === 'text') && (
+          <>
+            <CheckField
+              label="こすって出す（スクラッチ）"
+              checked={part.scratch === true}
+              onChange={(on) => set({ scratch: on ? true : undefined })}
+            />
+            <KeepHeight resetKey={path}>
+              {part.scratch === true ? (
+                <p className={styles.note}>
+                  編集画面では面を出しません。確定した後のプレビューで、こすって確かめてください
+                </p>
+              ) : null}
+            </KeepHeight>
+          </>
+        )}
       </FoldGroup>
       <AlignParts
         config={config}

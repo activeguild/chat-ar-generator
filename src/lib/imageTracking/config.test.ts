@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import {
   APPEAR_DESCRIPTION,
+  hasScratch,
   hasSound,
   type ImageTrackingConfig,
   ImageTrackingConfigSchema,
@@ -10,6 +11,7 @@ import {
   PART_MOTION_DESCRIPTION,
   PART_MOTIONS,
   parseImageTrackingConfig,
+  SCRATCH_DESCRIPTION,
   unknownUrlErrors,
 } from './config';
 
@@ -108,6 +110,50 @@ describe('部品の出た後の動き（part-motion.md の R1）', () => {
       ok: false,
       errors: [expect.stringMatching(/^parts\.0/)],
     });
+  });
+});
+
+describe('こすって出す部品（part-scratch.md の R1）', () => {
+  const parse = (part: object) => parseImageTrackingConfig({ ...withParts([]), parts: [part] });
+  const text = { type: 'text', text: '10% OFF', color: '#FFFFFF', ...at };
+  const image = { type: 'image', file: 'image-2.png', ...at };
+
+  it.each([
+    ['文字', text],
+    ['画像', image],
+  ])('%sに書け、書かなくてもよい', (_, part) => {
+    for (const [fields, has] of [
+      [{ scratch: true }, true],
+      [{ scratch: false }, false],
+      [{}, false],
+    ] as const) {
+      const result = parse({ ...part, ...fields });
+      expect(result).toMatchObject({ ok: true, config: { parts: [{ ...part, ...fields }] } });
+      expect(result.ok && hasScratch(result.config)).toBe(has);
+    }
+  });
+
+  it('真偽でない値と、3D の形に書いたものは、項目の場所つきの誤りになる', () => {
+    const shape = { type: 'shape', shape: 'gift', color: '#E85D75', spin: false, ...at };
+    expect(parse({ ...text, scratch: 'yes' })).toMatchObject({
+      ok: false,
+      errors: [expect.stringContaining('parts.0.scratch')],
+    });
+    expect(parse(shape)).toMatchObject({ ok: true });
+    expect(parse({ ...shape, scratch: true })).toMatchObject({
+      ok: false,
+      errors: [expect.stringMatching(/^parts\.0/)],
+    });
+  });
+
+  it('Claude Code の経路に届く説明が付いている（R11）', () => {
+    for (const type of ['text', 'image'] as const) {
+      const { shape: fields } =
+        ImageTrackingConfigSchema.shape.parts.element.optionsMap.get(type) ?? {};
+      expect((fields as { scratch?: { description?: string } }).scratch?.description).toBe(
+        SCRATCH_DESCRIPTION,
+      );
+    }
   });
 });
 

@@ -174,6 +174,17 @@ describe('押したときの音を鳴らす（R2〜R4・R6・R12）', () => {
     expect(contexts).toBe(1);
   });
 
+  it('先に準備しておくと、鳴らすときに作り直さない。音の無い作品では準備しない（part-scratch.md の R4）', () => {
+    createPressSound({ sound: 'none', media: [], isOn: () => true }).prepare();
+    expect(contexts).toBe(0);
+    const press = createPressSound({ sound: 'bell', media: [], isOn: () => true });
+    press.prepare();
+    expect([contexts, starts.length]).toEqual([1, 0]);
+    press.ring();
+    expect(contexts).toBe(1);
+    expect(starts.length).toBeGreaterThan(0);
+  });
+
   it('動画・声が聞こえている間は、約 1/3 の大きさにする', () => {
     const media: { paused: boolean; muted: boolean }[] = [];
     const press = createPressSound({ sound: 'bell', media, isOn: () => true });

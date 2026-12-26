@@ -247,4 +247,5 @@
 | [lp-schedule.md](./lp-schedule.md) | LP（開始画面）に、時刻・日付と予定を順に並べる「予定表」を置く（360 度・画像トラッキング） | 確定 |
 | [editor-feature-off.md](./editor-feature-off.md) | 3D の編集画面で機能を OFF にしたとき、使えなくなる体験中の UI も片付けて、そのまま確定できるようにする（360 度） | 確定 |
 | [found-light-choice-samples.md](./found-light-choice-samples.md) | チャットで、画像を見つけたときの光を、動く見本を見て選べるようにする（画像トラッキング） | 確定 |
+| [part-scratch.md](./part-scratch.md) | 画像トラッキングの画像・文字を銀色の面で隠し、指でこすると出てくるようにする（スクラッチ） | 確定 |
 | [editor-found-light-picker.md](./editor-found-light-picker.md) | 3D の編集画面で、画像を見つけたときの光を動く見本から選ぶ（画像トラッキング） | 確定 |
