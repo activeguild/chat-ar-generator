@@ -426,6 +426,7 @@ export const AMBIENT_TYPES = [
   'shootingStars',
   'rosePetals',
   'feathers',
+  'balloons',
 ] as const;
 export const AMBIENT_AMOUNTS = ['few', 'normal', 'many'] as const;
 

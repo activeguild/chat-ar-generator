@@ -50,6 +50,7 @@ describe.each([
   'butterflies',
   'rosePetals',
   'feathers',
+  'balloons',
 ])('周囲の演出 %s', (type) => {
   it('視差効果を減らす設定では、最初のフレームの進みが 0 秒でも、置いた後は動かない', () => {
     const ambient = create(type, true);
@@ -1219,6 +1220,179 @@ describe('バラの花びらと羽（docs/specs/ambient-rose-feather.md）', () 
       };
       expect(mesh.material.vertexColors).toBe(false);
     }
+  });
+});
+
+describe('風船（docs/specs/ambient-balloon.md）', () => {
+  type Balloon = { x: number; y: number; z: number; size: number; up: number };
+  const build = (amount: string, colors = ['#ffffff'], reduceMotion = false) => {
+    stubCanvas();
+    const ambient = createAmbient(THREE, { type: 'balloons', colors, amount }, { reduceMotion });
+    if (!ambient) throw new Error('風船を作れない');
+    return ambient;
+  };
+  /** 位置・大きさ・上向きか（行列の 2 列目が頭の向き） */
+  const balloons = (ambient: ReturnType<typeof build>, up = new THREE.Vector3(0, 1, 0)) => {
+    const m = positions(ambient.object);
+    return Array.from({ length: m.length / 16 }, (_, i): Balloon => {
+      const head = new THREE.Vector3().fromArray(m, i * 16 + 4);
+      const [x, y, z] = m.slice(i * 16 + 12, i * 16 + 15) as [number, number, number];
+      const size = head.length();
+      return { x, y, z, size, up: size === 0 ? 1 : head.dot(up) / size };
+    });
+  };
+  type Mesh = Drawn & {
+    instanceColor: { array: Float32Array };
+    material: {
+      onBeforeCompile: (shader: { fragmentShader: string }) => void;
+      addEventListener: (t: string, f: () => void) => void;
+    };
+  };
+  const meshOf = (ambient: ReturnType<typeof build>) =>
+    ambient.object.children[0] as unknown as Mesh;
+
+  it.each([
+    ['few', 40],
+    ['normal', 90],
+    ['many', 160],
+  ])('量 %s では %i 個（決定 3）', (amount, count) => {
+    expect(balloons(build(amount))).toHaveLength(count);
+  });
+
+  it('選んだ色を 1 個ずつ順に割り当てる（R1）', () => {
+    const { array } = meshOf(build('few', ['#ff0000', '#0000ff'])).instanceColor;
+    expect([...array.slice(0, 9)]).toEqual([1, 0, 0, 0, 0, 1, 1, 0, 0]);
+  });
+
+  it('四方のどこを向いても昇っている（R2）', () => {
+    const ambient = build('few');
+    ambient.update(0, undefined);
+    const sides = new Set(balloons(ambient).map(({ x, z }) => `${x > 0} ${z > 0}`));
+    expect(sides.size).toBe(4);
+  });
+
+  it('昇り続けても、体験する人の 3 m より近くに来ず、周りから無くならず、いつもひもが下を向く（R2・決定 5）', () => {
+    const ambient = build('many');
+    let near = Number.POSITIVE_INFINITY;
+    let far = 0;
+    let low = 0;
+    let high = 0;
+    let up = 1;
+    for (let i = 0; i < 4000; i++) {
+      ambient.update(0.05, undefined);
+      if (i % 20 !== 0) continue;
+      for (const b of balloons(ambient)) {
+        near = Math.min(near, Math.hypot(b.x, b.z));
+        far = Math.max(far, Math.hypot(b.x, b.z));
+        low = Math.min(low, b.y);
+        high = Math.max(high, b.y);
+        up = Math.min(up, b.up);
+      }
+    }
+    expect(near).toBeGreaterThan(3);
+    expect(near).toBeLessThan(3.5);
+    expect(far).toBeLessThan(12.5);
+    expect(low).toBeGreaterThanOrEqual(-1.601);
+    expect(high).toBeLessThanOrEqual(8.001);
+    expect(high).toBeGreaterThan(7);
+    expect(up).toBeGreaterThan(0.98);
+  });
+
+  it('毎秒 0.3〜0.6 m で昇る（決定 4）', () => {
+    const ambient = build('many');
+    ambient.update(0, undefined);
+    const before = balloons(ambient);
+    for (let i = 0; i < 20; i++) ambient.update(0.05, undefined);
+    // 上の端を越えて下から出直したものは除く
+    const climbed = balloons(ambient)
+      .map((b, i) => b.y - (before[i] as Balloon).y)
+      .filter((d) => d > -5);
+    expect(climbed.length).toBeGreaterThan(100);
+    expect(Math.min(...climbed)).toBeGreaterThan(0.299);
+    expect(Math.max(...climbed)).toBeLessThan(0.601);
+  });
+
+  it('下の端と上の端では小さく、間では元の大きさ（R4）', () => {
+    const ambient = build('many');
+    let edge = 0;
+    let least = 1;
+    for (let i = 0; i < 1200; i++) {
+      ambient.update(0.05, undefined);
+      if (i % 20 !== 0) continue;
+      for (const { y, size } of balloons(ambient)) {
+        if (y < -1.4 || y > 7.8) edge = Math.max(edge, size);
+        if (y > -0.5 && y < 7) least = Math.min(least, size);
+      }
+    }
+    expect(edge).toBeGreaterThan(0.1);
+    expect(edge).toBeLessThan(0.3);
+    expect(least).toBeCloseTo(1, 5);
+  });
+
+  it('高さ 1.1 m・幅 0.44 m で、丸い風船の下に細いひもが波打って付く（R2・決定 3）', () => {
+    const at = meshOf(build('few')).geometry.getAttribute('position').array;
+    const points = Array.from({ length: at.length / 3 }, (_, i) => ({
+      x: at[i * 3] as number,
+      y: at[i * 3 + 1] as number,
+      z: at[i * 3 + 2] as number,
+    }));
+    const ys = points.map((p) => p.y);
+    const xs = points.map((p) => p.x);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(1.1, 2);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(0.44, 2);
+    const string = points.filter((p) => p.y < -0.3);
+    const wide = Math.max(...string.map((p) => Math.hypot(p.x, p.z)));
+    expect(wide).toBeGreaterThan(0.03);
+    expect(wide).toBeLessThan(0.06);
+    const [left, right] = [
+      Math.min(...string.map((p) => p.x)),
+      Math.max(...string.map((p) => p.x)),
+    ];
+    expect(left).toBeLessThan(-0.02);
+    expect(right).toBeGreaterThan(0.02);
+  });
+
+  it('濃淡と照りは、見る人から見た面の向きで付ける（R3・決定 2）。ひもには照りを付けない', () => {
+    const { geometry, material } = meshOf(build('few'));
+    const source = THREE.ShaderLib.matcap.fragmentShader as string;
+    const shader = { fragmentShader: source };
+    material.onBeforeCompile(shader);
+    expect(shader.fragmentShader).not.toContain('diffuseColor.rgb * matcapColor.rgb');
+    expect(shader.fragmentShader).toContain(
+      'vec3 outgoingLight = mix( diffuseColor.rgb * lit, vec3( 1.0 ), shine );',
+    );
+    const at = geometry.getAttribute('position').array;
+    const normal = geometry.getAttribute('normal').array;
+    const string = [...at.keys()].filter((k) => k % 3 === 1 && (at[k] as number) < -0.3);
+    expect(string.length).toBeGreaterThan(50);
+    expect(new Set(string.map((k) => normal[k]))).toEqual(new Set([-1]));
+  });
+
+  it('見る人の向きを渡すと、動かさない設定でも画面の上に頭を向ける。位置は変えない（R5・R7）', () => {
+    const ambient = build('few', ['#ffffff'], true);
+    ambient.update(0.05, undefined);
+    const before = balloons(ambient);
+    const up = new THREE.Vector3(0, 0.6, 0.8);
+    for (let i = 0; i < 20; i++) ambient.update(0.05, undefined, facing(up));
+    const after = balloons(ambient, up);
+    expect(Math.min(...after.map((b) => b.up))).toBeGreaterThan(0.98);
+    expect(after.map(({ x, y, z }) => [x, y, z])).toEqual(before.map(({ x, y, z }) => [x, y, z]));
+  });
+
+  it('体験する人に付いて動き、片付けると形と材質を捨てる', () => {
+    const ambient = build('few');
+    ambient.update(0.05, new THREE.Vector3(1, 0, -2));
+    expect(ambient.object.position.x).toBe(1);
+    expect(ambient.object.position.z).toBe(-2);
+    const disposed: string[] = [];
+    const { geometry, material } = meshOf(ambient) as unknown as {
+      geometry: Mesh['material'];
+      material: Mesh['material'];
+    };
+    geometry.addEventListener('dispose', () => disposed.push('形'));
+    material.addEventListener('dispose', () => disposed.push('材質'));
+    ambient.dispose();
+    expect(disposed.sort()).toEqual(['形', '材質'].sort());
   });
 });
 
