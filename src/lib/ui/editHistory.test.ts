@@ -528,6 +528,15 @@ describe('editHistory', () => {
     expect(changePlace(message, longer)).toBe('features.completion.heading');
     const coded = withCompletion({ type: 'message', heading: 'クリア', text: '', code: 'A' });
     expect(changePlace(message, coded)).toBe('features.completion.code');
+    // 切り替えは、続けて押しても 1 回ずつ戻せる
+    const scratch = withCompletion({
+      type: 'message',
+      heading: 'クリア',
+      text: '',
+      code: 'A',
+      codeScratch: true,
+    });
+    expect(changePlace(coded, scratch)).toBeNull();
   });
 
   it('戻した直後に同じ欄を直しても、戻した所から新しい 1 回分にする。やり直せる分は消える', () => {
