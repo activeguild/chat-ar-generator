@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ArConfig } from '../ar/config';
 import type { LpBlock } from '../ar360/config';
-import { exampleConfig } from '../ar360/examples';
+import { EXAMPLE_IDS, exampleConfig } from '../ar360/examples';
+import { IMAGE_EXAMPLE_IDS, imageExample } from '../imageTracking/examples';
 import { dateMarks, dateNotes } from './dateChecks';
 import { pageTexts } from './pageTexts';
 
@@ -78,18 +79,12 @@ describe('日付と曜日の食い違い（R3）', () => {
     ['12月25日（木）〜12月26日（土）', [wrong('2026年12月25日', '金')]],
     // 金額・人数は、年ではない
     ['12月31日（水）まで 参加費2000円', [wrong('2026年12月31日', '木')]],
-    ...[
-      '2000名様',
-      '2000名様限定',
-      '2000名募集',
-      '2000個限定販売',
-      '2000 名様',
-      '2000 人',
-      '2000本',
-    ].map((count): [string, string[]] => [
-      `先着${count}、12月31日（水）まで`,
-      [wrong('2026年12月31日', '木')],
-    ]),
+    ...['2000名様', '2000名様限定', '2000名', '2000個限定販売', '2000 名様', '¥2000', '2000本'].map(
+      (count): [string, string[]] => [
+        `先着${count}、12月31日（水）まで`,
+        [wrong('2026年12月31日', '木')],
+      ],
+    ),
     // 時刻の後の日付
     ['2026年12月30日（水）10:00 12月31日（金）10:00', [wrong('2026年12月31日', '木')]],
     // 前の年の曜日を書き写した
@@ -156,11 +151,18 @@ describe('日付と曜日の食い違い（R3）', () => {
     '2月10日から30日返品保証',
     '2月10日、30日返品保証',
     '2月10日から29日返品保証',
+    // 年と見分けられない数字がある
+    '限定2000食のお弁当、12月31日（水）まで',
+    '3年ぶり開催、12月31日（水）まで',
     '1月10日〜45日程度でお届け',
     '2月10日から30日、無料でお試し',
     '2月10日から30日 無料',
     '2028 本公演 1月10日（月）',
     '2028台湾フェア 1月10日（月）',
+    '2028食品フェア 1月10日（月）',
+    '2028 名画展 1月10日（月）',
+    '2028 本の祭典 1月10日（月）',
+    '2028個別相談会 1月10日（月）',
     '2月10日〜60日有効',
     '2月10日〜30日程度',
     '2月1日〜30日分',
@@ -274,6 +276,7 @@ describe('開催概要の過ぎた日付（R2）', () => {
     ['日時', '2026年12月25日 10:00〜17:00'],
     ['日時', '2026年12月25日（金）10時から17時'],
     ['日時', '2025年12月24日'],
+    // 2 年前の今日まで
     ['日時', '2024年12月26日'],
     ['受付期間', '12月1日〜12月20日'],
     ['期間', '2026/12/1〜12/25'],
@@ -390,7 +393,7 @@ describe('開催概要の過ぎた日付（R2）', () => {
     ].map((label): [string, string] => [label, '2026年10月1日']),
     ['受付開始日時', '2026年10月1日'],
     ['設立', '2026年4月1日'],
-    ['完成', '2024年12月25日'],
+    ['日時', '2024年12月25日'],
     ['完成', '2019年3月20日'],
     ['会場', '1 階ロビー'],
   ])('印が付かない: %s「%s」', (label, value) => {
@@ -443,6 +446,39 @@ describe('印を付ける場所', () => {
       expect(notesOf({ ...config, title })).toEqual([]);
     },
   );
+
+  it('項目の名前の年と内容をつなげて読まない', () => {
+    const rows = [
+      { label: '日時', value: '1月10日（月）' },
+      { label: '出品2028', value: '本・雑貨・食器' },
+    ];
+    expect(notesOf(withBlocks({ type: 'overview', rows }))).toEqual([]);
+  });
+
+  it('最後の日が終わったとき（日本時間の 0 時）から、過ぎた日付とみなす', () => {
+    const rows = [{ label: '期間', value: '2026年12月1日〜12月26日' }];
+    const at = (time: string) =>
+      notesOf(withBlocks({ type: 'overview', rows }), Date.parse(`${time}+09:00`));
+    expect(at('2026-12-26T23:59:59')).toEqual([]);
+    expect(at('2026-12-27T00:00:00')).toEqual([[PAST]]);
+  });
+
+  it('画像トラッキングの AR でも知らせる', () => {
+    const image = imageExample('festivalPoster').config;
+    const blocks: LpBlock[] = [
+      { type: 'countdown', label: '開催まで', at: '2026-12-25T18:00', done: '開催中' },
+      { type: 'overview', rows: [{ label: '期間', value: '2026年12月1日〜12月25日' }] },
+    ];
+    expect(notesOf({ ...image, lp: { ...image.lp, blocks } })).toEqual([[COUNTDOWN_PAST], [PAST]]);
+  });
+
+  it('用意した例の文には、印を付けない', () => {
+    const configs: ArConfig[] = [
+      ...EXAMPLE_IDS.map(exampleConfig),
+      ...IMAGE_EXAMPLE_IDS.map((id) => imageExample(id).config),
+    ];
+    expect(configs.flatMap((config) => dateMarks(config, NOW))).toEqual([]);
+  });
 
   it('ほかの文の金額を、年と取り違えない', () => {
     const row = (value: string, fee: string) =>

@@ -63,9 +63,12 @@ const UNTIL = /^ ?まで/;
 const MARK_END = /[〜~\-–—]\s*$/;
 const ONLY_DAY_END = /^ ?(?:$|[\s)、。]|まで)/;
 const TIMES = new RegExp(`${TIME}(?: ?(?:[〜~\\-–—]|から) ?${TIME})?`, 'gi');
-/** 年らしい 4 桁の数字。電話番号・品番と、金額・人数など（「2000円」）は除く。「2027 名古屋」のように、単位と同じ字で始まる言葉の前は年とみなす */
+/**
+ * 年らしい 4 桁の数字。電話番号・品番と、はっきり金額・人数・個数と分かるものだけを除く。
+ * 「2028食品フェア」「2028 本の祭典」と見分けられないほかの書き方は、年とみなす（年と読めば、印は付かない側に倒れる）
+ */
 const FOUR_DIGITS =
-  '(?<![\\d-])(?:19|20)\\d{2}(?!\\d| ?(?!名[古物月作]|人形|人気|個展|個人|本[公祭番店校社大堂選格日年]|台湾|台北|点灯|組曲|社会|食[のフ欲]|m[a-z])[円名人個枚本点台組社件席食杯歩m%])';
+  '(?<![\\d-]|¥ ?)(?:19|20)\\d{2}(?!\\d| ?円| ?名様|[名人個枚食本台](?:$|[\\s、。,・()]|限定))';
 /** 日付として読めなかった年。これがあるときは、年の無い日付の年を決められない */
 const UNREAD_YEAR = new RegExp(`${FOUR_DIGITS}|\\d ?年|元年|[来翌昨去今]年`);
 /** 終わった催しの行に残っていてよい言葉。ほかの言葉（「スタート」「は休み」「3日間」など）が残れば、読み切れていない */
@@ -336,7 +339,7 @@ export function dateMarks(config: ArConfig, now: number): DateMark[] {
   const today = todayOf(now);
   const groups = pageTexts(config);
   const years = groups.flatMap(({ items }) =>
-    items.flatMap(({ name, text }) => yearsIn(`${name} ${text}`)),
+    items.flatMap(({ name, text }) => [name, text].flatMap(yearsIn)),
   );
   return groups.flatMap(({ heading, items }) =>
     items.flatMap(({ name, text }, index) => {
