@@ -445,6 +445,7 @@ describe('changeSummary（画像トラッキング）', () => {
     ['大きさ', { size: 1 }],
     ['向き', { tilt: 45 }],
     ['出し方', { appear: 'pop', delay: 2, afterVideo: true }],
+    ['出し方', { scratch: true }],
   ])('部品の%s', (name, patch) => {
     expect(changeSummary(withPart(card), withPart({ ...card, ...patch }))).toEqual([
       `部品の${name}（1 個）`,

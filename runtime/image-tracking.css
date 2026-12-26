@@ -416,6 +416,7 @@ body.it-error .dock {
 /* 押すと出る説明（part-tap-info.md）の見た目は ar360.css にある */
 body.it-error .part-info,
 body.it-error .part-info-hint,
+body.it-error .scratch-reveal,
 body.it-error .hand-hint {
   display: none;
 }

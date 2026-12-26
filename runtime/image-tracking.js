@@ -24,6 +24,7 @@ import { coverHud, keepStartInView, leaveLp } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
 import { appearPose, appearSeconds, layerOrder, motionPose, orbitHeading } from './part-appear.js';
 import { createPartInfo } from './part-info.js';
+import { createPartScratch } from './part-scratch.js';
 import { createPartShadow } from './part-shadow.js';
 import { createPartHand, TOUCH_AROUND } from './pick-up.js';
 import { createPressSound } from './press-sound.js';
@@ -512,6 +513,8 @@ export function startImageTracking(THREE, config) {
       shown: false,
       // 登場の動きが終わったか
       settled: false,
+      // 銀色の面で隠れているか（part-scratch.js）
+      covered: false,
       // 待ち時間のあと、出す時刻（待っていなければ null）
       dueAt: null,
       // 声・動画を流し始めたか（終わったものは、見つけ直しても流し直さない）
@@ -586,6 +589,7 @@ export function startImageTracking(THREE, config) {
         const aspect = tex.image.height / tex.image.width;
         const material = track(part, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
         material.side = THREE.DoubleSide;
+        if (spec.scratch) scratch?.lay(part, material);
         place.put(board(material, aspect), aspect);
       },
       undefined,
@@ -675,6 +679,7 @@ export function startImageTracking(THREE, config) {
       new THREE.MeshBasicMaterial({ map: canvasTexture(c), toneMapped: false }),
     );
     material.side = THREE.DoubleSide;
+    if (spec.scratch) scratch?.lay(part, material);
     place.put(board(material, aspect), aspect);
   }
 
@@ -1421,6 +1426,7 @@ void main() {
     updateTap(dt, clock);
     if (ambient && anchor.visible) ambient.update(dt, undefined, viewFacing());
     hand?.update(dt);
+    scratch?.update(elapsed);
     infos.update(clock);
     sceneSound.update(anchor.visible || (hand?.isHolding() ?? false));
     anchor.getWorldScale(worldScale);
@@ -1452,6 +1458,46 @@ void main() {
   // プレビューで回り込むドラッグを離したときにも click が来る。ドラッグだったらリンクを開かない
   let dragged = false;
 
+  /** 画面の (x, y)（px）にある物を、手前から並べる */
+  function hitsAt(x, y, objects = parts.map((part) => part.place.holder)) {
+    const { width, height } = $('gl').getBoundingClientRect();
+    pointer.set((x / width) * 2 - 1, -(y / height) * 2 + 1);
+    raycaster.setFromCamera(pointer, camera);
+    // Raycaster は visible を見ないので、まだ出ていない部品（動画の後に出すリンクなど）を除く
+    return raycaster.intersectObjects(objects, true).filter((h) => shownInScene(h.object));
+  }
+  const spotOf = (e) => {
+    const r = $('gl').getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+
+  // 指を受ける順のため、手に取る動きとプレビューの回り込みより先に作る。編集画面では、直せるよう中身を見せておく
+  const scratch =
+    !partsEditor && config.parts.some((spec) => spec.scratch)
+      ? createPartScratch(THREE, {
+          canvas: $('gl'),
+          dock,
+          reduceMotion,
+          dragPx: DRAG_PX,
+          coveredAt: (e) => {
+            if (!anchor.visible || hand?.isHolding()) return null;
+            const { x, y } = spotOf(e);
+            const front = infos.touchedPart?.({ hits: hitsAt(x, y), parts, x, y, margin: 0 });
+            return front?.covered ? front : null;
+          },
+          spotOn: (e, part) => {
+            const { x, y } = spotOf(e);
+            return hitsAt(x, y, part.place.meshes)[0]?.uv ?? null;
+          },
+          isSeen: ({ place }) => place.meshes.length > 0 && shownInScene(place.meshes[0]),
+          isBusy: () => infos.isOpen() || (hand?.isHolding() ?? false),
+          onReveal: () => {
+            burst();
+            pressSound.ring();
+          },
+        })
+      : null;
+
   if (hand) {
     followFingers($('gl'), hand, {
       dragPx: DRAG_PX,
@@ -1472,7 +1518,15 @@ void main() {
     return part;
   }
 
+  const tell = (part) => part && tellTouch(config.parts.indexOf(part.spec));
+
   $('gl').addEventListener('click', (e) => {
+    const rubbed = scratch?.endPress();
+    if (rubbed?.taken) {
+      infos.close();
+      tell(rubbed.part);
+      return;
+    }
     if (dragged) {
       dragged = false;
       return;
@@ -1487,20 +1541,11 @@ void main() {
     }
     // 説明を開いた・閉じた直後は、続けて押した 2 回目とみなす
     if (infos.settling()) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - r.left;
-    const y = e.clientY - r.top;
-    // Raycaster は visible を見ないので、まだ出ていない部品（動画の後に出すリンクなど）を除く
-    const hitsAt = (px, py, objects = parts.map((part) => part.place.holder)) => {
-      pointer.set((px / r.width) * 2 - 1, -(py / r.height) * 2 + 1);
-      raycaster.setFromCamera(pointer, camera);
-      return raycaster.intersectObjects(objects, true).filter((h) => shownInScene(h.object));
-    };
+    const { x, y } = spotOf(e);
     const all = hitsAt(x, y);
     const at = { parts, x, y, margin: INFO_TOUCH_MARGIN };
     // 古い iPhone は版の付いた名前を読めず、手元に残った前の part-info.js と組み合わさることがある（そのときは知らせない）
     const touched = infos.touchedPart?.({ hits: all, ...at });
-    const tell = (part) => part && tellTouch(config.parts.indexOf(part.spec));
     const looksAtAll = hand !== null || parts.some((part) => part.spec.info);
     const hits = looksAtAll ? all : hitsAt(x, y, clickable);
     const pressed = looksAtAll

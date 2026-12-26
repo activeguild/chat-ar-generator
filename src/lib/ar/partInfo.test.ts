@@ -176,6 +176,28 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
     expect([marks()[0].visible, hint()]).toEqual([false, INFO_HINT]);
   });
 
+  it('銀色の面で隠れている間は印を出さず、「次へ」でも飛ばす（part-scratch.md の R6）', () => {
+    vi.useFakeTimers();
+    const { infos, add, marks } = scene();
+    const { part } = add({ info: APPLE });
+    const hidden: object = add({ info: PEAR }).part;
+    Object.assign(hidden, { covered: true });
+    infos.update(0);
+    expect(marks().map((mark: { visible: boolean }) => mark.visible)).toEqual([true, false]);
+    infos.open(part);
+    const next = [...document.querySelectorAll('button')].find((b) => b.textContent === '次へ');
+    const heading = () => document.querySelector('.part-info h2')?.textContent;
+    vi.advanceTimersByTime(1000);
+    next?.click();
+    expect(heading()).toBe('りんご');
+    Object.assign(hidden, { covered: false });
+    infos.update(1);
+    expect(marks().map((mark: { visible: boolean }) => mark.visible)).toEqual([true, true]);
+    next?.click();
+    expect(heading()).toBe('なし');
+    vi.useRealTimers();
+  });
+
   it('説明のある物が無ければ、印も案内もカードも作らない（R12）', () => {
     const { infos, marks } = scene();
     infos.update(0);

@@ -1,4 +1,4 @@
-import { type HowTo, INFO_STEP, pickUpStep } from '../ar/howTo';
+import { type HowTo, INFO_STEP, pickUpStep, SCRATCH_STEP } from '../ar/howTo';
 import { loadGuard } from '../ar/loadGuard';
 import { lpTheme } from '../ar/theme';
 import { ambientSoundWord } from '../ar360/config';
@@ -18,6 +18,7 @@ import type { GizmoMode } from '../ar360/sceneEditorPage';
 import {
   canPickUp,
   hasPartInfo,
+  hasScratch,
   type ImageTrackingConfig,
   playsPartAmbientSound,
   playsPartTapSound,
@@ -31,6 +32,7 @@ function howTo(config: ImageTrackingConfig): HowTo {
     { icon: 'allow', title: '「許可」を選ぶ', detail: 'カメラを使うために要ります' },
     { icon: 'scan', title: 'カメラを画像に向ける', detail: '画像の上に AR が現れます' },
   ];
+  if (hasScratch(config)) steps.push(SCRATCH_STEP);
   if (config.features.pickUp && config.parts.some(canPickUp)) steps.push(pickUpStep(explains));
   if (explains) steps.push(INFO_STEP);
   const canMute = config.ui.sound === 'none' ? '' : '（「音あり」を押すと消せます）';
@@ -87,10 +89,12 @@ const NESTED_SCRIPTS = [
   'open-on-phone.js',
   'part-appear.js',
   'part-info.js',
+  'part-scratch.js',
   'part-shadow.js',
   'pick-up.js',
   'press-sound.js',
   'scene-sound.js',
+  'scratch.js',
   'shapes.js',
   'share-url.js',
   'spark-points.js',

@@ -46,7 +46,7 @@ function setup({ aspect = 0.5, fov = 60, instant = false } = {}) {
     body.add(mesh);
     holder.add(body);
     anchor.add(holder);
-    return { spec, settled: true, place: { holder, body, meshes: [mesh] } };
+    return { spec, settled: true, covered: false, place: { holder, body, meshes: [mesh] } };
   };
   const ball = (options?: { x?: number; size?: number }) =>
     add(new THREE.SphereGeometry(0.5, 32, 16), { type: 'shape' }, options);
@@ -306,6 +306,8 @@ describe('createPartHand（画像トラッキングで押した物を手に取�
       expect(can({ type })).toBe(false);
     }
     expect(can({ type: 'shape' }, { settled: false })).toBe(false);
+    // 銀色の面で隠れている間は、こする（part-scratch.md の R6）
+    expect(can({ type: 'image' }, { covered: true })).toBe(false);
     expect(can({ type: 'image' }, { place: { ...part.place, meshes: [] } })).toBe(false);
   });
 

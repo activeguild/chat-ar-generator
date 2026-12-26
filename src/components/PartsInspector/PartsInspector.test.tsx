@@ -544,6 +544,28 @@ describe('PartsInspector', () => {
     expect(part()).toMatchObject({ file: 'video-1.mp4' });
   });
 
+  it('こすって出す: 画像・文字だけで付け外しでき、外すと項目ごと消える（part-scratch.md の R9）', async () => {
+    const text = { type: 'text', text: '10% OFF', color: '#000000', ...at } as const;
+    const image = { type: 'image', file: 'image-1.jpg', ...at } as const;
+    const label = 'こすって出す（スクラッチ）';
+    const note = '編集画面では面を出しません。確定した後のプレビューで、こすって確かめてください';
+    for (const content of [text, image]) {
+      const { unmount } = render(<Harness initial={withParts(content)} selection={part0} />);
+      expect(screen.getByLabelText(label)).not.toBeChecked();
+      expect(screen.queryByText(note)).toBeNull();
+      await userEvent.click(screen.getByLabelText(label));
+      expect(part()).toEqual({ ...content, scratch: true });
+      expect(screen.getByText(note)).toBeInTheDocument();
+      await userEvent.click(screen.getByLabelText(label));
+      expect(part()).toEqual(content);
+      expect(Object.keys(part())).not.toContain('scratch');
+      unmount();
+    }
+    const star = { type: 'shape', shape: 'star', color: '#FF0000', spin: false, ...at } as const;
+    render(<Harness initial={withParts(star)} selection={part0} />);
+    expect(screen.queryByLabelText(label)).toBeNull();
+  });
+
   it('動画の後に出す: くり返さない動画があるときだけ付け外しでき、付いている印は外せる', async () => {
     const { unmount } = render(
       <Harness initial={itConfig} selection={{ kind: 'part', index: 1 }} />,

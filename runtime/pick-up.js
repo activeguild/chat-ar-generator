@@ -351,10 +351,12 @@ export function createPartHand(T, { camera, anchor, dock, instant }) {
     /** 手に取っているか */
     isHolding: () => holding,
     /** 手に取れる部品か（説明のある物は、押すと説明が出る） */
-    canTake: ({ spec, settled, place }) =>
+    canTake: ({ spec, settled, covered, place }) =>
       (spec.type === 'shape' || spec.type === 'image') &&
       !spec.info &&
       settled &&
+      // 銀色の面で隠れている間は、こする（part-scratch.js）
+      !covered &&
       place.meshes.length > 0,
     take(part) {
       // 前の物が戻っている途中なら、すぐ元に戻す

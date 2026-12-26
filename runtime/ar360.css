@@ -542,6 +542,10 @@ button {
   line-height: 1.4;
   color: var(--ink);
 }
+/* .btn の display は hidden より強い */
+.btn[hidden] {
+  display: none;
+}
 .btn .icon {
   width: 20px;
   height: 20px;
@@ -2326,9 +2330,6 @@ body.photo-open #done.card {
   transition:
     opacity 0.3s,
     visibility 0.3s;
-}
-#doneReveal[hidden] {
-  display: none;
 }
 @media (prefers-reduced-motion: reduce) {
   #doneCover.gone {

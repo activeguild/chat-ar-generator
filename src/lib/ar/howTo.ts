@@ -23,6 +23,13 @@ export const INFO_STEP: HowToStep = {
   detail: '説明が出ます',
 };
 
+/** こすって出す部品があるときの手順（docs/specs/part-scratch.md） */
+export const SCRATCH_STEP: HowToStep = {
+  icon: 'tap',
+  title: '銀色の面を指でこする',
+  detail: '隠れている物が出てきます',
+};
+
 /** 手に取れる物があるときの手順。explains は、押すと説明が出る物もあるか */
 export const pickUpStep = (explains: boolean): HowToStep => ({
   icon: 'tap',

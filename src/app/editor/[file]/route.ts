@@ -55,6 +55,7 @@ const FILES: Record<string, string[]> = {
   'open-on-phone.js': ['runtime', 'open-on-phone.js'],
   'part-appear.js': ['runtime', 'part-appear.js'],
   'part-info.js': ['runtime', 'part-info.js'],
+  'part-scratch.js': ['runtime', 'part-scratch.js'],
   'image-tracking.js': ['runtime', 'image-tracking.js'],
   'image-tracking-editor.js': ['runtime', 'image-tracking-editor.js'],
   'image-tracking.css': ['runtime', 'image-tracking.css'],

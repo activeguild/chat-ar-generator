@@ -105,6 +105,7 @@ const PART_NAMES: Names = {
   appear: '出し方',
   delay: '出し方',
   afterVideo: '出し方',
+  scratch: '出し方',
 };
 
 /** 色の項目の名前。文に「#facade」と書いたものを、色と取り違えないように名前で見分ける */

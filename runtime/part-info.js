@@ -267,7 +267,8 @@ export function createPartInfo(
     const { body, height } = part.place;
     mark.visible = false;
     // 画像などは読み込むまで高さが決まらない
-    if (!part.settled || height === undefined) return;
+    // 銀色の面で隠れている間（part-scratch.js）は、説明も出さない
+    if (!part.settled || part.covered || height === undefined) return;
     at.set(solid ? 0 : 0.5, solid ? 0 : height / 2, 0);
     body.localToWorld(at);
     seen.copy(at).applyMatrix4(camera.matrixWorldInverse);
@@ -428,7 +429,7 @@ export function createPartInfo(
       const shown = isShown();
       for (const item of items) {
         // かざす画像を見失うと、登場は始めに戻る。スマホを下ろして読んでいる間も移れるよう、別に覚える
-        item.appeared ||= item.part.settled;
+        item.appeared ||= item.part.settled && !item.part.covered;
         if (!item.preloaded && (item.part.arrived ?? item.part.settled)) {
           item.preloaded = true;
           loadPhoto(item);

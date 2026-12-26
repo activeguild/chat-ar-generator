@@ -58,6 +58,10 @@ export const PART_MOTIONS = ['still', 'float', 'bounce', 'sway', 'pulse'] as con
 /** Claude に渡す parts[].motion の説明。zod の説明は Claude Code の経路、ツールの定義は API の経路で届く */
 export const PART_MOTION_DESCRIPTION =
   '出た後も続く動き（shape・image・text・link だけ。新しい部品での省略は動かない）。float（ふわふわ浮く。商品・雲・風船）/ bounce（弾む。元気なキャラクター・お祝い）/ sway（左右に揺れる。看板・ベル・旗）/ pulse（脈打つ。押してほしいボタン・ハート）/ still（動かない）。前に付けた動きは省くと残る。やめるときは still を書く。見てほしい 1〜3 個だけに付ける。画像に寝かせて（tilt 0）同じ高さに重ねる部品は、parts の後に書いたものが上に見えるので、写真の後に文字を書く。動く幅・速さは選べない';
+
+/** Claude に渡す parts[].scratch の説明。zod の説明は Claude Code の経路、ツールの定義は API の経路で届く */
+export const SCRATCH_DESCRIPTION =
+  'こすって出す（image・text だけ。新しい部品での省略は隠さない）。true なら、部品の板の全体が「ここを指でこすってください」と書いた銀色の面で隠れて出て、指でこすった所から中身が見え、半分こすると全部出る（タップの演出と押したときの音があれば、そのとき 1 回出る）。クーポンの文字・特典・新商品の写真に向く。こすれない人のために、画面の下に「こすらずに見る」のボタンが自動で出る。当たり・はずれは作れない（全員に同じ中身が出る）。1〜3 個だけに付ける。前に付けたものは省くと残る。やめるときは false を書く';
 export const TAP_TYPES = ['confetti', 'sparkle', 'hearts', 'stars'] as const;
 
 const Url = z
@@ -93,6 +97,9 @@ const orbit = { orbit: z.enum(ORBITS).optional() };
 const motion = {
   motion: z.enum(PART_MOTIONS).optional().describe(PART_MOTION_DESCRIPTION),
 };
+
+/** 銀色の面で隠し、こすると出す（画像・文字だけ。part-scratch.md） */
+const scratch = { scratch: z.boolean().optional().describe(SCRATCH_DESCRIPTION) };
 
 /** Claude に渡す parts[].info の説明。zod の説明は Claude Code の経路、ツールの定義は API の経路で届く */
 export const INFO_DESCRIPTION = `押すと出る説明（shape・image・text だけ。省略は付けない。前に付けた説明は、省くと残る。文・画像・形を変える部品には書き直す。やめるときは null を書く）。「＋」の印が付き、押すと画面の下に見出しと文が出る。説明のある部品が 2 つ以上なら「前へ」「次へ」で、parts に書いた順に読み進められる。heading は 1〜30 文字、text は 0〜200 文字。${INFO_PHOTO_DESCRIPTION}`;
@@ -132,6 +139,7 @@ const Part = z.discriminatedUnion('type', [
       ...placement,
       ...orbit,
       ...motion,
+      ...scratch,
       ...info,
     })
     .strict(),
@@ -161,6 +169,7 @@ const Part = z.discriminatedUnion('type', [
       ...placement,
       ...orbit,
       ...motion,
+      ...scratch,
       ...info,
     })
     .strict(),
@@ -281,6 +290,10 @@ export type ImageTrackingConfig = z.infer<typeof ImageTrackingConfigSchema>;
 export function hasPartInfo({ parts }: ImageTrackingConfig): boolean {
   return parts.some((part) => 'info' in part && part.info != null);
 }
+
+/** こすって出す部品があるか（part-scratch.md） */
+export const hasScratch = ({ parts }: ImageTrackingConfig): boolean =>
+  parts.some((part) => 'scratch' in part && part.scratch === true);
 
 type Features = ImageTrackingConfig['features'];
 

@@ -13,6 +13,7 @@ import {
   PART_MOTION_DESCRIPTION,
   PART_MOTIONS,
   PART_TYPES,
+  SCRATCH_DESCRIPTION,
 } from '../imageTracking/config';
 import { imageTrackingPresetGuide } from '../imageTracking/presets';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
@@ -927,6 +928,21 @@ describe('TOOLS', () => {
       expect(line).toContain(words);
   });
 
+  it('画像トラッキングの進め方に、こすって出す部品を勧める場面と、できないことを含む（part-scratch.md の R11）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('scratch: true で'));
+    for (const words of [
+      '画像・文字の部品',
+      'クーポン・来店の特典・新商品や新メニューのお披露目',
+      '「はい」をもらってから付ける',
+      '1〜3 個だけ',
+      '必ず読んでほしい内容は隠さない',
+      '当たり・はずれ・人によって違う中身・1 回だけの制限は作れない',
+      '「こすらずに見る」',
+      'やめるときは false を書く',
+    ])
+      expect(line).toContain(words);
+  });
+
   it('360 度・画像トラッキングの進め方に、だるまの使いどころと見え方の注意を含む（daruma-shape.md の R6）', () => {
     const [ar360 = '', imageTracking = ''] = SYSTEM_PROMPT.slice(
       SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
@@ -1121,6 +1137,11 @@ describe('TOOLS', () => {
       'spin（画像の面と平行に 1 回転しながら大きくなる）',
     ])
       expect(APPEAR_DESCRIPTION).toContain(words);
+    // part-scratch.md の R11
+    expect(part?.properties.scratch).toEqual({
+      type: 'boolean',
+      description: SCRATCH_DESCRIPTION,
+    });
     // part-motion.md の R8
     expect(part?.properties.motion).toMatchObject({
       enum: [...PART_MOTIONS],

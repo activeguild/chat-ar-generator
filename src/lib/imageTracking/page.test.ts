@@ -240,6 +240,19 @@ describe('renderImageTrackingPage', () => {
     expect(howTo([heart])).toBe(HOW_TO);
   });
 
+  it('使い方の部品に、こすって出す部品があるときだけ、こすることを足す（part-scratch.md の R12）', () => {
+    const howTo = (fields: { scratch?: boolean }) => {
+      const at = { x: 0, y: 0, z: 0, size: 1, tilt: 0, appear: 'fade' } as const;
+      const text = { type: 'text', text: '10% OFF', color: '#FF0000', ...at, ...fields } as const;
+      const lp = { ...itConfig.lp, blocks: [...itConfig.lp.blocks, { type: 'howTo' as const }] };
+      const page = renderImageTrackingPage({ ...itConfig, parts: [text], lp });
+      return parse(page).querySelector('#start .lp-how')?.textContent;
+    };
+    expect(howTo({ scratch: true })).toBe(`${HOW_TO}銀色の面を指でこする隠れている物が出てきます`);
+    expect(howTo({ scratch: false })).toBe(HOW_TO);
+    expect(howTo({})).toBe(HOW_TO);
+  });
+
   it('使い方の部品には画像トラッキングの使い方を出す', () => {
     const config: ImageTrackingConfig = {
       ...itConfig,
