@@ -339,6 +339,49 @@ describe('LpInspector', () => {
     expect(add()).toBeDisabled();
   });
 
+  it('お客様の声: 感想と話した人を直し、声を足す・消す（lp-voices.md の R3）', async () => {
+    render(
+      <Harness
+        initial={withBlocks([
+          { type: 'button', text: '始める' },
+          { type: 'voices', voices: [{ text: '楽しい', by: '来場者' }] },
+        ])}
+      />,
+    );
+    await userEvent.click(blockList()[1]?.querySelector('button') as HTMLElement);
+    const group = within(screen.getByRole('group', { name: '2 番目: お客様の声' }));
+    const voices = () => (latest.lp.blocks[1] as { voices: object[] }).voices;
+    const add = () => group.getByRole('button', { name: '声を足す' });
+    expect(group.getByRole('button', { name: '1 つ目の声を消す' })).toBeDisabled();
+
+    await userEvent.click(add());
+    expect(voices()).toEqual([
+      { text: '楽しい', by: '来場者' },
+      { text: '感想', by: '' },
+    ]);
+    const text = group.getByLabelText('感想 2（120 文字まで）');
+    expect(text.tagName).toBe('TEXTAREA');
+    fireEvent.change(text, { target: { value: '驚いた\nまた来る' } });
+    const by = group.getByLabelText('話した人 2（20 文字まで。空なら出さない）');
+    fireEvent.change(by, { target: { value: '30 代' } });
+    expect(voices()[1]).toEqual({ text: '驚いた\nまた来る', by: '30 代' });
+
+    fireEvent.change(by, { target: { value: 'あ'.repeat(21) } });
+    expect(by).toHaveAccessibleDescription('20 文字以下にしてください');
+    fireEvent.change(by, { target: { value: '30 代' } });
+    fireEvent.change(text, { target: { value: 'あ'.repeat(121) } });
+    expect(text).toHaveAccessibleDescription('120 文字以下にしてください');
+    fireEvent.change(text, { target: { value: '' } });
+    expect(text).toHaveAccessibleDescription('1 文字以上にしてください');
+    fireEvent.change(text, { target: { value: '驚いた' } });
+
+    await userEvent.click(group.getByRole('button', { name: '1 つ目の声を消す' }));
+    expect(voices()).toEqual([{ text: '驚いた', by: '30 代' }]);
+    for (let i = 0; i < 3; i++) await userEvent.click(add());
+    expect(voices()).toHaveLength(4);
+    expect(add()).toBeDisabled();
+  });
+
   it('流れ: 見出しと説明を直し、手順を足す・消す（lp-steps.md の R4）', async () => {
     render(
       <Harness
