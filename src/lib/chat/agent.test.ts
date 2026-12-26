@@ -449,6 +449,9 @@ describe('runTurn', () => {
       const told = JSON.stringify(calls[5]?.messages);
       expect(told).toContain(idea);
       expect(told).not.toContain('断られる文');
+      // こちらが挟んだ事実の知らせは残し、書いた文を取り消したと読まれる印は入れない
+      expect(told).toContain(UNMADE_NOTE);
+      expect(told).not.toContain(WITHDRAWN);
     });
 
     it('書き出しに失敗した後の再送が断られたら、書いた文も会話から外す（R5）', async () => {

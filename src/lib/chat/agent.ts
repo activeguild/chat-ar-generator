@@ -381,7 +381,7 @@ function dropRefused(record: ProjectRecord, start: SendStart, kept: boolean): vo
   const { from, answerId } = start;
   const uploadNotes = new Set(record.uploads.map(uploadMessage));
   const ours = (text: string) =>
-    uploadNotes.has(text) || isStartMessage(text) || isEditMessage(text);
+    uploadNotes.has(text) || isStartMessage(text) || isEditMessage(text) || text === UNMADE_NOTE;
   // 画像・動画・声のカードへのアップロードは、保存済みで用途も決まっているので、答えとして残す
   const uploaded = new Set<unknown>([
     ...record.uploads.flatMap((u) => [
