@@ -1381,7 +1381,7 @@ void main() {
       firework();
       nextFirework = clock + FIREWORK_INTERVAL;
     }
-    foundLight?.update(clock);
+    foundLight?.update(clock, performance.now() / 1000);
     updateFireworks(dt);
     updateTap(dt, clock);
     if (ambient && anchor.visible) ambient.update(dt, undefined, viewFacing());

@@ -7,6 +7,10 @@ export const LIGHT_SECONDS = 1.4;
 const LEAD_SECONDS = 0.7;
 /** 見失っていたのがこの秒数より短ければ、見つけ直しても光らせない */
 const AGAIN_SECONDS = 3;
+/** 描画がこの秒数より長く止まっていたら、別のアプリへ移っていたとみなす */
+const PAUSE_SECONDS = 1;
+/** 戻ってからこの秒数のうちに見失ったら、離れた時から見失っていたとみなす（エンジンは戻った後に見失ったと知らせる） */
+const RETURN_SECONDS = 2;
 /** 縁の光がにじむ、画像の外の幅 */
 const MARGIN = 0.16;
 /** 輪が、画像の角からさらに広がる幅 */
@@ -129,6 +133,16 @@ export function createFoundLight(THREE, { type, color, aspect, reduceMotion }) {
   object.visible = false;
   let startedAt = 0;
   let lostAt = Number.NEGATIVE_INFINITY;
+  let drawnAt = Number.POSITIVE_INFINITY;
+  let leftAt = 0;
+  let returnedAt = Number.NEGATIVE_INFINITY;
+  const watchPause = (at) => {
+    if (at - drawnAt > PAUSE_SECONDS) {
+      leftAt = drawnAt;
+      returnedAt = at;
+    }
+    drawnAt = at;
+  };
   return {
     object,
     found(now, at) {
@@ -139,10 +153,12 @@ export function createFoundLight(THREE, { type, color, aspect, reduceMotion }) {
       return LEAD_SECONDS;
     },
     lost(at) {
-      lostAt = at;
+      watchPause(at);
+      lostAt = at - returnedAt < RETURN_SECONDS ? leftAt : at;
       object.visible = false;
     },
-    update(now) {
+    update(now, at) {
+      watchPause(at);
       progress.value = (now - startedAt) / LIGHT_SECONDS;
       if (progress.value >= 1) object.visible = false;
     },

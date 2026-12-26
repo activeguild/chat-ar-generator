@@ -86,10 +86,10 @@ describe('光らせる（R2〜R4・R6）', () => {
       expect(object.visible).toBe(false);
       expect(found(10, 500)).toBe(0.7);
       expect(object.visible).toBe(true);
-      update(10.7);
+      update(10.7, 10.7);
       expect(object.visible).toBe(true);
       expect(object.material.uniforms.progress.value).toBeCloseTo(0.5, 5);
-      update(10 + LIGHT_SECONDS);
+      update(10 + LIGHT_SECONDS, 10 + LIGHT_SECONDS);
       expect(object.visible).toBe(false);
     }
     expect(LIGHT_SECONDS).toBe(1.4);
@@ -98,7 +98,7 @@ describe('光らせる（R2〜R4・R6）', () => {
   it('見失って 3 秒たたないうちに見つけ直しても光らず、待たせない。3 秒ちょうどなら光る', () => {
     const { object, found, lost, update } = light('ripple');
     found(0, 0);
-    update(5);
+    update(5, 5);
     lost(5);
     expect(found(7.9, 7.9)).toBe(0);
     expect(object.visible).toBe(false);
@@ -113,8 +113,32 @@ describe('光らせる（R2〜R4・R6）', () => {
     lost(2);
     // 別のアプリへ 60 秒移っていた。描画の時計は 0.5 秒しか進まない
     expect(found(2.5, 62)).toBe(0.7);
-    update(2.6);
+    update(2.6, 2.6);
     expect(object.visible).toBe(true);
+  });
+
+  it.each([
+    ['描画が戻ってから見失う', true],
+    ['描画が戻る前に見失う', false],
+  ])(
+    '見つけたまま別のアプリへ移り、戻ってから見失ったときも、離れていた間を数える（%s）',
+    (_, drawn) => {
+      const { found, lost, update } = light('sweep');
+      found(0, 0);
+      update(1, 1);
+      if (drawn) update(1.5, 61);
+      lost(61.2);
+      expect(found(2.5, 62)).toBe(0.7);
+    },
+  );
+
+  it('戻ってから見つけ続けていた画像は、その後で見失った時から数える', () => {
+    const { found, lost, update } = light('sweep');
+    found(0, 0);
+    update(1, 1);
+    for (let at = 61; at <= 65; at += 0.5) update(at - 59, at);
+    lost(65);
+    expect(found(7, 66)).toBe(0);
   });
 
   it('光っている途中で見失ったら消し、すぐ見つけ直しても続きを出さない', () => {
@@ -134,7 +158,7 @@ describe('光らせる（R2〜R4・R6）', () => {
     ]) {
       expect(object).toBeNull();
       expect(found(0, 0)).toBe(0);
-      update(1);
+      update(1, 1);
       lost(2);
       expect(found(9, 9)).toBe(0);
     }
