@@ -24,6 +24,7 @@ import { appearPose, appearSeconds, layerOrder, motionPose, orbitHeading } from 
 import { createPartInfo } from './part-info.js';
 import { createPartHand, TOUCH_AROUND } from './pick-up.js';
 import { createPressSound } from './press-sound.js';
+import { createSceneSound } from './scene-sound.js';
 import {
   addAccents,
   balloonGeometry,
@@ -184,6 +185,12 @@ export function startImageTracking(THREE, config) {
   let letScreenSleep = () => {};
   const media = [];
   const playback = createPlayback(play);
+  const sceneSound = createSceneSound({
+    // 編集画面では、直すたびに組み直して鳴り直すので流さない
+    sound: editor ? 'none' : (config.features.ambientSound ?? 'none'),
+    media,
+    isOn: () => soundOn,
+  });
 
   // ---------- 3D の基本 ----------
   let renderer;
@@ -291,10 +298,14 @@ export function startImageTracking(THREE, config) {
     media,
     isOn: () => soundOn,
   });
+  // プレビューには開始ボタンが無い
+  if (preview) window.addEventListener('pointerup', () => sceneSound.start(), { once: true });
   $('snd')?.addEventListener('click', () => {
     soundOn = !soundOn;
     for (const el of media) el.muted = preview || !soundOn;
     pressSound.update();
+    if (preview) sceneSound.start();
+    sceneSound.switched();
     $('snd').setAttribute('aria-pressed', String(soundOn));
     // ファイルを置き直している間などは、名前の span の無い前のページと組み合わさる
     ($('snd').querySelector('span') ?? $('snd')).textContent = soundOn ? '音あり' : '音なし';
@@ -1368,6 +1379,7 @@ void main() {
     if (ambient && anchor.visible) ambient.update(dt, undefined, viewFacing());
     hand?.update(dt);
     infos.update(clock);
+    sceneSound.update(anchor.visible || (hand?.isHolding() ?? false));
     anchor.getWorldScale(worldScale);
     for (const { material, base, scale } of pointMaterials)
       material.size = base * scale * worldScale.x;
@@ -1540,6 +1552,7 @@ void main() {
     // 案内の裏で流し続けない。音のボタンも隠れるので、消す手段が無くなる
     playback.cut();
     playback.stop();
+    sceneSound.stop();
     aim.hide();
     wait.end();
     showTrouble(note, kind, { preview });
@@ -1782,6 +1795,7 @@ void main() {
     const btn = $('go');
     btn.disabled = true;
     unlockMedia();
+    sceneSound.start();
     letScreenSleep = keepScreenAwake();
     leaveLp();
     resize();

@@ -17,7 +17,14 @@ import {
 import { MAX_BLOCKS } from '../ar360/editing';
 import { textProblem } from '../ar360/readability';
 import type { ImageTrackingConfig } from '../imageTracking/config';
-import { canPickUp, hasPartInfo, MAX_PARTS, playsPartTapSound } from '../imageTracking/config';
+import {
+  canPickUp,
+  hasPartInfo,
+  hasSound,
+  MAX_PARTS,
+  playsPartAmbientSound,
+  playsPartTapSound,
+} from '../imageTracking/config';
 import { canMove } from './partMotion';
 
 /** 「次に頼めること」の案。label はボタンの文字、text は押すと入力欄に入る文（docs/specs/next-requests.md） */
@@ -39,6 +46,10 @@ const AMBIENT = {
 const AMBIENT_SOUND = {
   label: '景色に合う音を流す',
   text: '背景の景色に合う音（波や雨、小鳥の声など）を流したいです。合うものを提案してください。',
+};
+const PART_AMBIENT_SOUND = {
+  label: '絵に合う音を流す',
+  text: 'かざす画像の絵に合う音（波や雨、小鳥の声など）を、画像が見えている間、流したいです。合うものを提案してください。',
 };
 const FIREWORKS = { label: '花火を上げる', text: '花火が上がるようにしてください。' };
 const TAP = {
@@ -274,6 +285,7 @@ function imageTrackingRules(config: ImageTrackingConfig): Rule[] {
     [lacksBlock(lp, 'share'), SHARE],
     [!target.showOnPc, TARGET_ON_PC],
     [ambient.type === 'none', AMBIENT],
+    [!hasSound(config) && !playsPartAmbientSound(features), PART_AMBIENT_SOUND],
     [!fireworks, FIREWORKS],
     [tap === undefined || tap.type === 'none', TAP],
     [!playsPartTapSound(features), TAP_SOUND],

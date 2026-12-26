@@ -14,7 +14,7 @@ import {
   PART_MOTIONS,
   type Tap,
 } from '../../lib/imageTracking/config';
-import { partName, setPart, setPartTapSound } from '../../lib/imageTracking/editing';
+import { partName, setPart, setPartSound } from '../../lib/imageTracking/editing';
 import { imagePlaces } from '../../lib/imageTracking/placement';
 import { TAP_DEFAULT_COLORS } from '../../lib/imageTracking/presets';
 import type { ImagePurpose, UploadedImage, UploadedMedia } from '../../lib/projects/types';
@@ -39,7 +39,11 @@ import { MotionPicker } from '../MotionPicker/MotionPicker';
 import { PalettePicker } from '../PalettePicker/PalettePicker';
 import type { PartsSelection } from '../PartsHierarchy/PartsHierarchy';
 import { PlacePicker } from '../PlacePicker/PlacePicker';
-import { AmbientFields, TapSoundFields } from '../SceneInspector/SceneInspector';
+import {
+  AmbientFields,
+  AmbientSoundFields,
+  TapSoundFields,
+} from '../SceneInspector/SceneInspector';
 import { ShapePicker } from '../ShapePicker/ShapePicker';
 import styles from './PartsInspector.module.scss';
 
@@ -175,7 +179,15 @@ export function PartsInspector({
         <TapSoundFields
           value={config.features.tapSound ?? 'none'}
           note="編集画面では鳴りません。書き出したページで画面を押すと鳴ります"
-          onChange={(tapSound, separate) => onChange(setPartTapSound(config, tapSound), separate)}
+          onChange={(tapSound, separate) => onChange(setPartSound(config, { tapSound }), separate)}
+        />
+        <AmbientSoundFields
+          value={config.features.ambientSound ?? 'none'}
+          note="編集画面では鳴りません。書き出したページで、画像が見えている間に流れます"
+          canMute={config.ui.sound !== 'none'}
+          onChange={(ambientSound, separate) =>
+            onChange(setPartSound(config, { ambientSound }), separate)
+          }
         />
         <CheckField
           label="手に取って見る"

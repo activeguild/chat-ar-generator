@@ -589,6 +589,10 @@ describe('nextRequests（画像トラッキング）', () => {
         '雪や紙吹雪を降らせる',
         '雪や紙吹雪のような周りの演出を付けたいです。雰囲気に合うものを提案してください。',
       ],
+      [
+        '絵に合う音を流す',
+        'かざす画像の絵に合う音（波や雨、小鳥の声など）を、画像が見えている間、流したいです。合うものを提案してください。',
+      ],
       ['花火を上げる', '花火が上がるようにしてください。'],
       [
         '押すと弾ける演出を付ける',
@@ -704,6 +708,7 @@ describe('nextRequests（画像トラッキング）', () => {
         ambient: { type: 'snow', colors: ['#FFFFFF'], amount: 'few' },
         tap: { type: 'confetti', colors: ['#FFFFFF'] },
         tapSound: 'bell',
+        ambientSound: 'waves',
       },
     };
     expect(labels(config)).toEqual(['色や雰囲気を変える']);
