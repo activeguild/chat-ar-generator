@@ -1170,6 +1170,49 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(screen.queryByRole('list', { name: '押したときの演出の見本' })).toBeNull();
   });
 
+  it('周囲の演出の見本は、続けて押しても 1 回ずつ戻り、いまの演出では増えない（editor-ambient-picker.md の R4・R6）', async () => {
+    stubMatchMedia(true);
+    const { unmount } = setup({ target: 'scene' });
+    const open = async () => {
+      await userEvent.click(screen.getByRole('button', { name: '機能' }));
+      return within(screen.getByRole('group', { name: '機能' }));
+    };
+    const features = await open();
+    await userEvent.click(
+      within(
+        features.getByLabelText('周囲の演出').closest('[data-picker]') as HTMLElement,
+      ).getByRole('button', { name: '見本から選ぶ' }),
+    );
+    const sample = (name: string) =>
+      within(screen.getByRole('list', { name: '周囲の演出の見本' })).getByRole('button', { name });
+    await userEvent.click(sample('なし'));
+    expect(undo()).toBeDisabled();
+    await userEvent.click(sample('雪'));
+    await userEvent.click(sample('桜'));
+    await userEvent.click(undo());
+    expect(screen.getByLabelText('周囲の演出')).toHaveValue('snow');
+
+    // 直した量は、いまの演出の見本を押しても戻らない
+    await userEvent.selectOptions(screen.getByLabelText('量'), '多め');
+    await userEvent.click(sample('雪'));
+    expect(screen.getByLabelText('量')).toHaveValue('many');
+    await userEvent.click(undo());
+    expect(screen.getByLabelText('量')).toHaveValue('normal');
+    await userEvent.click(undo());
+    expect(screen.getByLabelText('周囲の演出')).toHaveValue('none');
+    expect(undo()).toBeDisabled();
+
+    await userEvent.click(screen.getByRole('button', { name: '背景' }));
+    expect(screen.queryByRole('list', { name: '周囲の演出の見本' })).toBeNull();
+    await open();
+    expect(sample('なし')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('list', { name: '押したときの演出の見本' })).toBeNull();
+    unmount();
+    setup({ target: 'scene' });
+    await open();
+    expect(screen.queryByRole('list', { name: '周囲の演出の見本' })).toBeNull();
+  });
+
   it('登場のしかたの見本は、続けて押しても 1 回ずつ戻り、いまの登場のしかたでは増えない（editor-entrance-picker.md の R4・R7）', async () => {
     stubMatchMedia(true);
     const { unmount } = setup({ target: 'scene' });

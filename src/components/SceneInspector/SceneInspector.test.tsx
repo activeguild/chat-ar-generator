@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
 import { OpenFolds } from '../../../test/OpenFolds';
-import type { Ar360Config, ClearSound } from '../../lib/ar360/config';
+import { AMBIENT_TYPES, type Ar360Config, type ClearSound } from '../../lib/ar360/config';
 import { draftErrors } from '../../lib/ar360/editing';
 import { SCENES } from '../../lib/ar360/scenes';
 import { SHAPE_NAMES } from '../../lib/ar360/shapeNames';
@@ -1892,6 +1892,66 @@ describe('SceneInspector', () => {
     await userEvent.selectOptions(kind(), 'none');
     expect(latest.features.ambient).toEqual({ type: 'none' });
     expect(within(features()).queryByLabelText('量')).toBeNull();
+  });
+
+  describe('周囲の演出を見本の絵から選ぶ（editor-ambient-picker.md）', () => {
+    const features = () => within(screen.getByRole('group', { name: '機能' }));
+    const picker = () =>
+      within(features().getByLabelText('周囲の演出').closest('[data-picker]') as HTMLElement);
+    const samples = () => within(features().getByRole('list', { name: '周囲の演出の見本' }));
+    const image = (button: HTMLElement) => button.querySelector('img')?.getAttribute('src') ?? null;
+
+    it('選択欄の下に、いまの演出の絵の付いたボタンを出し、押すと選択欄と同じ順に見本を並べる（R1・R2・R5）', async () => {
+      render(<Harness start={section('features')} />);
+      const toggle = () => picker().getByRole('button', { name: '見本から選ぶ', expanded: false });
+      expect(image(toggle())).toBeNull();
+      expect(features().queryByRole('list', { name: '周囲の演出の見本' })).toBeNull();
+      await userEvent.selectOptions(features().getByLabelText('周囲の演出'), '蝶');
+      expect(image(toggle())).toBe('/ambients/butterflies.jpg');
+
+      await userEvent.click(toggle());
+      const buttons = samples().getAllByRole('button');
+      expect(buttons.map((b) => b.textContent)).toEqual(
+        optionTexts(features().getByLabelText('周囲の演出')),
+      );
+      expect(buttons.map(image)).toEqual([
+        null,
+        ...AMBIENT_TYPES.map((type) => `/ambients/${type}.jpg`),
+      ]);
+      expect(samples().getByRole('button', { pressed: true })).toHaveTextContent('蝶');
+      expect(
+        picker().getByText(
+          '見本の景色・色・粒の量は例です。別の演出を選ぶと、下の色と量も、その演出に合うものに変わります。きらめき・ホタル・流れ星は、暗い背景で映えます',
+        ),
+      ).toBeInTheDocument();
+      await userEvent.click(picker().getByRole('button', { name: '見本を閉じる', expanded: true }));
+      expect(features().queryByRole('list', { name: '周囲の演出の見本' })).toBeNull();
+    });
+
+    it('見本を押すと、その種類の既定の色と量になり、「なし」で色と量の欄が消える（R3）', async () => {
+      render(<Harness start={section('features')} />);
+      await userEvent.click(picker().getByRole('button', { name: '見本から選ぶ' }));
+      await userEvent.click(samples().getByRole('button', { name: 'ランタン' }));
+      expect(latest.features).toEqual({
+        ...editConfig.features,
+        ambient: {
+          type: 'lanterns',
+          colors: ['#FFB347', '#FF8C42', '#FFD27F'],
+          amount: 'normal',
+        },
+      });
+      expect(features().getByLabelText('周囲の演出')).toHaveValue('lanterns');
+      // 欄は見本の下に出す（上に出すと、続けて押したときに隣の見本に当たる）
+      const list = features().getByRole('list', { name: '周囲の演出の見本' });
+      expect(
+        list.compareDocumentPosition(features().getByLabelText('色 1')) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      await userEvent.click(samples().getByRole('button', { name: 'なし' }));
+      expect(latest.features.ambient).toEqual({ type: 'none' });
+      expect(features().queryByLabelText('色 1')).toBeNull();
+      expect(features().queryByLabelText('量')).toBeNull();
+    });
   });
 
   it('周囲の演出の色の誤りは、その欄の説明に出す', async () => {
