@@ -14,4 +14,4 @@
 
 ## 昇格先
 
-済: `src/lib/ar360/scenes.ts`
+済: `src/lib/ar360/scenes.test.ts`・`src/lib/ar360/scenes.ts`
