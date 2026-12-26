@@ -47,6 +47,7 @@ import {
   ImageTrackingConfigSchema,
   INFO_DESCRIPTION,
   ORBITS,
+  PART_AMBIENT_SOUND_DESCRIPTION,
   PART_MOTION_DESCRIPTION,
   PART_MOTIONS,
   PART_PICK_UP_DESCRIPTION,
@@ -830,6 +831,11 @@ export const TOOLS: BetaTool[] = [
               enum: [...TAP_SOUNDS],
               description: PART_TAP_SOUND_DESCRIPTION,
             },
+            ambientSound: {
+              type: 'string',
+              enum: [...AMBIENT_SOUNDS],
+              description: PART_AMBIENT_SOUND_DESCRIPTION,
+            },
           },
           required: ['fireworks', 'ambient'],
         },
@@ -841,7 +847,7 @@ export const TOOLS: BetaTool[] = [
             sound: {
               ...POSITION,
               description:
-                '音のオン・オフ。動画・ナレーション・声のあるキャラクター・押したときの音（features.tapSound）のどれかがあるときだけ出せる',
+                '音のオン・オフ。動画・ナレーション・声のあるキャラクター・押したときの音（features.tapSound）・環境音（features.ambientSound）のどれかがあるときだけ出せる',
             },
           },
           required: ['sound'],

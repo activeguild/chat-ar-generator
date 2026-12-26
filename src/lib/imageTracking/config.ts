@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  AMBIENT_SOUNDS,
   Ambient,
   Color,
   errorMap,
@@ -228,6 +229,10 @@ export const PART_PICK_UP_DESCRIPTION =
 export const PART_TAP_SOUND_DESCRIPTION =
   '押したときの音。画像が見えている間に画面を押すと 1 回鳴る（リンクのボタン・ページ送りの矢印では鳴らない）。none（鳴らさない）/ pop（ポン。子ども向け・ポップな体験）/ bell（ベル。お祝い・クリスマス）/ sparkle（キラキラ。宝石・星・魔法）/ water（水のしずく。海・水辺）/ drum（太鼓。祭り・和の体験）/ koto（琴。和の体験・お正月）/ coin（ゲームのコイン。くじ・キャンペーン）。高さは押すたびに自動で変わり（太鼓は同じ高さ）、選べない。省くと前の値が残る（消すときは none を書く）';
 
+/** Claude に渡す features.ambientSound の説明。zod の説明は Claude Code の経路、ツールの定義は API の経路で届く */
+export const PART_AMBIENT_SOUND_DESCRIPTION =
+  '環境音。画像が見えている間だけ、かざす画像の絵に合う音を小さく流す。none（流さない）/ waves（波。海・港）/ rain（雨）/ wind（風。草原・山・雪景色）/ birds（小鳥。森・庭・花）/ insects（虫の声。夏や秋の夜）/ underwater（水の中。泡の音）/ stream（川のせせらぎ。渓流・和の庭・温泉）/ fire（たき火。暖炉・キャンプ）/ cicadas（セミの声。夏の昼）/ windchime（風鈴。夏の涼しさ）。動画・声が流れている間は自動で小さくなる。流すときは ui.sound も top か bottom にして、体験する人が消せるようにする。省くと前の値が残る（消すときは none を書く）';
+
 export const ImageTrackingConfigSchema = z
   .object({
     arType: z.literal('imageTracking'),
@@ -249,6 +254,7 @@ export const ImageTrackingConfigSchema = z
         tap: Tap.optional(),
         pickUp: z.boolean().optional().describe(PART_PICK_UP_DESCRIPTION),
         tapSound: z.enum(TAP_SOUNDS).optional().describe(PART_TAP_SOUND_DESCRIPTION),
+        ambientSound: z.enum(AMBIENT_SOUNDS).optional().describe(PART_AMBIENT_SOUND_DESCRIPTION),
       })
       .strict(),
     lp: LpSchema,
@@ -268,6 +274,14 @@ type Features = ImageTrackingConfig['features'];
 /** 押したときの音が鳴るか（docs/specs/image-tracking-tap-sound.md） */
 export const playsPartTapSound = ({ tapSound }: Features): boolean =>
   tapSound !== undefined && tapSound !== 'none';
+
+/** 環境音が流れるか（docs/specs/image-tracking-ambient-sound.md） */
+export const playsPartAmbientSound = ({ ambientSound }: Features): boolean =>
+  ambientSound !== undefined && ambientSound !== 'none';
+
+/** 部品のほかに、音の出る機能があるか（押したときの音・環境音） */
+export const hasFeatureSound = (features: Features): boolean =>
+  playsPartTapSound(features) || playsPartAmbientSound(features);
 
 /** 押すと手に取れる部品か（説明のある物は、押すと説明が出る。part-pick-up.md の R2・R6） */
 export const canPickUp = (part: ImageTrackingPart): boolean =>
@@ -357,13 +371,14 @@ function crossCheck(config: ImageTrackingConfig, kept: Features | null): string[
     }
   });
   const tapSound = config.features.tapSound ?? kept?.tapSound;
+  const ambientSound = config.features.ambientSound ?? kept?.ambientSound;
   if (
     config.ui.sound !== 'none' &&
     !hasSound(config) &&
-    !playsPartTapSound({ ...config.features, tapSound })
+    !hasFeatureSound({ ...config.features, tapSound, ambientSound })
   ) {
     errors.push(
-      'ui.sound: 音のボタンは、動画か声のある部品か、押したときの音（features.tapSound）があるときだけ出せます',
+      'ui.sound: 音のボタンは、動画か声のある部品か、押したときの音（features.tapSound）か、環境音（features.ambientSound）があるときだけ出せます',
     );
   }
   return errors;

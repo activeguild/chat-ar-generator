@@ -441,6 +441,7 @@ export const AMBIENT_SOUNDS = [
   'cicadas',
   'windchime',
 ] as const;
+export type AmbientSound = (typeof AMBIENT_SOUNDS)[number];
 
 /** オブジェクトを押したときに鳴る音（docs/specs/ar360-tap-sound.md） */
 export const TAP_SOUNDS = [

@@ -736,7 +736,7 @@ describe('PartsInspector', () => {
     expect(latest.ui.sound).toBe('top');
     expect(
       screen.getByText(
-        '音のボタンは、動画か声のある部品か、押したときの音（features.tapSound）があるときだけ出せます',
+        '音のボタンは、動画か声のある部品か、押したときの音（features.tapSound）か、環境音（features.ambientSound）があるときだけ出せます',
       ),
     ).toBeInTheDocument();
   });
@@ -1234,6 +1234,30 @@ describe('PartsInspector', () => {
     expect(within(samples).getAllByRole('button', { name: /聞く/, hidden: true })).toHaveLength(7);
     await userEvent.selectOptions(field, 'なし');
     expect(latest.features.tapSound).toBe('none');
+    expect(latest.ui.sound).toBe('none');
+  });
+
+  it('機能: 環境音を選べ、「なし」にすると音のボタンも出さない（image-tracking-ambient-sound.md の R8）', async () => {
+    const text = { type: 'text', text: 'あ', color: '#000000', ...at } as const;
+    render(
+      <Harness initial={withParts(text)} selection={{ kind: 'section', section: 'features' }} />,
+    );
+    const field = screen.getByLabelText('環境音');
+    expect(field).toHaveValue('none');
+    const note = screen.getByText(
+      '編集画面では鳴りません。書き出したページで、画像が見えている間に流れます',
+    );
+    expect(note.parentElement?.className).toContain('reserved');
+    await userEvent.selectOptions(field, '小鳥');
+    expect(latest.features.ambientSound).toBe('birds');
+    expect(note.parentElement?.className).not.toContain('reserved');
+    expect(
+      screen.getByText('音を消せるように、体験中の UI で「音のボタン」を出すのがおすすめです'),
+    ).toBeInTheDocument();
+    const samples = screen.getByRole('list', { name: '環境音の見本', hidden: true });
+    expect(within(samples).getAllByRole('button', { name: /聞く/, hidden: true })).toHaveLength(10);
+    await userEvent.selectOptions(field, 'なし');
+    expect(latest.features.ambientSound).toBe('none');
     expect(latest.ui.sound).toBe('none');
   });
 
