@@ -30,9 +30,18 @@ function crossings(samples: Float32Array): number {
   return (count / 2 / samples.length) * SOUND_RATE;
 }
 
+type Layers = [[Float32Array, Float32Array], [Float32Array, Float32Array]];
+/** 波形の計算は 1 種類で 0.1 秒を超えるので、1 回だけ作って使い回す */
+const rendered = new Map<string, Layers>();
+function layersOf(sound: string): Layers {
+  const made = rendered.get(sound) ?? (renderAmbientSound(sound) as Layers);
+  rendered.set(sound, made);
+  return made;
+}
+
 describe('環境音の波形（ar360-ambient-sound.md の R2・R3）', () => {
   it.each(SOUNDS)('%s は、立体音響の音（0.45）より小さく、聞こえる大きさで作る', (sound) => {
-    const layers = renderAmbientSound(sound);
+    const layers = layersOf(sound);
     expect(layers.length).toBeGreaterThan(1);
     let total = 0;
     for (const channels of layers) {
@@ -46,7 +55,7 @@ describe('環境音の波形（ar360-ambient-sound.md の R2・R3）', () => {
   });
 
   it.each(SOUNDS)('%s は、くり返しの継ぎ目で波形が跳ばない', (sound) => {
-    for (const [layer, channels] of renderAmbientSound(sound).entries()) {
+    for (const [layer, channels] of layersOf(sound).entries()) {
       for (const samples of channels) {
         // 継ぎ目の段差が、途中にふつうにある段差（実効値の 3 倍まで）に収まる
         const steps = (samples as Float32Array).map((v, i) =>
@@ -63,14 +72,14 @@ describe('環境音の波形（ar360-ambient-sound.md の R2・R3）', () => {
   });
 
   it.each(SOUNDS)('%s は、長さの違う層を重ねて、同じくり返しに聞こえにくくする', (sound) => {
-    const seconds = renderAmbientSound(sound).map(([left]) => left.length / SOUND_RATE);
+    const seconds = layersOf(sound).map(([left]) => left.length / SOUND_RATE);
     expect(new Set(seconds).size).toBe(seconds.length);
     for (const s of seconds) expect(s).toBeGreaterThanOrEqual(7);
   });
 
   it('波は寄せて返す（大きい所と小さい所がある）。雨は同じ大きさで降り続ける', () => {
     const swing = (sound: string) => {
-      const [left] = renderAmbientSound(sound)[0] as [Float32Array, Float32Array];
+      const [left] = layersOf(sound)[0] as [Float32Array, Float32Array];
       const step = SOUND_RATE / 2;
       const parts = Array.from({ length: Math.floor(left.length / step) }, (_, i) =>
         rms(left, i * step, (i + 1) * step),
@@ -82,16 +91,13 @@ describe('環境音の波形（ar360-ambient-sound.md の R2・R3）', () => {
   });
 
   it('水の中・風は低く、雨は高い', () => {
-    const pitch = (sound: string) =>
-      crossings((renderAmbientSound(sound)[0] as [Float32Array, Float32Array])[0]);
+    const pitch = (sound: string) => crossings(layersOf(sound)[0][0]);
     expect(pitch('underwater')).toBeLessThan(400);
     expect(pitch('wind')).toBeLessThan(900);
     expect(pitch('rain')).toBeGreaterThan(1500);
   });
 
   // ambient-sound-kinds.md の R2
-  const layersOf = (sound: string) =>
-    renderAmbientSound(sound) as [[Float32Array, Float32Array], [Float32Array, Float32Array]];
   /** 0.05 秒ごとの大きさ（左右を合わせる） */
   const loudness = ([left, right]: [Float32Array, Float32Array]) => {
     const step = Math.round(SOUND_RATE * 0.05);
@@ -205,8 +211,9 @@ describe('環境音の波形（ar360-ambient-sound.md の R2・R3）', () => {
       );
     const known = SOUNDS.filter((sound) => !tunes.includes(sound)).map(heard);
     for (const tune of tunes) {
-      expect(heard(tune)).toBeGreaterThan(Math.min(...known));
-      expect(heard(tune)).toBeLessThan(Math.max(...known));
+      const loud = heard(tune);
+      expect(loud).toBeGreaterThan(Math.min(...known));
+      expect(loud).toBeLessThan(Math.max(...known));
     }
   });
 
@@ -230,10 +237,11 @@ describe('環境音の波形（ar360-ambient-sound.md の R2・R3）', () => {
 
   it('オルゴールは、ヘ長調の澄んだ高い音が、途切れずに続く', () => {
     const [, tune] = layersOf('musicbox');
+    const both = mix(tune);
     const F_MAJOR = [5, 7, 9, 10, 0, 2, 4];
     const heard = new Set<number>();
     for (let beat = 0; beat < 48; beat++) {
-      const note = loudestNote(mix(tune), beat * 0.5 + 0.02, 0.4);
+      const note = loudestNote(both, beat * 0.5 + 0.02, 0.4);
       expect(F_MAJOR).toContain(note % 12);
       heard.add(note);
     }
