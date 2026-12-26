@@ -51,9 +51,9 @@ const DATE = new RegExp(
   ].join('|'),
   'g',
 );
-/** 日付のすぐ後の曜日。「（日本時間）」「（土日のみ）」は曜日とみなさない */
+/** 日付のすぐ後の曜日。「（日本時間）」「（土日のみ）」は曜日とみなさない。「（月休）」は定休日かもしれないので、読み飛ばして曜日は見ない */
 const WEEKDAY =
-  /^(?: ?\( ?([日月火水木金土])(?:曜日?)?(?:[ ・/,、]?(?:祝日?|振休)|[ ・/,、]休日?)? ?\)|([日月火水木金土])曜日?)/;
+  /^(?: ?\( ?([日月火水木金土])(?:曜日?)?(?:[ ・/,、]?(?:祝日?|振休)|[ ・/,、]休日?)? ?\)| ?\( ?[日月火水木金土](?:曜日?)?休日? ?\)|([日月火水木金土])曜日?)/;
 const TIME = '(?:午前|午後|AM|PM)? ?\\d{1,2}(?::\\d{2}|時(?:\\d{1,2}分|半)?) ?(?:AM|PM)?';
 /** 前の日付との間がこれだけなら、期間の終わり。「から、」の先は、別の日付（休み・締切）のことが多い */
 const RANGE = new RegExp(`^ ?(?:${TIME})? ?(?:[〜~\\-–—]|から|より)\\s*$`, 'i');
@@ -284,22 +284,25 @@ export function dateNotes(source: string, now: number, years: number[] = []): st
   const all = readWritten(text);
   const today = todayOf(now);
   const vague = isVague(all, restOf(text, all));
-  const dated = all.some((written) => written.year !== null);
-  const notes = resolve(all, today).flatMap(([day], i) => {
+  const textYears = all.flatMap(({ year }) => (year === null ? [] : [year]));
+  // 昔の日付と並べた文では、今回の催しがいつかは分からない。近ごろの日付なら、1 年後の同じ日とは比べない
+  const old = Math.max(...textYears) <= partsOf(today).year - 2;
+  const notes = resolve(all, today).flatMap(([read], i) => {
     const written = all[i] as Written;
-    const { year, month, date, weekday } = written;
+    const { year, month, date } = written;
+    let day = read;
     if (vague && year === null && exists(LEAP_YEAR, month, date)) return [];
-    if (year === null || written.loose) {
+    // 始まりに年が書いてある期間の終わりは、その年から決まる
+    const start = written.ranged ? all[i - 1] : undefined;
+    const settled = start !== undefined && start.year !== null && !start.loose;
+    if ((year === null || written.loose) && !fits(day, written)) {
       // 同じ文の年とは別の年の日付（ほかの文にある年・昔の開店の日と並べた今回の日）かもしれない
       const onPage = daysIn(years, written);
-      const near = dated ? nearToday(written, today) : [];
-      const others = [...onPage, ...near];
-      if (weekday !== undefined && others.some((other) => fits(other, written))) return [];
-      // うるう年の「2月29日」。始まりに年が書いてある期間の終わりは、その年から決まる
-      const start = all[i - 1];
-      const settled = written.ranged && start?.year !== null && start?.loose === false;
-      const exist = onPage.length > 0 || near.some((other) => other <= today + YEAR_DAYS);
-      if (day === undefined && !settled && exist) return [];
+      const near = textYears.length > 0 && !settled ? nearToday(written, today) : [];
+      const others = [...onPage, ...(old ? near : near.slice(0, 1))];
+      if (written.weekday !== undefined && others.some((other) => fits(other, written))) return [];
+      // うるう年の「2月29日」
+      if (!settled) day ??= others.find((other) => onPage.length > 0 || other <= today + YEAR_DAYS);
     }
     if (day === undefined) {
       return [`${year === null ? '' : `${year}年`}${month}月${date}日という日付はありません`];
