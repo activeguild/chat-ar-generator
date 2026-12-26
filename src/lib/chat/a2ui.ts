@@ -7,6 +7,7 @@ import { sampleMotion } from '../ar/motionSamples';
 import { patternSampleImage, samplePattern } from '../ar/patternSamples';
 import { photoFrameSampleImage, samplePhotoFrame } from '../ar/photoFrameSamples';
 import { presetSampleImage, samplePreset } from '../ar/presetSamples';
+import { sampleSeason, seasonSampleImage, seasonSettings } from '../ar/seasonSamples';
 import { sampleShape, shapeSampleImage } from '../ar/shapeSamples';
 import { sampleSound, sampleTapSound } from '../ar/soundSamples';
 import { sampleTap } from '../ar/tapSamples';
@@ -25,7 +26,7 @@ export const SAMPLE_CHOICES_CATALOG_ID =
 
 const sceneIds: readonly string[] = SCENE_IDS;
 
-/** 選択肢の値が指す見本の画像（型・景色・置く物の形・周囲の演出・LP の背景の模様・写真の枠・並べ方・LP の部品）。無ければ undefined */
+/** 選択肢の値が指す見本の画像（型・景色・置く物の形・周囲の演出・LP の背景の模様・写真の枠・並べ方・季節・行事・LP の部品）。無ければ undefined */
 function sampleImage(value: string): string | undefined {
   const preset = samplePreset(value);
   if (preset !== undefined) return presetSampleImage(preset);
@@ -40,6 +41,8 @@ function sampleImage(value: string): string | undefined {
   if (frame !== undefined) return photoFrameSampleImage(frame);
   const layout = sampleLayout(value);
   if (layout !== undefined) return layoutSampleImage(layout);
+  const season = sampleSeason(value);
+  if (season !== undefined) return seasonSampleImage(season);
   const part = sampleLpPart(value);
   return part === undefined ? undefined : lpPartSampleImage(part);
 }
@@ -56,7 +59,7 @@ function sampleLook(value: string): LookSample | undefined {
   return theme && { ...theme.look, background: themeBackground(theme) };
 }
 
-/** 見本を付ける選択肢（値が型・景色・形・周囲の演出・模様・写真の枠・並べ方・LP の部品・見た目のセット・揺れ方・登場のしかた・LP の見出しの飾りと開始ボタンの動き・押したときの演出・環境音・押したときの音を指す・色が付いている）があるか（docs/specs/preset-choice-samples.md・look-choice-samples.md・scene-choice-samples.md・shape-choice-samples.md・ambient-choice-samples.md・pattern-choice-samples.md・photo-frame-choice-samples.md・layout-choice-samples.md・lp-part-choice-samples.md・motion-choice-samples.md・entrance-choice-samples.md・lp-accent-choice-samples.md・tap-choice-samples.md・sound-choice-samples.md・tap-sound-choice-samples.md・color-choice-samples.md の R1） */
+/** 見本を付ける選択肢（値が型・景色・形・周囲の演出・模様・写真の枠・並べ方・季節・行事・LP の部品・見た目のセット・揺れ方・登場のしかた・LP の見出しの飾りと開始ボタンの動き・押したときの演出・環境音・押したときの音を指す・色が付いている）があるか（docs/specs/preset-choice-samples.md・look-choice-samples.md・scene-choice-samples.md・shape-choice-samples.md・ambient-choice-samples.md・pattern-choice-samples.md・photo-frame-choice-samples.md・layout-choice-samples.md・season-choice-samples.md・lp-part-choice-samples.md・motion-choice-samples.md・entrance-choice-samples.md・lp-accent-choice-samples.md・tap-choice-samples.md・sound-choice-samples.md・tap-sound-choice-samples.md・color-choice-samples.md の R1） */
 const offersSamples = (options: QuestionOption[]) =>
   options.some(
     (o) =>
@@ -140,7 +143,7 @@ function shapeChoices(
   };
 }
 
-/** 見本を見て選ぶ質問の選択肢。型・景色・形・周囲の演出・模様・写真の枠・並べ方・LP の部品の選択肢に見本の画像を、見た目のセットの選択肢にその見た目を、揺れ方・登場のしかた・LP の見出しの飾りと開始ボタンの動き・押したときの演出の選択肢に見本を描くための値を、環境音・押したときの音の選択肢に聞くための値を付ける（色はそのまま渡る） */
+/** 見本を見て選ぶ質問の選択肢。型・景色・形・周囲の演出・模様・写真の枠・並べ方・季節・行事・LP の部品の選択肢に見本の画像を（360 度の季節・行事には物の色の帯も）、見た目のセットの選択肢にその見た目を、揺れ方・登場のしかた・LP の見出しの飾りと開始ボタンの動き・押したときの演出の選択肢に見本を描くための値を、環境音・押したときの音の選択肢に聞くための値を付ける（色はそのまま渡る） */
 function sampleChoices({ options, multiple }: Question): Component {
   return {
     id: 'choices',
@@ -152,9 +155,12 @@ function sampleChoices({ options, multiple }: Question): Component {
       const sound = sampleSound(o.value);
       const tapSound = sampleTapSound(o.value);
       const tap = sampleTap(o.value);
+      const season = sampleSeason(o.value);
       return {
         ...o,
         ...(image && { image }),
+        // 画像トラッキングは、色の変わる部品が無いことがあるので出さない
+        ...(season && !season.parts && { colors: [...season.season.colors] }),
         ...(look && { look }),
         ...(motion && { motion }),
         // 同じ spin でも見え方が違うので、前置きの付いた値で動きを決める
@@ -351,7 +357,7 @@ function formatPart(
 }
 
 /**
- * 見本を見て選んだ型・景色・形・周囲の演出・模様・写真の枠・並べ方・LP の部品・揺れ方・登場のしかた・LP の見出しの飾りと開始ボタンの動き・押したときの演出・環境音・押したときの音・見た目・色を Claude に伝える文（見本の無い選択肢だけなら空）。
+ * 見本を見て選んだ型・景色・形・周囲の演出・模様・写真の枠・並べ方・季節・行事・LP の部品・揺れ方・登場のしかた・LP の見出しの飾りと開始ボタンの動き・押したときの演出・環境音・押したときの音・見た目・色を Claude に伝える文（見本の無い選択肢だけなら空）。
  * Claude の書いた選択肢の文とずれていても、選んだ見本のとおりに書き出させる
  */
 export function sampleAnswerNote(options: QuestionOption[], choices: string[]): string {
@@ -363,6 +369,7 @@ export function sampleAnswerNote(options: QuestionOption[], choices: string[]): 
     patternNote(choices) +
     photoFrameNote(choices) +
     layoutNote(choices) +
+    seasonNote(choices) +
     lpPartNote(choices) +
     motionNote(choices) +
     entranceNote(choices) +
@@ -446,6 +453,12 @@ function layoutNote(choices: string[]): string {
   const layouts = choices.map(sampleLayout).filter((layout) => layout !== undefined);
   if (layouts.length === 0) return '';
   return `\n（選んだ見本の並べ方の layout.type: ${layouts.join('、')}。ユーザーはこの並べ方の見本の絵を見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の物の数・形・色・高さ・距離・広がりは例なので、この絵に合わせて置く物・景色・LP を変えない。layout.type の値はユーザーに見せない）`;
+}
+
+function seasonNote(choices: string[]): string {
+  const [picked] = choices.flatMap((value) => sampleSeason(value) ?? []);
+  if (picked === undefined) return '';
+  return `\n（選んだ見本の季節・行事のセット: ${JSON.stringify(seasonSettings(picked))}。ユーザーはこのセットの見本の絵を見て選んだので、選択肢の文よりこの値を優先し、「季節・行事のセット」の当て方のとおりに書き出す。環境音も流れることは、質問の画面で伝えてある。自由に書いた直しがあれば、そこだけは書かれたとおりにする。値と色コードはユーザーに見せない）`;
 }
 
 function lpPartNote(choices: string[]): string {

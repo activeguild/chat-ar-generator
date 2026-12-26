@@ -27,6 +27,7 @@ import { tellLayoutMove } from './layoutMove';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished, publishedChanges } from './published';
 import { readFirst } from './readFirst';
+import { refuseSeason, tellSeason } from './seasonNotice';
 import { setConfig } from './setConfig';
 import { isStartMessage, makesFromIdea, missedStart, REFUSAL_MESSAGE, startTexts } from './start';
 import {
@@ -561,7 +562,13 @@ export async function runTurn(
           refuse(questionId === null ? BAD_QUESTION : '1 回の返答で出せる質問は 1 つだけです。');
           continue;
         }
-        const question = tellLayoutMove(parsed, record.config);
+        const mismatch = refuseSeason(parsed, record.config);
+        if (mismatch !== null) {
+          refuse(mismatch);
+          continue;
+        }
+        // 並べ方の断りは質問の文の終わりで見分けるので、最後に足す（layoutMove.ts）
+        const question = tellLayoutMove(tellSeason(parsed, record.config), record.config);
         questionId = question.id;
         declined = false;
         record.pendingQuestion = question;
