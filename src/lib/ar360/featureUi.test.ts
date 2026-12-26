@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
+import { editHistory, startHistory } from '../ui/editHistory';
 import type { Ar360Config } from './config';
 import { draftErrors } from './editing';
 import { choosesUnusable, settleUi } from './featureUi';
@@ -110,6 +111,32 @@ describe('settleUi（docs/specs/editor-feature-off.md）', () => {
     const none = on(past.at(-1) as Ar360Config, {}, { counter: 'none' });
     const last = changes([...past, none], { findGame: false }, { findGame: true }).at(-1);
     expect(last?.ui.counter).toBe('none');
+  });
+
+  it('R3: 見つけるゲームとクリアの音の両方が戻ると、3 つとも元に戻る', () => {
+    const start = configOf(
+      { findGame: true, clearSound: 'fanfare' },
+      { sound: 'top', counter: 'top', reticle: true },
+    );
+    const past = changes([start], { findGame: false });
+    expect(past.at(-1)?.ui).toEqual(editConfig.ui);
+    expect(changes(past, { findGame: true }).at(-1)).toEqual(start);
+  });
+
+  it.each([
+    [99, 'top'],
+    [100, 'none'],
+  ])('R3: OFF にした後に %i 回直してから ON に戻すと、見つけた数は %s', (count, expected) => {
+    let history = startHistory(configOf({ findGame: true }, { counter: 'top' }), null);
+    const edit = (next: (now: Ar360Config) => Ar360Config) => {
+      const steps = [...history.past, history.present].map((s) => s.config as Ar360Config);
+      const config = settleUi(steps, next(steps.at(-1) as Ar360Config));
+      history = editHistory(history, { type: 'change', config, at: 0, separate: true });
+    };
+    edit((now) => on(now, { findGame: false }));
+    for (let i = 0; i < count; i += 1) edit((now) => ({ ...now, title: `${i}` }));
+    edit((now) => on(now, { findGame: true }));
+    expect((history.present.config as Ar360Config).ui.counter).toBe(expected);
   });
 
   it('R5: 音が無いのに出してある音のボタンは、音に関わらない切り替えで変えない', () => {

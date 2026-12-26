@@ -2066,6 +2066,7 @@ describe('projectService（画像トラッキング）', () => {
       'open-on-phone.js',
       'part-appear.js',
       'part-info.js',
+      'part-shadow.js',
       'pick-up.js',
       'qrcode.js',
       'target.json',

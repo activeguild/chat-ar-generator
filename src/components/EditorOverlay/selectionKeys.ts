@@ -1,8 +1,9 @@
 import { type ArConfig, isImageTracking } from '../../lib/ar/config';
-import type { LpBlock } from '../../lib/ar360/config';
+import type { Ar360Config, LpBlock } from '../../lib/ar360/config';
 import {
   duplicateBlock,
   duplicateObject,
+  nudgeObject,
   removeBlock,
   removeObject,
 } from '../../lib/ar360/editing';
@@ -32,6 +33,47 @@ export function selectionKey(event: EditKey): 'remove' | 'duplicate' | null {
   if (event.ctrlKey && event.metaKey) return null;
   if (event.ctrlKey || event.metaKey) return event.key.toLowerCase() === 'd' ? 'duplicate' : null;
   return event.key === 'Delete' || event.key === 'Backspace' ? 'remove' : null;
+}
+
+/** 選んだ物を動かす向き。left〜down は画面の左右・奥・手前、raise・lower は高さ */
+export type Nudge = 'left' | 'right' | 'up' | 'down' | 'raise' | 'lower';
+
+const ARROWS: Partial<Record<string, Nudge>> = {
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+};
+
+/** 選んだ物を少しずつ動かすキーか（矢印キー。Shift＋↑↓ は高さ） */
+export function nudgeKey(event: EditKey): Nudge | null {
+  if (isConverting(event) || event.ctrlKey || event.metaKey || event.altKey) return null;
+  const nudge = ARROWS[event.key] ?? null;
+  if (!event.shiftKey) return nudge;
+  if (nudge === 'up') return 'raise';
+  return nudge === 'down' ? 'lower' : null;
+}
+
+// 見ている向き（facing。手前から見るのが 0 で、右へ 90 度回るごとに 1）で、画面の右にあたる床の向き
+const RIGHT = [
+  { axis: 'x', sign: 1 },
+  { axis: 'z', sign: -1 },
+  { axis: 'x', sign: -1 },
+  { axis: 'z', sign: 1 },
+] as const;
+const TURNS = { right: 0, up: 1, left: 2, down: 3 };
+
+/** 選んだ物を、見ている向きに合わせて動かした後の設定（docs/specs/editor-arrow-keys.md の R1〜R3） */
+export function nudgeSelected(
+  config: Ar360Config,
+  index: number,
+  nudge: Nudge,
+  facing: number,
+): Ar360Config {
+  if (nudge === 'raise') return nudgeObject(config, index, 'y', 1);
+  if (nudge === 'lower') return nudgeObject(config, index, 'y', -1);
+  const { axis, sign } = RIGHT[(facing + TURNS[nudge]) % 4] as (typeof RIGHT)[number];
+  return nudgeObject(config, index, axis, sign);
 }
 
 /** 文字を打つ欄・選択欄の中か。中央のページ（別の window）の要素も受けるので、instanceof では見分けない */

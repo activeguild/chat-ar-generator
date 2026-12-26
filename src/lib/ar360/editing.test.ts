@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { editConfig } from '../../../test/editConfig';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { type Ar360Config, parseAr360Config } from './config';
 import {
@@ -15,6 +16,7 @@ import {
   moveObject,
   newBlock,
   normalizeAngle,
+  nudgeObject,
   objectPosition,
   placeObjectAt,
   previewConfig,
@@ -864,6 +866,111 @@ describe('並べ方の距離の欄が空のときの位置', () => {
       expect(twice.objects[4]?.azimuth).not.toBe(twice.objects[5]?.azimuth);
     },
   );
+});
+
+describe('nudgeObject（editor-arrow-keys.md の R1・R3・R4）', () => {
+  const at = (x: number, y: number, z: number) => placeObjectAt(editConfig, 0, { x, y, z });
+  const position = (config: Ar360Config) => objectPosition(config, 0);
+
+  it('選んだ向きにだけ 0.1 m 動く', () => {
+    const from = at(0, 0, -5);
+    expect(position(nudgeObject(from, 0, 'x', 1))).toEqual({ x: 0.1, y: 0, z: -5 });
+    expect(position(nudgeObject(from, 0, 'z', -1))).toEqual({ x: 0, y: 0, z: -5.1 });
+    expect(position(nudgeObject(from, 0, 'y', -1))).toEqual({ x: 0, y: -0.1, z: -5 });
+  });
+
+  it('範囲の端では、同じ設定を返す', () => {
+    const top = at(0, 5, -20);
+    expect(nudgeObject(top, 0, 'y', 1)).toBe(top);
+    expect(nudgeObject(top, 0, 'z', -1)).toBe(top);
+    expect(position(nudgeObject(top, 0, 'z', 1))).toEqual({ x: 0, y: 5, z: -19.9 });
+    const near = at(0, 0, -1);
+    expect(nudgeObject(near, 0, 'z', 1)).toBe(near);
+    // 斜めの端でも、円に沿って滑らない
+    const corner = at(6.7, 0, -18.9);
+    expect(nudgeObject(corner, 0, 'x', 1)).toBe(corner);
+    expect(nudgeObject(corner, 0, 'z', -1)).toBe(corner);
+    expect(position(nudgeObject(corner, 0, 'x', -1))).toEqual({ x: 6.6, y: 0, z: -18.9 });
+    // 正面の端では、横へは動ける
+    expect(position(nudgeObject(at(0, 0, -20), 0, 'x', 1))).toEqual({ x: 0.1, y: 0, z: -20 });
+  });
+
+  it('端の近くで押し続けても、円に沿って滑り続けない（R4）', () => {
+    const slides: number[] = [];
+    for (let degree = 0; degree < 360; degree += 3) {
+      const rad = (degree * Math.PI) / 180;
+      for (const axis of ['x', 'z'] as const) {
+        const other = axis === 'x' ? 'z' : 'x';
+        let config = at(Math.sin(rad) * 20, 0, Math.cos(rad) * 20);
+        const start = position(config);
+        for (let i = 0; i < 40; i += 1) config = nudgeObject(config, 0, axis, 1);
+        slides.push(Math.abs(position(config)[other] - start[other]));
+      }
+    }
+    expect(Math.max(...slides)).toBeLessThan(0.25);
+  });
+
+  it('高さだけを動かすときは、方角と距離を変えない（R3）', () => {
+    const [first, ...rest] = editConfig.objects;
+    const placed = { ...first, azimuth: 184.1, distance: 19.3, height: 0 } as typeof first;
+    const config = {
+      ...editConfig,
+      layout: { type: 'manual' },
+      objects: [placed, ...rest.map((o) => ({ ...o, azimuth: 0, distance: 5 }))],
+    } as Ar360Config;
+    expect(nudgeObject(config, 0, 'y', 1).objects[0]).toEqual({ ...placed, height: 0.1 });
+  });
+
+  it.each([
+    [0.25, -1, 0.2],
+    [-0.25, -1, -0.3],
+    [0.95, -1, 0.9],
+    [4.96, 1, 5],
+    [-1.98, -1, -2],
+  ])('高さが半端な %d でも、押した向き（%d）へ動く（R3）', (height, sign, expected) => {
+    const from = at(0, 0, -5);
+    const objects = from.objects.map((o) => ({ ...o, height }));
+    expect(nudgeObject({ ...from, objects }, 0, 'y', sign).objects[0]?.height).toBeCloseTo(
+      expected,
+    );
+  });
+
+  it('方角と距離に丸めても、どこからでも 1 回ごとに動き、横にずれない（決定 5）', () => {
+    const stops: string[] = [];
+    let drift = 0;
+    for (let x = -13; x <= 13; x += 2.6) {
+      for (let z = -13; z <= 13; z += 2.6) {
+        for (const [axis, sign] of [
+          ['x', 1],
+          ['x', -1],
+          ['z', 1],
+          ['z', -1],
+        ] as const) {
+          const other = axis === 'x' ? 'z' : 'x';
+          let config = at(x, 0, z);
+          const start = position(config);
+          for (let i = 0; i < 12; i += 1) {
+            const before = position(config);
+            config = nudgeObject(config, 0, axis, sign);
+            const after = position(config);
+            const near = Math.hypot(before[axis] + sign * 0.2, before[other]) <= 1.2;
+            if (!near && (after[axis] - before[axis]) * sign < 0.05)
+              stops.push(JSON.stringify(before));
+            if (!near) drift = Math.max(drift, Math.abs(after[other] - start[other]));
+          }
+        }
+      }
+    }
+    expect(stops).toEqual([]);
+    expect(drift).toBeLessThan(0.15);
+  });
+
+  it('並べ方が型なら「個別に指定」になり、ほかの物は動かない', () => {
+    const ring = { ...editConfig, layout: { type: 'ring', distance: 4 } } as Ar360Config;
+    const next = nudgeObject(ring, 0, 'x', 1);
+    expect(next.layout).toEqual({ type: 'manual' });
+    expect(objectPosition(next, 1)).toEqual(objectPosition(ring, 1));
+  });
 });
 
 describe('normalizeAngle / transformObject', () => {

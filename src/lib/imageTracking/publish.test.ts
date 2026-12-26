@@ -41,6 +41,7 @@ beforeEach(async () => {
     'open-on-phone.js',
     'part-appear.js',
     'part-info.js',
+    'part-shadow.js',
     'pick-up.js',
   ];
   for (const name of ['image-tracking.css', 'ar360.css', ...scripts]) {
@@ -101,6 +102,7 @@ describe('publishImageTracking', () => {
       'open-on-phone.js',
       'part-appear.js',
       'part-info.js',
+      'part-shadow.js',
       'pick-up.js',
       'qrcode.js',
       'shapes.js',
