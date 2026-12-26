@@ -59,18 +59,15 @@ function post(
 const from = (message: object) => ({ source: 'ar360-editor', ...message });
 /** 3D ビューへ送った状態 */
 function sentStates(spy: ReturnType<typeof vi.fn>) {
-  return spy.mock.calls.map(([message, origin, source]) => {
+  return spy.mock.calls.map(([message, origin]) => {
     expect(origin).toBe(window.location.origin);
-    expect(source).toBe(window);
     expect(message).toMatchObject({ source: 'ar360-editor-host', type: 'state' });
     return (message as { state: Record<string, unknown> }).state;
   });
 }
 function spyFrame() {
   const spy = vi.fn();
-  const view = frame().contentWindow as Window;
-  vi.spyOn(view, 'postMessage').mockImplementation(spy);
-  view.addEventListener('message', ({ data, origin, source }) => spy(data, origin, source));
+  vi.spyOn(frame().contentWindow as Window, 'postMessage').mockImplementation(spy);
   return spy;
 }
 

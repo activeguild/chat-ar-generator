@@ -98,13 +98,9 @@ export function SceneView({ projectId, config, revision, selection, onSelect, on
   const stateJson = JSON.stringify(state);
   useEffect(() => {
     if (view !== 'grid' || !ready) return;
-    // postMessage で並べると、描画が重い端末では後回しになり、矢印キーを押し続けている間、物が止まって見える
-    frame.current?.contentWindow?.dispatchEvent(
-      new MessageEvent('message', {
-        data: { source: 'ar360-editor-host', type: 'state', state: JSON.parse(stateJson) },
-        origin: window.location.origin,
-        source: window,
-      }),
+    frame.current?.contentWindow?.postMessage(
+      { source: 'ar360-editor-host', type: 'state', state: JSON.parse(stateJson) },
+      window.location.origin,
     );
   }, [view, ready, stateJson]);
 

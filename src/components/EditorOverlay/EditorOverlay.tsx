@@ -24,7 +24,6 @@ import {
   type EditHistory,
   editHistory,
   historyKey,
-  type Snapshot,
   startHistory,
 } from '../../lib/ui/editHistory';
 import { ignoreHeldKey } from '../../lib/ui/heldKey';
@@ -184,7 +183,9 @@ export function EditorOverlay({
    */
   const touched = useRef<'list' | 'middle' | 'waiting' | null>(null);
   /** 3D ビュー（グリッド）が知らせてきた、見ている向き。物をドラッグしている間は null */
-  const facing = useRef<{ page: Window; turn: number | null; order: number } | null>(null);
+  const facing = useRef<{ page: Window; turn: number } | null>(null);
+  /** 矢印キーの 1 回が、まだ message に並んでいるか */
+  const queued = useRef(false);
   /** 直す前の中央のページ。直して組み直したか・そこにフォーカスがあったかを見る */
   const pageBefore = useRef<ReturnType<typeof middlePage>>(null);
   const keepsFocus = useRef(false);
@@ -239,23 +240,18 @@ export function EditorOverlay({
     focusSelectedRow(list.current as HTMLElement, focused.dataset.action ?? '');
     touched.current = last;
   };
-  /** 矢印キーで動かす向きの基準（docs/specs/editor-arrow-keys.md）。動かせないときは null */
-  const nudgeTurn = () => {
-    if (scene?.kind !== 'object') return null;
-    const page = findFrame(columns.current)?.contentWindow;
-    return facing.current?.page === page ? (facing.current?.turn ?? null) : null;
-  };
+  /** 選んだ物を矢印キーで動かす（docs/specs/editor-arrow-keys.md）。動かせる間だけ、中央のページが見ている向きを知らせてくる */
+  const canNudge = () =>
+    scene?.kind === 'object' &&
+    facing.current !== null &&
+    facing.current.page === findFrame(columns.current)?.contentWindow;
   const nudge = (to: Nudge) => {
-    const turn = nudgeTurn();
-    if (!editable || turn === null) return;
-    pageBefore.current = middlePage(columns.current);
-    // 3D ビューで選んだ・動かした分がまだ描かれていなくても、その続きから動かす
-    const move = ({ config, selection }: Snapshot<Selection>) =>
-      selection.scene?.kind === 'object'
-        ? nudgeSelected(config as Ar360Config, selection.scene.index, to, turn)
-        : config;
-    // 3D ビューにすぐ映す
-    flushSync(() => dispatch({ type: 'change', config: move, at: performance.now() }));
+    queued.current = false;
+    if (!editable || !canNudge()) return;
+    const { index } = scene as Extract<SceneSelection, { kind: 'object' }>;
+    const next = nudgeSelected(draft as Ar360Config, index, to, facing.current?.turn as number);
+    // 続けて押したキーが、描き直す前の設定から動かさないようにする
+    flushSync(() => change(next));
   };
   // 中央のページで離した・打った直後のキーは、その知らせ（message）を追い越すことがある。先に送られた知らせの後ろに並べる
   const inOrder = (order: Order, inFrame: boolean) => {
@@ -265,15 +261,18 @@ export function EditorOverlay({
   const run = (order: Order) => ('nudge' in order ? nudge(order.nudge) : step(order.type));
   const onSelectionKey = (event: KeyboardEvent, inFrame: boolean) => {
     const type = selectionKey(event);
-    const to = nudgeTurn() === null ? null : nudgeKey(event);
+    const to = canNudge() ? nudgeKey(event) : null;
     if ((type === null && to === null) || !wide || hidden) return;
     // アップロードを待つ間は、どこを触ってもほかの操作はできない
     if ((touched.current === null && !uploading) || isTyping(event.target)) return;
     // 消せない・複製できないときも、ブラウザのブックマークの画面を開かせない。矢印キーで一覧をスクロールさせない
     event.preventDefault();
     if (uploading || asking) return;
-    // 押し続けた分は並べない。描画が重いと message が後回しになって溜まり、離した後にまとめて動く
-    if (to !== null) inOrder({ nudge: to }, inFrame && !event.repeat);
+    // 押し続けた分は、前の 1 回が済むまで足さない。描画が重いと message が溜まり、キーを離した後にまとめて動く
+    if (to !== null && !(event.repeat && queued.current)) {
+      queued.current = inFrame;
+      inOrder({ nudge: to }, inFrame);
+    }
     if (type === null || event.repeat) return;
     // 押した物は選ばれていないので、選んだままの別の物を消さない
     if (type === 'remove' && touched.current === 'waiting') return;
@@ -363,11 +362,7 @@ export function EditorOverlay({
       }
       if (source !== frame?.contentWindow) return;
       if (data?.type === 'facing') {
-        // ドラッグの始まり（null）はその場で届き、並んでいた前の知らせを追い越す。古い方で上書きしない
-        const last = facing.current;
-        if (last?.page !== source || data.order > last.order) {
-          facing.current = { page: source as Window, turn: data.turn, order: data.order };
-        }
+        facing.current = data.turn === null ? null : { page: source as Window, turn: data.turn };
       }
       (source as Window).addEventListener('keydown', onFrameKey, true);
       (source as Window).addEventListener('pointerdown', onFrameTouch, true);

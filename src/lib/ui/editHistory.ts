@@ -26,13 +26,7 @@ export type EditHistory<S> = {
 export type EditAction<S> =
   /** at は直した時刻（performance.now()） */
   /** separate なら、続けて直しても前後とまとめず、必ず 1 回分にする（まとめて変えるボタンなど） */
-  /** 続けて届く分（押し続けたキーなど）は、描き直しを待たずに重ねられるよう、いまの内容から作る関数で渡す */
-  | {
-      type: 'change';
-      config: ArConfig | ((present: Snapshot<S>) => ArConfig);
-      at: number;
-      separate?: boolean;
-    }
+  | { type: 'change'; config: ArConfig; at: number; separate?: boolean }
   | { type: 'select'; selection: S }
   /** いまの設定と選択から、次の設定と選択を作る（キーで消す・複製する）。必ず 1 回分にする。null なら何もしない */
   | { type: 'edit'; edit: (present: Snapshot<S>) => Snapshot<S> | null }
@@ -134,10 +128,9 @@ export const canRedo = (history: EditHistory<unknown>) => history.future.length 
 
 function changed<S>(
   history: EditHistory<S>,
-  { config: given, at, separate = false }: Extract<EditAction<S>, { type: 'change' }>,
+  { config, at, separate = false }: Extract<EditAction<S>, { type: 'change' }>,
 ): EditHistory<S> {
   const { past, present, last } = history;
-  const config = typeof given === 'function' ? given(present) : given;
   const next = { config, selection: present.selection };
   if (sameConfig(config, present.config)) return { ...history, present: next };
   const place = separate ? null : changePlace(present.config, config);
