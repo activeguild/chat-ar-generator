@@ -2707,7 +2707,7 @@ export function startAr360(THREE, config) {
   const TRAIL_SPARKS = 110;
   // 花火と同じ粒では太い数珠に見えるので、小さい粒を細かく並べる
   const trail = particleSystem(1200, 0.6, 2.2, { order: -4, hot: true });
-  const shapes = createFireworks();
+  const shapes = createFireworks(Math.random, features.fireworkColors);
   /** 昇っている途中の花火。k は昇った割合（0〜1） */
   const rising = [];
   function launchFirework(dir, view) {

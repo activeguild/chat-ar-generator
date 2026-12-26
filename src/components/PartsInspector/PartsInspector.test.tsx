@@ -712,6 +712,22 @@ describe('PartsInspector', () => {
     expect(onUploadMedia).toHaveBeenCalledWith(mp3, 'audio');
   });
 
+  it('機能: 花火の色を選べ、打っている途中の誤りは欄に出る（firework-colors.md の R3・R6）', async () => {
+    render(<Harness initial={itConfig} selection={{ kind: 'section', section: 'features' }} />);
+    await userEvent.click(screen.getByLabelText('花火'));
+    await userEvent.selectOptions(screen.getByLabelText('花火の色'), '色を選ぶ');
+    expect(latest.features).toMatchObject({
+      fireworks: true,
+      fireworkColors: ['#E60012', '#FFFFFF'],
+    });
+    expect(
+      screen.getByText(/見えにくくなります。中央の「再生」で確かめられます$/),
+    ).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('花火の色 2'), '{Backspace}');
+    expect(screen.getByLabelText('花火の色 1')).toHaveAttribute('aria-invalid', 'false');
+    expect(screen.getByLabelText('花火の色 2')).toHaveAttribute('aria-invalid', 'true');
+  });
+
   it('機能: 花火と周囲の演出を直せる', async () => {
     render(<Harness initial={itConfig} selection={{ kind: 'section', section: 'features' }} />);
     await userEvent.click(screen.getByLabelText('花火'));

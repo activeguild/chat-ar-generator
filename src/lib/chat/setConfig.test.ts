@@ -820,6 +820,30 @@ describe('setConfig（画像トラッキングの押したときの音。image-t
     expect(text).toContain('features.foundLight（sweep）は書かれていなかったので');
   });
 
+  it('花火の色も、省いた書き出しでは前の色を残して、7 色への戻し方と一緒に知らせる（firework-colors.md の R7）', async () => {
+    const colors = { fireworks: true, fireworkColors: ['#E60012', '#FFFFFF'] };
+    const poster = { ...itConfig, features: { ...itConfig.features, ...colors } };
+    const sky = { ...editConfig, features: { ...editConfig.features, ...colors } };
+    const { fireworkColors: _poster, ...posterFeatures } = poster.features;
+    const { fireworkColors: _sky, ...skyFeatures } = sky.features;
+    const kept = await run(poster, { ...itConfig, features: posterFeatures });
+    expect(kept.config.features).toEqual(poster.features);
+    const record = { ...itRecord(), config: sky };
+    const { text } = await setConfig(
+      record,
+      SET_AR_CONFIG,
+      { ...editConfig, features: skyFeatures },
+      async () => {},
+    );
+    expect(record.config.features).toEqual(sky.features);
+    for (const told of [kept.text, text]) {
+      expect(told).toContain(
+        'features.fireworkColors（#E60012, #FFFFFF）は書かれていなかったので、前の値を残しました。',
+      );
+      expect(told).toContain('features.fireworkColors に [] を書いてください');
+    }
+  });
+
   it('前にも無ければ、音のボタンを断って理由を返す', async () => {
     const { text } = await run(itConfig, quiet);
     expect(text).toContain(

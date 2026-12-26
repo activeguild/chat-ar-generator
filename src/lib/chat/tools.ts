@@ -20,11 +20,13 @@ import {
   COMPARE_SHAPES,
   Color,
   ENTRANCES,
+  FIREWORK_COLORS_DESCRIPTION,
   LAYOUT_TYPES,
   LP_BUTTON_MOTIONS,
   LP_ENTRANCES,
   LP_HEADING_MARKS,
   LP_PATTERNS,
+  MAX_FIREWORK_COLORS,
   MAX_TOUR_SCENES,
   OBJECT_INFO_DESCRIPTION,
   OBJECT_MOTIONS,
@@ -381,6 +383,13 @@ const AMBIENT_SCHEMA = {
   required: ['type'],
 };
 
+const FIREWORK_COLORS_SCHEMA = {
+  type: 'array',
+  items: { type: 'string', description: '#RRGGBB' },
+  maxItems: MAX_FIREWORK_COLORS,
+  description: FIREWORK_COLORS_DESCRIPTION,
+};
+
 export const ASK_USER = 'ask_user';
 /** ask_user の入力が parseQuestion を通らなかったときに Claude へ返す文（2 つの経路で同じ） */
 export const BAD_QUESTION =
@@ -473,7 +482,7 @@ export const TOOLS: BetaTool[] = [
   {
     name: SET_AR_CONFIG,
     description:
-      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.findHint・features.clearScene・features.sceneTour・features.pickUp・features.autoLook・features.linkLine・features.ambientSound・features.tapSound・features.clearSound は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真に日付を入れるのをやめるときは ui.photoDate に false、写真に QR コードを入れるのをやめるときは ui.photoQr に false、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、クリアのカードのコードを消すときは features.completion.code に ""、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に、見つからないときのヒントをやめるときは features.findHint に false、全部見つけても景色を変えないときは features.clearScene に "none"、景色めぐりをやめるときは features.sceneTour に []、手に取って見るのをやめるときは features.pickUp に false、自動で見回すのをやめるときは features.autoLook に false、置いた物をつなぐ線をやめるときは features.linkLine に false、環境音を消すときは features.ambientSound に "none"、押したときの音を消すときは features.tapSound に "none"、クリアの音を消すときは features.clearSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame を引き継がない）。',
+      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.findHint・features.clearScene・features.sceneTour・features.pickUp・features.autoLook・features.linkLine・features.fireworkColors・features.ambientSound・features.tapSound・features.clearSound は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真に日付を入れるのをやめるときは ui.photoDate に false、写真に QR コードを入れるのをやめるときは ui.photoQr に false、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、クリアのカードのコードを消すときは features.completion.code に ""、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に、見つからないときのヒントをやめるときは features.findHint に false、全部見つけても景色を変えないときは features.clearScene に "none"、景色めぐりをやめるときは features.sceneTour に []、手に取って見るのをやめるときは features.pickUp に false、自動で見回すのをやめるときは features.autoLook に false、置いた物をつなぐ線をやめるときは features.linkLine に false、花火の色を 7 色に戻すときは features.fireworkColors に []、環境音を消すときは features.ambientSound に "none"、押したときの音を消すときは features.tapSound に "none"、クリアの音を消すときは features.clearSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame を引き継がない）。',
     input_schema: {
       type: 'object',
       properties: {
@@ -671,8 +680,9 @@ export const TOOLS: BetaTool[] = [
             fireworks: {
               type: 'boolean',
               description:
-                '空をタップすると花火、全部見つけると連発。光の筋が昇り、丸・輪・しだれ・ハート・星の形で順に開く（形・色は選べない）',
+                '空をタップすると花火、全部見つけると連発。光の筋が昇り、丸・輪・しだれ・ハート・星の形で順に開く（形は選べない）',
             },
+            fireworkColors: FIREWORK_COLORS_SCHEMA,
             walking: { type: 'boolean', description: '歩数（PC は W・S キー）で前後に移動' },
             ambient: AMBIENT_SCHEMA,
             completion: COMPLETION_SCHEMA,
@@ -845,8 +855,9 @@ export const TOOLS: BetaTool[] = [
             fireworks: {
               type: 'boolean',
               description:
-                '花火（画像を見つけたときに打ち上げ、見ている間は数秒ごとに上がる）。丸・輪・しだれ・ハート・星の形で順に開く（形・色は選べない）',
+                '花火（画像を見つけたときに打ち上げ、見ている間は数秒ごとに上がる）。丸・輪・しだれ・ハート・星の形で順に開く（形は選べない）',
             },
+            fireworkColors: FIREWORK_COLORS_SCHEMA,
             ambient: AMBIENT_SCHEMA,
             tap: {
               type: 'object',

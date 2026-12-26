@@ -1,5 +1,4 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { HEX_COLOR } from '../../lib/ar360/config';
 import { errorsFor } from '../../lib/ar360/editing';
 import { LP_IMAGE_LIMITS, withinLimits } from '../../lib/ar360/images';
 import {
@@ -26,12 +25,14 @@ import { Button } from '../Button/Button';
 import {
   CheckField,
   ColorField,
+  ColorListFields,
   FieldGroup,
   NumberField,
   SelectField,
   TextField,
 } from '../EditFields/EditFields';
 import { EntrancePicker } from '../EntrancePicker/EntrancePicker';
+import { FireworkFields } from '../FireworkFields/FireworkFields';
 import { FoldGroup } from '../FoldGroup/FoldGroup';
 import { IconButton } from '../IconButton/IconButton';
 import { type CutOut, ImagePicker } from '../ImagePicker/ImagePicker';
@@ -193,12 +194,11 @@ export function PartsInspector({
         <p className={styles.note}>
           光の後に、中身が出ます。中央の「再生」で確かめられます。色は開始ボタンの色です
         </p>
-        <CheckField
-          label="花火"
-          checked={config.features.fireworks}
-          onChange={(fireworks) =>
-            onChange({ ...config, features: { ...config.features, fireworks } })
-          }
+        <FireworkFields
+          features={config.features}
+          note="中央の「再生」で確かめられます"
+          errorsAt={errorsAt}
+          onChange={(patch) => onChange({ ...config, features: { ...config.features, ...patch } })}
         />
         <AmbientFields
           ambient={config.features.ambient}
@@ -839,47 +839,14 @@ function TapFields({
               「再生」を押すと 1
               回降ります。書き出したページでは、画像が見えている間に画面を押すと降ります
             </p>
-            {tap.colors.map((color, i) => (
-              <ColorField
-                // biome-ignore lint/suspicious/noArrayIndexKey: 同じ色を 2 つ置けるので、並び順のほかに区別するものが無い
-                key={i}
-                label={`タップの色 ${i + 1}`}
-                value={color}
-                errors={errorsAt(`features.tap.colors.${i}`)}
-                onChange={(value) =>
-                  onChange({ ...tap, colors: tap.colors.map((c, j) => (j === i ? value : c)) })
-                }
-                action={
-                  <IconButton
-                    variant="ghost"
-                    icon={Trash2}
-                    label={`タップの色 ${i + 1} を消す`}
-                    disabled={tap.colors.length <= 1}
-                    onClick={() =>
-                      onChange({ ...tap, colors: tap.colors.filter((_, j) => j !== i) })
-                    }
-                  />
-                }
-              />
-            ))}
-            <Button
-              variant="soft"
-              disabled={tap.colors.length >= MAX_TAP_COLORS}
-              onClick={() =>
-                onChange({
-                  ...tap,
-                  // 打っている途中の色を写すと直す欄が増えるので、最後の正しい色（無ければ既定の色）を写す
-                  colors: [
-                    ...tap.colors,
-                    tap.colors.findLast((c) => HEX_COLOR.test(c)) ??
-                      (TAP_DEFAULT_COLORS[tap.type][0] as string),
-                  ],
-                })
-              }
-            >
-              <Plus size={16} aria-hidden="true" />
-              タップの色を足す
-            </Button>
+            <ColorListFields
+              name="タップの色"
+              colors={tap.colors}
+              max={MAX_TAP_COLORS}
+              fallback={TAP_DEFAULT_COLORS[tap.type][0] as string}
+              errorsAt={(i) => errorsAt(`features.tap.colors.${i}`)}
+              onChange={(colors) => onChange({ ...tap, colors })}
+            />
           </div>
         )}
       </KeepHeight>
