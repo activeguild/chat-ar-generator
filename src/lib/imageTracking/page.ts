@@ -87,6 +87,7 @@ const NESTED_SCRIPTS = [
   'open-on-phone.js',
   'part-appear.js',
   'part-info.js',
+  'part-shadow.js',
   'pick-up.js',
   'press-sound.js',
   'scene-sound.js',

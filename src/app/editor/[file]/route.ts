@@ -27,6 +27,7 @@ const FILES: Record<string, string[]> = {
   'press-sound.js': ['runtime', 'press-sound.js'],
   'scene-sound.js': ['runtime', 'scene-sound.js'],
   'found-light.js': ['runtime', 'found-light.js'],
+  'part-shadow.js': ['runtime', 'part-shadow.js'],
   'hand-fingers.js': ['runtime', 'hand-fingers.js'],
   'tap-sound.js': ['runtime', 'tap-sound.js'],
   'clear-sound.js': ['runtime', 'clear-sound.js'],
