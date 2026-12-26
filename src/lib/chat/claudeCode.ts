@@ -33,7 +33,7 @@ import { SYSTEM_PROMPT } from './prompt';
 import { markPublished, publishedChanges } from './published';
 import { readFirst } from './readFirst';
 import { type ConfigTool, setConfig } from './setConfig';
-import { heardStart, missedStart, startTexts } from './start';
+import { fromIdea, heardStart, missedStart, startTexts } from './start';
 import {
   ASK_USER,
   BAD_QUESTION,
@@ -193,12 +193,12 @@ function lostEdit(record: ProjectRecord, input: TurnInput): string | null {
 }
 
 /**
- * 書いた文から作りきる途中で失敗した送信を「再送」せずに文を送ると、送った画像のことが Claude に届かないまま、
- * 頼み直すこともできない（start-from-idea.md の R10）。その送信の内容を前に付ける
+ * 書いた文から始めて、まだ書き出す前に失敗した送信を「再送」せずに文を送ると、送った画像のことが Claude に届かず、
+ * かざす画像は頼み直すこともできない（start-from-idea.md の R10）。その送信の内容（始める文も含む）を前に付ける
  */
 function lostMaking(record: ProjectRecord, input: TurnInput): string | null {
-  const continues = record.finishing === true && record.config === null && input.kind === 'text';
-  return continues && record.needsRetry ? record.retryPrompt : null;
+  const unsent = record.needsRetry && input.kind === 'text';
+  return unsent && record.config === null && fromIdea(record) ? record.retryPrompt : null;
 }
 
 function failTurn(record: ProjectRecord, text: string): ProjectRecord {
@@ -221,8 +221,8 @@ export async function runClaudeCodeTurn(
   const sent = promptFor(record, input);
   // 編集の知らせの吹き出しも数えるので、promptFor の後で見る
   const missed =
-    missedStart(record, input, heardStart(record))?.join('\n\n') ??
     lostMaking(record, input) ??
+    missedStart(record, input, heardStart(record))?.join('\n\n') ??
     lostEdit(record, input);
   const prompt = missed === null ? sent : `${missed}\n\n${sent}`;
   record.retryPrompt = prompt;

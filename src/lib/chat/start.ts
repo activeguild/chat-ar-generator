@@ -115,6 +115,10 @@ function ideaOf([first]: ProjectRecord['timeline']): string | null {
   return first?.kind === 'user' ? (IDEA_BUBBLE.exec(first.text)?.[1] ?? null) : null;
 }
 
+/** 作りたいものを書いて始めたプロジェクトか */
+export const fromIdea = ({ timeline }: Pick<ProjectRecord, 'timeline'>): boolean =>
+  ideaOf(timeline) !== null;
+
 /**
  * 会話を始めるときに Claude に送る文（1 つずつ別の発言にする）。
  * 例・前に作った AR から始めたプロジェクトは、開始の前から設定を持っている
@@ -154,17 +158,16 @@ export function heardStart({
   timeline,
   publishedVersion,
 }: Pick<ProjectRecord, 'timeline' | 'publishedVersion'>): boolean {
-  const fromIdea = ideaOf(timeline) !== null;
-  if (!fromIdea && !beganWith(timeline, EXAMPLE_BUBBLE) && !beganWith(timeline, COPY_BUBBLE)) {
+  const idea = ideaOf(timeline) !== null;
+  if (!idea && !beganWith(timeline, EXAMPLE_BUBBLE) && !beganWith(timeline, COPY_BUBBLE)) {
     return true;
   }
   if (timeline.some((item) => item.kind === 'assistant' || item.kind === 'question')) return true;
   // 断ったのも、書いた文を読んだ返答。次の送信にまた付けると、同じ理由で断られ続ける
-  if (fromIdea && timeline.some((t) => t.kind === 'error' && t.text === REFUSAL_MESSAGE))
-    return true;
+  if (idea && timeline.some((t) => t.kind === 'error' && t.text === REFUSAL_MESSAGE)) return true;
   // 文を出さずに書き出しだけをした回もある。最初の書き出し（1。書いた文から始めたときは無い）と、手の編集・前の内容に戻した分より版が進んでいれば、Claude が書き出している
   const edits = timeline.filter((item) => item.kind === 'user' && isEditBubble(item.text));
-  return publishedVersion > (fromIdea ? 0 : 1) + edits.length;
+  return publishedVersion > (idea ? 0 : 1) + edits.length;
 }
 
 /**
@@ -188,7 +191,7 @@ export function makesFromIdea(
   if (finishing === true && config === null && unmade) return true;
   // 知らせは、添付したまま届いていない画像。用途を聞いてから使うので、質問できるようにする
   const attached = record.timeline.some((item) => item.kind === 'notice');
-  return ideaOf(record.timeline) !== null && !heardStart(record) && !attached;
+  return fromIdea(record) && !heardStart(record) && !attached;
 }
 
 /** 開始の文としてこちらが作った文か（断られた送信を外すとき、こちらが作った文として残す） */

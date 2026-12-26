@@ -598,6 +598,23 @@ describe('runClaudeCodeTurn', () => {
       expect(failed.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
     });
 
+    it('開始も画像の添付も届かずに失敗した後の文に、書いた文と画像を 1 回ずつ付ける（R5）', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const image = { file: 'image-7.jpg', width: 100, height: 100, bytes: 1 };
+      const down = fakeSdk(async function* () {
+        yield init;
+        throw new Error('spawn failed');
+      });
+      let record = await runClaudeCodeTurn(started, { kind: 'start' }, deps(down.sdk));
+      const upload: TurnInput = { kind: 'upload', image, questionId: null };
+      record = await runClaudeCodeTurn(record, upload, deps(down.sdk));
+      const { sdk, calls } = fakeSdk(() => reply(init, text('はい'), success));
+      await runClaudeCodeTurn(record, { kind: 'text', text: '色は青で' }, deps(sdk));
+      expect(calls[0]?.prompt.split('夏祭り')).toHaveLength(2);
+      expect(calls[0]?.prompt.split('ファイル名 image-7.jpg')).toHaveLength(2);
+      expect(calls[0]?.prompt).toMatch(/色は青で$/);
+    });
+
     it('かざす画像のカードに文を送ると、出し直しは 1 度だけで、画像が無ければ質問せずに作りきる（R10）', async () => {
       const target = { ...ask, allowText: false, image: true, purpose: 'target' };
       const showing = fakeSdk(async function* ({ callTool }) {
