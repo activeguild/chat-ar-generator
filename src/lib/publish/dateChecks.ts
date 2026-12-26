@@ -59,20 +59,24 @@ const RANGE = new RegExp(`^ ?(?:${TIME})? ?(?:[〜~\\-–—]|から|より)\\s*
 /** 前の日付との間がこれだけなら、並べて書いた日付 */
 const LIST = new RegExp(`^ ?(?:${TIME}(?: ?[〜~\\-–—] ?${TIME})?)? ?[・、] ?$`, 'i');
 /** 「5日」だけの日付の後にあれば、日数ではない */
+const UNTIL = /^ ?まで/;
+const MARK_END = /[〜~\-–—]\s*$/;
 const ONLY_DAY_END = /^ ?(?:$|[\s)、。]|まで)/;
 const TIMES = new RegExp(`${TIME}(?: ?(?:[〜~\\-–—]|から) ?${TIME})?`, 'gi');
 /** 年らしい 4 桁の数字。電話番号・品番と、金額・人数など（「2000円」）は除く */
-const FOUR_DIGITS = '(?<![\\d-])(?:19|20)\\d{2}(?!\\d| ?[円名人個枚本点台組社件席食杯歩m%])';
+const FOUR_DIGITS =
+  '(?<![\\d-])(?:19|20)\\d{2}(?!\\d| ?円|[名人個枚本点台組社件席食杯歩m%](?:様|限定|以[上下内]|程度)?(?!\\p{Script=Han}))';
 /** 日付として読めなかった年。これがあるときは、年の無い日付の年を決められない */
-const UNREAD_YEAR = new RegExp(`${FOUR_DIGITS}|\\d ?年|元年|[来翌昨去今]年`);
+const UNREAD_YEAR = new RegExp(`${FOUR_DIGITS}|\\d ?年|元年|[来翌昨去今]年`, 'u');
 /** 終わった催しの行に残っていてよい言葉。ほかの言葉（「スタート」「は休み」「3日間」など）が残れば、読み切れていない */
 const PLAIN = /[\s・、,。()/]|まで|に|開催|開場|開演|終演|閉演|終了|閉幕|締切|予備日/g;
 /** NFKC で数字になり、日付の数字とつながる丸数字など（「①5月3日」） */
 const ENCLOSED = /[\u2460-\u24ff\u2776-\u2793\u3251-\u325f\u32b1-\u32bf]/g;
 /** 催しの日付の項目。ほかの項目（開業・発売・完成など）の日付は、過ぎていて当たり前のことがある */
 const EVENT_LABEL =
-  /日時|日程|日にち|日付|期間|期限|会期|開催|公演|受付|申込|申し込み|締切|締め切り|と ?き/;
-const PAST_BY_NATURE = /開始|発売|撮影|更新|公開|配信|制作|開発/;
+  /日時|日程|日にち|日付|期間|期限|会期|開催|公演|受付|申込|申し込み|締切|締め切り|とき/;
+const PAST_BY_NATURE =
+  /開始|発売|設立|創業|創立|竣工|オープン|OPEN|開店|開業|開館|開園|開校|誕生|結成|完成|リリース|撮影|更新|公開|配信|制作|開発/i;
 
 const PAST_NOTE = '過ぎた日付です。終わった催しのままになっていないか確かめてください';
 const COUNTDOWN_NOTE =
@@ -131,7 +135,9 @@ function readWritten(text: string): Written[] {
       // 続きの日は、前の日付と同じ月。前の日より小さい数は、どの月か決められない
       if ((!ranged && !LIST.test(gap)) || date <= before.date) continue;
       // 日数（「2月10日〜30日程度」「2月10日から、30日返品保証」）と見分けられない、暦に無い日は見ない
-      const dayLike = weekday !== undefined || (date <= 31 && ONLY_DAY_END.test(text.slice(end)));
+      const dayLike =
+        weekday !== undefined ||
+        (date <= 31 && (MARK_END.test(gap) ? ONLY_DAY_END : UNTIL).test(text.slice(end)));
       if (!dayLike && !exists(year ?? COMMON_YEAR, month, date)) continue;
       all.push({ ...at, joined: true, year, month, date });
       continue;
@@ -252,7 +258,7 @@ const textOf = (source: string) => evened(source.replace(ENCLOSED, ' '));
 
 const YEAR_ONLY = new RegExp(
   `(?<year>${FOUR_DIGITS})|(?<era>${Object.keys(ERAS).join('|')}) ?(?<eraYear>元|\\d{1,2}) ?年`,
-  'g',
+  'gu',
 );
 /** 文に書いてある年。「2028」「令和10年」のような、月日の無いものも */
 const yearsIn = (source: string) =>
@@ -293,7 +299,7 @@ export function dateNotes(source: string, now: number, years: number[] = []): st
 
 /** 開催概要の 1 行が、終わった催しのままかもしれないか。読み切れない書き方では、知らせない */
 function isOver(label: string, value: string, today: Day, years: number[]): boolean {
-  const item = textOf(label);
+  const item = textOf(label).replace(/\s/g, '');
   if (!EVENT_LABEL.test(item) || PAST_BY_NATURE.test(item)) return false;
   const text = textOf(value);
   const all = readWritten(text);
