@@ -85,6 +85,9 @@ describe('EditorOverlay', () => {
     const look = screen.getByRole('group', { name: '全体の見た目' });
     expect(look.parentElement).toHaveClass('side');
     expect(look.parentElement).not.toBe(nav.parentElement);
+    // 狭い画面でも細くしすぎないのは、右の設定だけ
+    expect(look.parentElement).toHaveClass('settings');
+    expect(nav.parentElement).not.toHaveClass('settings');
     expect(screen.queryByRole('navigation', { name: '一覧' })).toBeNull();
     expect(screen.getByRole('button', { name: '確定' })).toBeDisabled();
     expect(screen.queryByText('確定する前に直してください')).toBeNull();

@@ -155,7 +155,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 
 - トップ: 地は `$color-page`、中身は幅 880px まで。上からロゴ・入力欄（IdeaForm）・つづきから・例から始める（`docs/specs/top-page-look.md`）
 - 作成画面: 地は `$color-page`。毎回使うもの（会話・入力欄・プレビュー）だけを出し、たまに使うものは、押すと右に重なる横の欄（SidePanel）にしまう（`docs/specs/create-screen-look.md`）
-- 編集画面: 地は `$color-page`。左の一覧と右の設定は白い角丸（`$radius-composer`）、中央は切り替えの行とビュー。選んだ物に効くボタンは一覧の選んだ行の中（EditorRow）に、たまに直す設定は開閉する欄（FoldGroup）にしまう（`docs/specs/editor-look.md`）。右の設定の中身の幅は、最小の画面（768px）で約 145px（スクロールバーが場所を取る環境では約 130px）になるので、横に並べるものは縮めるか折り返す
+- 編集画面: 地は `$color-page`。左の一覧と右の設定は白い角丸（`$radius-composer`）、中央は切り替えの行とビュー。選んだ物に効くボタンは一覧の選んだ行の中（EditorRow）に、たまに直す設定は開閉する欄（FoldGroup）にしまう（`docs/specs/editor-look.md`）。右の設定は、狭い画面でも 256px より細くしない（左の一覧は画面の 22% まで細くする。`docs/specs/editor-narrow-width.md`）。中身の幅は最小で約 232px（スクロールバーが場所を取る環境では約 217px）になるので、横に並べるものは縮めるか折り返す
 
 ## 6. コンポーネント
 

@@ -129,6 +129,11 @@
   scrollbar-gutter: stable;
 }
 
+.settings {
+  // 設定の欄は、一覧と同じ細さにすると、選択肢の値・日時・並んだボタンが切れる
+  width: clamp(rem(256px), 22vw, rem(300px));
+}
+
 .errors {
   padding: rem($spacing-md);
   border: 1px solid $color-error;
