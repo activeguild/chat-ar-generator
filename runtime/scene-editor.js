@@ -451,10 +451,9 @@ let skipped = null;
 // 届いた state をまだ描いていない。次のキーが先に来ても、必ず 1 コマ描いてから待つ
 let undrawn = false;
 const MAX_SKIPPED = 10;
-window.addEventListener('keydown', (e) => {
-  // defaultPrevented は、チャット画面が動かすキーとして受けた印
-  if (undrawn || !e.repeat || !e.defaultPrevented || !e.key.startsWith('Arrow')) return;
-  skipped ??= 0;
+// チャット画面が、押し続けた矢印キーを受けるたびに起こす（左の一覧で押したキーは、このページには届かない）
+window.addEventListener('nudge', () => {
+  if (!undrawn) skipped ??= 0;
 });
 window.addEventListener('keyup', () => {
   skipped = null;

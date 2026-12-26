@@ -24,6 +24,7 @@ import {
   type EditHistory,
   editHistory,
   historyKey,
+  type Snapshot,
   startHistory,
 } from '../../lib/ui/editHistory';
 import { ignoreHeldKey } from '../../lib/ui/heldKey';
@@ -96,7 +97,11 @@ const isWaiting = (target: EventTarget | null) =>
   Boolean((target as Partial<Element> | null)?.closest?.('[data-waiting]'));
 
 /** キーでの操作。中央のページで押したキーは、message にして送り直す */
-type Order = { type: 'undo' | 'redo' | SelectionEdit } | { nudge: Nudge };
+type Order =
+  | { type: 'undo' | 'redo' | SelectionEdit }
+  | { nudge: Nudge }
+  /** 矢印キーで動かした結果が、3D ビューに届いた */
+  | { settled: true };
 
 /** 中央のページから届く、設定を直す知らせ */
 const EDITS = ['text', 'items', 'reorder', 'transform', 'move'];
@@ -184,7 +189,7 @@ export function EditorOverlay({
   const touched = useRef<'list' | 'middle' | 'waiting' | null>(null);
   /** 3D ビュー（グリッド）が知らせてきた、見ている向き。物をドラッグしている間は null */
   const facing = useRef<{ page: Window; turn: number } | null>(null);
-  /** 矢印キーの 1 回が、まだ message に並んでいるか */
+  /** 矢印キーの 1 回が、まだ済んでいない（message に並んでいる）か */
   const queued = useRef(false);
   /** 直す前の中央のページ。直して組み直したか・そこにフォーカスがあったかを見る */
   const pageBefore = useRef<ReturnType<typeof middlePage>>(null);
@@ -241,27 +246,39 @@ export function EditorOverlay({
     touched.current = last;
   };
   /** 選んだ物を矢印キーで動かす（docs/specs/editor-arrow-keys.md）。動かせる間だけ、中央のページが見ている向きを知らせてくる */
-  const canNudge = () =>
-    scene?.kind === 'object' &&
-    facing.current !== null &&
-    facing.current.page === findFrame(columns.current)?.contentWindow;
+  const nudgePage = () => {
+    const page = findFrame(columns.current)?.contentWindow;
+    return facing.current?.page === page ? facing.current : null;
+  };
   const nudge = (to: Nudge) => {
     queued.current = false;
-    if (!editable || !canNudge()) return;
-    const { index } = scene as Extract<SceneSelection, { kind: 'object' }>;
-    const next = nudgeSelected(draft as Ar360Config, index, to, facing.current?.turn as number);
-    // 続けて押したキーが、描き直す前の設定から動かさないようにする
-    flushSync(() => change(next));
+    const view = nudgePage();
+    if (!editable || view === null) return;
+    pageBefore.current = middlePage(columns.current);
+    // 直前のドラッグの終わり・選び直しがまだ描き直されていなくても、その続きから動かす
+    const moved = ({ config, selection }: Snapshot<Selection>) =>
+      selection.scene?.kind === 'object'
+        ? nudgeSelected(config as Ar360Config, selection.scene.index, to, view.turn)
+        : config;
+    // 3D ビューへ送るのを、次のキーより先に済ませる
+    flushSync(() => dispatch({ type: 'change', config: moved, at: performance.now() }));
   };
   // 中央のページで離した・打った直後のキーは、その知らせ（message）を追い越すことがある。先に送られた知らせの後ろに並べる
   const inOrder = (order: Order, inFrame: boolean) => {
-    if (inFrame) window.postMessage({ source: 'editor-overlay', ...order }, window.location.origin);
+    if (inFrame) line(order);
     else run(order);
   };
-  const run = (order: Order) => ('nudge' in order ? nudge(order.nudge) : step(order.type));
+  const line = (order: Order) =>
+    window.postMessage({ source: 'editor-overlay', ...order }, window.location.origin);
+  const run = (order: Order) => {
+    if ('settled' in order) queued.current = false;
+    else if ('nudge' in order) nudge(order.nudge);
+    else step(order.type);
+  };
   const onSelectionKey = (event: KeyboardEvent, inFrame: boolean) => {
     const type = selectionKey(event);
-    const to = canNudge() ? nudgeKey(event) : null;
+    const view = scene?.kind === 'object' ? nudgePage() : null;
+    const to = view === null ? null : nudgeKey(event);
     if ((type === null && to === null) || !wide || hidden) return;
     // アップロードを待つ間は、どこを触ってもほかの操作はできない
     if ((touched.current === null && !uploading) || isTyping(event.target)) return;
@@ -270,9 +287,16 @@ export function EditorOverlay({
     if (uploading || asking) return;
     // 押し続けた分は、前の 1 回が済むまで足さない。描画が重いと message が溜まり、キーを離した後にまとめて動く
     if (to !== null && !(event.repeat && queued.current)) {
-      queued.current = inFrame;
+      queued.current = true;
       inOrder({ nudge: to }, inFrame);
+      // その場で動かしたときも、3D ビューへ送った分の後ろに並べ、届くのを待つ
+      if (!inFrame) {
+        queued.current = true;
+        line({ settled: true });
+      }
     }
+    // 描画より先に message を受け取れるよう、3D ビューに描くのを待たせる
+    if (to !== null && event.repeat) view?.page.dispatchEvent(new Event('nudge'));
     if (type === null || event.repeat) return;
     // 押した物は選ばれていないので、選んだままの別の物を消さない
     if (type === 'remove' && touched.current === 'waiting') return;

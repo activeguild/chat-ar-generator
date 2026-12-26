@@ -2307,6 +2307,18 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
         );
         return { x, y, z };
       };
+      /** 3D ビューの知らせとキーの知らせが、描き直す間もなく続けて届く */
+      const together = (fromView: unknown, order: unknown) =>
+        act(() => {
+          const { origin } = window.location;
+          const { contentWindow } = frame();
+          window.dispatchEvent(
+            new MessageEvent('message', { data: fromView, source: contentWindow, origin }),
+          );
+          window.dispatchEvent(
+            new MessageEvent('message', { data: order, source: window, origin }),
+          );
+        });
       const expectUntouched = () =>
         expect(screen.getByRole('button', { name: '元に戻す' })).toBeDisabled();
       const open = (options: Partial<Props> = {}) => {
@@ -2342,6 +2354,54 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
         deliver(orders[0]);
         pressInFrame({ ...RIGHT, repeat: true });
         expect(place()).toEqual({ x: 0.2, y: 0, z: -5 });
+      });
+
+      it('一覧で押し続けたときも、3D ビューに届くまで次を足さない（R1・R5）', () => {
+        open();
+        const row = screen.getByRole('button', { name: '2. い' });
+        touch(row);
+        row.focus();
+        const waits = vi.fn();
+        (frame().contentWindow as Window).addEventListener('nudge', waits);
+        const send = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+        press(row, RIGHT);
+        expect(waits).not.toHaveBeenCalled();
+        press(row, { ...RIGHT, repeat: true });
+        press(row, { ...RIGHT, repeat: true });
+        expect(waits).toHaveBeenCalledTimes(2);
+        expect(place()).toEqual({ x: 0.1, y: 0, z: -5 });
+        const orders = send.mock.calls.map(([data]) => data);
+        expect(orders).toEqual([{ source: 'editor-overlay', settled: true }]);
+        deliver(orders[0]);
+        press(row, { ...RIGHT, repeat: true });
+        expect(place()).toEqual({ x: 0.2, y: 0, z: -5 });
+      });
+
+      it('ドラッグの終わりや選び直しが、まだ描かれていなくても、その続きから動かす（R5・R6）', () => {
+        open();
+        together(
+          {
+            source: 'ar360-editor',
+            type: 'transform',
+            index: 1,
+            position: { x: 2, y: 0, z: -5 },
+            rotation: { x: 0, y: 0, z: 0 },
+            scale: 1,
+          },
+          { source: 'editor-overlay', nudge: 'right' },
+        );
+        expect(place()).toEqual({ x: 2.1, y: 0, z: -5 });
+      });
+
+      it('選択を外した知らせに続くキーでは、外した物を動かさない（R5）', () => {
+        open();
+        together(
+          { source: 'ar360-editor', type: 'select', index: null },
+          { source: 'editor-overlay', nudge: 'right' },
+        );
+        pick(1);
+        expect(place()).toEqual({ x: 0, y: 0, z: -5 });
+        expectUntouched();
       });
 
       it('見ている向きが変わったら、それに合わせる（R2）', () => {
