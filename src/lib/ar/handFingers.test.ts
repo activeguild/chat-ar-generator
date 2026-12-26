@@ -154,6 +154,18 @@ describe('followFingers（手に取った物を指で動かす。part-pick-up.md
     expect(hand.zoom).toHaveBeenLastCalledWith(2, { x: 0, y: 0 }, { x: 0.5, y: 0 }, LENS);
   });
 
+  it('2 本の指で触れたままホイールを回したら、そこから数え直す（R3）', () => {
+    const { hand, send, wheel } = setup();
+    send('pointerdown', 1, 150, 250);
+    send('pointerdown', 2, 250, 250);
+    send('pointermove', 2, 350, 250);
+    const after = { zoom: 3, x: 0.1, y: 0 };
+    hand.lens = () => after;
+    wheel({ deltaY: -100 });
+    send('pointermove', 2, 350, 250);
+    expect(hand.zoom).toHaveBeenLastCalledWith(1, { x: 0.5, y: 0 }, { x: 0.5, y: 0 }, after);
+  });
+
   it('2 本の指で触れている間に Esc で戻しても、次に触れたら押したことにできる（R5）', () => {
     const { hand, drags, send } = setup();
     send('pointerdown', 1, 150, 250);

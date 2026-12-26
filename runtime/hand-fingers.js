@@ -82,6 +82,7 @@ export function followFingers(canvas, hand, { dragPx, onDrag }) {
       const unit = [1, 16, canvas.getBoundingClientRect().height][e.deltaMode];
       const speed = e.ctrlKey ? PINCH_WHEEL_SPEED : WHEEL_SPEED;
       hand.zoom(Math.exp(-e.deltaY * unit * speed), spot(e.clientX, e.clientY));
+      if (fingers.size > 1) grip = pinch();
     },
     { passive: false },
   );

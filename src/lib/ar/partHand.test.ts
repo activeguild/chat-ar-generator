@@ -7,6 +7,7 @@ const THREE_MODULE: string = 'three';
 const THREE = await import(THREE_MODULE);
 
 type Vec = { x: number; y: number; z: number };
+type Vec2 = { x: number; y: number };
 const GUIDE = 'なぞると回り、2 本の指で大きくなります。\nもう一度押すと戻ります。';
 const hint = () => {
   const found = document.querySelector('.hand-hint') as HTMLElement;
@@ -417,6 +418,55 @@ describe('手に取った物を大きくする（part-pick-up-zoom.md）', () =>
       }
     },
   );
+
+  it.each([
+    ['斜めに傾けた写真', new THREE.PlaneGeometry(3, 1), 90],
+    ['斜めに傾けた正方形の写真', new THREE.PlaneGeometry(1, 1), 60],
+    ['円すい', new THREE.ConeGeometry(0.5, 1, 32), 0],
+  ])('%sを 4 倍で 4 つの角へ動かしても、画面に見えている（R2）', (_, geometry, px) => {
+    const { hand, add, run, copy, lens } = setup({ aspect: 0.5 });
+    hand.take(add(geometry, { type: 'shape' }));
+    run(1);
+    hand.turn(px, 0);
+    hand.turn(0, px);
+    hand.zoom(4, CENTER);
+    const triangle = [0, 1, 2].map(() => new THREE.Vector2());
+    for (const [x, y] of [
+      [9, 9],
+      [-9, 9],
+      [9, -9],
+      [-9, -9],
+    ] as const) {
+      hand.zoom(1, CENTER, { x, y });
+      run(1 / 60);
+      copy().updateWorldMatrix(true, false);
+      const { position } = geometry.attributes;
+      const at = (i: number) => {
+        const { x, y } = new THREE.Vector3()
+          .fromBufferAttribute(position, geometry.index.getX(i))
+          .applyMatrix4(copy().matrixWorld)
+          .applyMatrix4(lens());
+        return { x, y };
+      };
+      // 画面の点のうち、どれかの面に載っているものの数
+      let covered = 0;
+      for (let i = 0; i < geometry.index.count; i += 3) {
+        triangle.forEach((corner, k) => corner.copy(at(i + k)));
+        const [a, b, c] = triangle;
+        const side = (p: Vec2, q: Vec2, r: Vec2) =>
+          (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+        for (let u = -0.95; u < 1; u += 0.1) {
+          for (let v = -0.95; v < 1; v += 0.1) {
+            const spot = { x: u, y: v };
+            const sides = [side(a, b, spot), side(b, c, spot), side(c, a, spot)];
+            if (sides.every((s) => s > 0) || sides.every((s) => s < 0)) covered++;
+          }
+        }
+      }
+      // 400 点のうち 1 割
+      expect(covered).toBeGreaterThan(40);
+    }
+  });
 
   it('端まで動かした写真を真横まで回しても、画面に残る（R2）', () => {
     const { hand, looks, run } = holding();

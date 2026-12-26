@@ -208,6 +208,39 @@ function copyOf(mesh) {
   return copy;
 }
 
+/** a から b を見て、c が左にあれば正、右にあれば負 */
+const sideOf = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+
+/** 点をすべて囲む、いちばん小さい多角形（左回り） */
+function hullOf(points) {
+  const sorted = [...points].sort((a, b) => a.x - b.x || a.y - b.y);
+  const half = (list) => {
+    const line = [];
+    for (const p of list) {
+      while (line.length > 1 && sideOf(line.at(-2), line.at(-1), p) <= 0) line.pop();
+      line.push(p);
+    }
+    return line.slice(0, -1);
+  };
+  return [...half(sorted), ...half(sorted.reverse())];
+}
+
+/** 点 p が多角形の外にあれば、いちばん近いふちの点を返す。線につぶれた形（真横から見た写真）は、いつもふちに寄せる */
+function nearestIn(hull, p) {
+  const edges = hull.map((a, i) => [a, hull[(i + 1) % hull.length]]);
+  if (hull.length > 2 && edges.every(([a, b]) => sideOf(a, b, p) >= 0)) return p;
+  let best = null;
+  for (const [a, b] of edges) {
+    const [dx, dy] = [b.x - a.x, b.y - a.y];
+    const along = ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy);
+    const t = Math.min(1, Math.max(0, along));
+    const at = { x: a.x + dx * t, y: a.y + dy * t };
+    const far = Math.hypot(at.x - p.x, at.y - p.y);
+    if (!best || far < best.far) best = { ...at, far };
+  }
+  return best;
+}
+
 /**
  * 画像トラッキングの部品を手に取る。かざす画像を見失っても見ていられるよう、部品の写しを、カメラを原点にした
  * 別の場面（いつも手前に描く）へ出し、手に取っている間は元の部品を隠す。
@@ -277,6 +310,7 @@ export function createPartHand(T, { camera, anchor, dock, instant }) {
     const key = [e[0], e[5], e[8], e[9]].map((n) => n.toFixed(2)).join();
     if (held.key === key) return;
     held.key = key;
+    held.hull = null;
     const width = (2 * HOLD_DISTANCE) / e[0];
     const height = (2 * HOLD_DISTANCE) / e[5];
     const { outline, to, part } = held;
@@ -304,22 +338,25 @@ export function createPartHand(T, { camera, anchor, dock, instant }) {
     if (zoom === 1) return { zoom, x: 0, y: 0 };
     readHand();
     const { outline, to, turn } = held;
-    const seen = new T.Box2();
-    const at = new T.Vector2();
-    for (const point of outline.points) {
-      offset.copy(point).multiplyScalar(to.scale).applyQuaternion(turn).add(to.center);
-      seen.expandByPoint(at.copy(offset.applyMatrix4(camera.projectionMatrix)));
-    }
-    const within = (n, min, max) =>
-      Math.min(zoom - 1, -zoom * min, Math.max(1 - zoom, -zoom * max, n));
-    return { zoom, x: within(x, seen.min.x, seen.max.x), y: within(y, seen.min.y, seen.max.y) };
+    held.hull ??= hullOf(
+      outline.points.map((point) => {
+        offset.copy(point).multiplyScalar(to.scale).applyQuaternion(turn).add(to.center);
+        const { x, y } = offset.applyMatrix4(camera.projectionMatrix);
+        return { x, y };
+      }),
+    );
+    // 画面の中央に来る所を、1 倍のときの画面の位置で決める。物のふちは、囲む四角ではなく輪郭で見る
+    // （傾いた写真や円すいでは、四角の角には何も無い）
+    const within = (n) => Math.min(1 - 1 / zoom, Math.max(1 / zoom - 1, n));
+    const middle = nearestIn(held.hull, { x: within(-x / zoom), y: within(-y / zoom) });
+    return { zoom, x: -zoom * middle.x, y: -zoom * middle.y };
   }
 
   function pose() {
-    const { copy, from, to, turn, outline, key } = held;
+    const { copy, from, to, turn, outline } = held;
     readHand();
-    // 画面の向きが変わると、物の大きさも中央からの遠さも変わる
-    if (held.key !== key) held.lens = keepSeen(held.lens);
+    // 回したとき・画面の向きが変わったときは、物の見える形も変わる（点が多いので、1 コマに 1 回だけ求める）
+    if (!held.hull) held.lens = keepSeen(held.lens);
     keepWay();
     const e = smooth(held.k);
     const scale = from.scale + (to.scale - from.scale) * e;
@@ -368,6 +405,7 @@ export function createPartHand(T, { camera, anchor, dock, instant }) {
         resting: true, // 前のフレームで、画像の上か手元に着いていたか
         from: { center: new T.Vector3(), turn: new T.Quaternion(), scale: 1 },
         to: { center: new T.Vector3(), scale: 1 },
+        hull: null, // 1 倍のときに、画面に見える形の輪郭
         lens: { zoom: 1, x: 0, y: 0 }, // 大きくした倍率と、画面の中でのずれ（端までが 1）
       };
       readPlace();
@@ -392,7 +430,7 @@ export function createPartHand(T, { camera, anchor, dock, instant }) {
       held.turn
         .premultiply(drag.setFromAxisAngle(UP, dx * perPx))
         .premultiply(drag.setFromAxisAngle(RIGHT, dy * perPx));
-      held.lens = keepSeen(held.lens);
+      held.hull = null;
     },
     /** いまの大きさと位置。戻し終えていれば無し */
     lens: () => held?.lens,
