@@ -36,6 +36,14 @@
   }
 }
 
+.check {
+  display: flex;
+  gap: rem($spacing-sm);
+  align-items: center;
+  margin: rem($spacing-md) 0;
+  font-size: rem($font-size-sm);
+}
+
 .error {
   margin: rem($spacing-xs) 0 0;
   color: $color-error;

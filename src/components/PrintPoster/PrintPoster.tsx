@@ -8,6 +8,7 @@ import {
   type Poster,
   type PosterStyle,
 } from '../../lib/publish/printPoster';
+import type { QrLogo } from '../../lib/publish/qrLogo';
 import { createSnsPost, POST } from '../../lib/publish/snsPost';
 import { createSnsStory, STORY } from '../../lib/publish/snsStory';
 import { createWideScreen, SCREEN } from '../../lib/publish/wideScreen';
@@ -71,6 +72,8 @@ type Props = {
   /** 確かめた、置いた先の URL。まだ無ければ欄を出さない（入れた文は持ち続ける） */
   url: string | null;
   style: PosterStyle;
+  /** QR コードの真ん中に入れるロゴ */
+  logo?: QrLogo | null | undefined;
 };
 
 /** inputs は作ったときの入力。いまの入力と違えば出さない */
@@ -79,7 +82,7 @@ type Made = { inputs: string; value: string };
 const current = (made: Made | undefined, inputs: string) =>
   made?.inputs === inputs ? made.value : null;
 
-export function PrintPoster({ projectId, url, style }: Props) {
+export function PrintPoster({ projectId, url, style, logo }: Props) {
   const headingId = useId();
   const messageId = useId();
   const errorId = useId();
@@ -98,6 +101,7 @@ export function PrintPoster({ projectId, url, style }: Props) {
     url: url ?? '',
     color: style.color,
     textColor: style.textColor,
+    qrLogo: logo,
   };
   const picture = withPicture ? style.picture : null;
   // カードと卓上 POP には絵が入らないので、絵が変わっても出したままにする

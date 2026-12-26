@@ -1,0 +1,77 @@
+/** QR コードの真ん中に入れるロゴ（docs/specs/qr-logo.md） */
+export type QrLogo = {
+  /** 書き出したページのフォルダでの名前 */
+  file: string;
+  image: HTMLImageElement;
+  /** ロゴの下に敷く色 */
+  ground: string;
+};
+
+export const WHITE = '#ffffff';
+const DARK_GROUND = '#333333';
+
+/**
+ * 覆う面積の目安と、1 辺の上限（QR コードの 1 辺に対する割合）。
+ * 誤りは、細かく分けたまとまりごとに直される。どのまとまりでも、直せる量の 3 分の 1 以上を汚れや反射の分に残す
+ */
+const AREA = 0.045;
+const MAX_SIDE = 0.33;
+const MIN_CELLS = 5;
+/** ロゴを入れる QR コードの、いちばん小さい型番。これより小さいと、横長のロゴがまとまりの 1 つに集中する */
+export const MIN_LOGO_VERSION = 6;
+
+/** マスの数。QR コードの 1 辺はいつも奇数なので、真ん中にそろうように奇数にする */
+const oddCells = (cells: number) => Math.max(2 * Math.round((cells - 1) / 2) + 1, MIN_CELLS);
+
+/** ロゴを入れるために空ける、真ん中の長方形（マスの数）。aspect はロゴの横 ÷ 縦 */
+export function logoHole(size: number, aspect: number): { width: number; height: number } {
+  return {
+    width: oddCells(size * Math.min(MAX_SIDE, Math.sqrt(AREA * aspect))),
+    height: oddCells(size * Math.min(MAX_SIDE, Math.sqrt(AREA / aspect))),
+  };
+}
+
+/** いちばん暗い成分がこの値以上の色は、白と見分けにくい */
+const PALE = 192;
+
+/** 白いロゴの下に敷く色。開始ボタンの色（#rrggbb）が白に近ければ、濃い灰色にする */
+export function coloredGround(buttonColor: string): string {
+  const parts = [1, 3, 5].map((at) => Number.parseInt(buttonColor.slice(at, at + 2), 16));
+  return Math.min(...parts) < PALE ? buttonColor : DARK_GROUND;
+}
+
+/** 空けた所に、地の色とロゴを描く。left・top は空けた所の左上、cell は 1 マスの大きさ */
+export function drawLogo(
+  g: CanvasRenderingContext2D,
+  { image, ground }: QrLogo,
+  hole: { width: number; height: number },
+  { left, top, cell }: { left: number; top: number; cell: number },
+) {
+  const inset = (cells: number) => ({
+    x: left + cells * cell,
+    y: top + cells * cell,
+    width: (hole.width - cells * 2) * cell,
+    height: (hole.height - cells * 2) * cell,
+  });
+  g.fillStyle = WHITE;
+  g.fillRect(left, top, hole.width * cell, hole.height * cell);
+  const plate = inset(0.5);
+  g.fillStyle = ground;
+  g.fillRect(plate.x, plate.y, plate.width, plate.height);
+  const room = ground === WHITE ? plate : inset(1);
+  const scale = Math.min(room.width / image.width, room.height / image.height);
+  const width = image.width * scale;
+  const height = image.height * scale;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(
+    image,
+    0,
+    0,
+    image.width,
+    image.height,
+    room.x + (room.width - width) / 2,
+    room.y + (room.height - height) / 2,
+    width,
+    height,
+  );
+}

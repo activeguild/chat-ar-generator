@@ -1,9 +1,9 @@
 import QRCode from 'qrcode';
+import { BLACK, cellsAroundLogo, drawQr, paintPng, QUIET_ZONE } from './printPoster';
+import { drawLogo, type QrLogo } from './qrLogo';
 
 const MAX_URL_LENGTH = 300;
 const MIN_PNG_SIZE = 1200;
-/** QR コードの規格が求める余白（マスの数） */
-export const QUIET_ZONE = 4;
 
 const NOT_HTTPS = 'https:// で始まる URL を入れてください';
 
@@ -68,8 +68,10 @@ export function parsePublicUrl(input: string, purpose: keyof typeof PURPOSES = '
 /** 印刷用の QR コード。どちらも、そのまま保存できる data URL */
 export type PrintQrImages = { png: string; svg: string };
 
+type Cells = Pick<QRCode.BitMatrix, 'size' | 'data'>;
+
 /** 横に続く黒いマスを 1 つの四角にまとめた path */
-function darkCells({ size, data }: QRCode.BitMatrix): string {
+function darkCells({ size, data }: Cells): string {
   let path = '';
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
@@ -83,21 +85,49 @@ function darkCells({ size, data }: QRCode.BitMatrix): string {
 }
 
 // qrcode の SVG はマスを線（stroke）で描く。線の太さを保ったまま拡大するデザインソフトで縞になるので、塗りの四角で作る
-function toSvg(modules: QRCode.BitMatrix): string {
+function toSvg(modules: Cells, picture = ''): string {
   const size = modules.size + QUIET_ZONE * 2;
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${MIN_PNG_SIZE}" height="${MIN_PNG_SIZE}" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges">`,
     `<path fill="#ffffff" d="M0 0h${size}v${size}H0z"/>`,
     `<path fill="#000000" d="${darkCells(modules)}"/>`,
+    picture,
     '</svg>',
   ].join('');
 }
 
-export async function createPrintQr(url: string): Promise<PrintQrImages> {
-  const options = { errorCorrectionLevel: 'M', margin: QUIET_ZONE } as const;
-  const { modules } = QRCode.create(url, options);
+/** SVG に入れるロゴの絵の、1 マスの px。大きなポスターに拡大しても粗く見えない大きさ */
+const SVG_LOGO_CELL = 60;
+
+const toDataUrl = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+
+/** 1 マスが整数の px になる、PNG の 1 マスの大きさ */
+const pngCell = (cells: number) => Math.ceil(MIN_PNG_SIZE / cells);
+
+function createLogoQr(url: string, logo: QrLogo): PrintQrImages {
+  const { size, data, hole } = cellsAroundLogo(url, logo);
+  const side = (size + QUIET_ZONE * 2) * pngCell(size + QUIET_ZONE * 2);
+  const png = paintPng(side, side, (g) => {
+    g.fillStyle = BLACK;
+    drawQr(g, url, { centerX: side / 2, centerY: side / 2, size: side }, logo);
+  });
+  const { x, y, width, height } = hole;
+  const picture = paintPng(width * SVG_LOGO_CELL, height * SVG_LOGO_CELL, (g) =>
+    drawLogo(g, logo, hole, { left: 0, top: 0, cell: SVG_LOGO_CELL }),
+  );
+  // デザインソフトには、xlink の付かない href を読めないものがある
+  const image = `<image xmlns:xlink="http://www.w3.org/1999/xlink" x="${x + QUIET_ZONE}" y="${y + QUIET_ZONE}" width="${width}" height="${height}" xlink:href="${picture}"/>`;
+  return { png, svg: toDataUrl(toSvg({ size, data }, image)) };
+}
+
+export async function createPrintQr(
+  url: string,
+  logo: QrLogo | null = null,
+): Promise<PrintQrImages> {
+  if (logo !== null) return createLogoQr(url, logo);
+  const { modules } = QRCode.create(url, { errorCorrectionLevel: 'M' });
   // width で指定すると 1 マスが整数の px にならず、マスの幅がそろわない
-  const scale = Math.ceil(MIN_PNG_SIZE / (modules.size + QUIET_ZONE * 2));
-  const png = await QRCode.toDataURL(url, { ...options, scale });
-  return { png, svg: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(toSvg(modules))}` };
+  const scale = pngCell(modules.size + QUIET_ZONE * 2);
+  const options = { errorCorrectionLevel: 'M', margin: QUIET_ZONE, scale } as const;
+  return { png: await QRCode.toDataURL(url, options), svg: toDataUrl(toSvg(modules)) };
 }

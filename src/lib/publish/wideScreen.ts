@@ -70,6 +70,6 @@ export function createWideScreen(post: Poster, picture: LoadedPicture | null): s
       drawText(g, text, shifted(box, up), 700);
     }
     drawText(g, post.url, shifted(URL_TEXT, up), 400);
-    drawQr(g, post.url, shifted(QR, up));
+    drawQr(g, post.url, shifted(QR, up), post.qrLogo);
   });
 }
