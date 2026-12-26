@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { createLinkLine, dotColor, linkDots, linkOrder, linkPath } from '../../../runtime/link-line.js';
+import {
+  createLinkLine,
+  dotColor,
+  linkDots,
+  linkOrder,
+  linkPath,
+} from '../../../runtime/link-line.js';
 import { editConfig } from '../../../test/editConfig';
 import {
   type Ar360Config,
