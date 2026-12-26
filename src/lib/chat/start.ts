@@ -4,6 +4,7 @@ import type { ProjectRecord } from '../projects/store';
 import type { TurnInput } from './agent';
 import { isEditBubble } from './edit';
 import { LEGACY_START_MESSAGES, START_MESSAGE } from './prompt';
+import { isSampleTarget } from './sampleTarget';
 import { SET_AR_CONFIG, SET_IMAGE_TRACKING_CONFIG } from './tools';
 
 /** 例から始めたプロジェクトの、会話の先頭の吹き出し */
@@ -24,7 +25,7 @@ const COPY_BUBBLE = /^「.+」を元に、新しい AR を作ります$/s;
 
 const COPY_START = 'ユーザーは前に作った AR';
 
-type SampleTarget = {
+type SampleNotes = {
   /** 見本の絵であることの説明 */
   note: string;
   /** 最初の 1 枚に入れる差し替えの質問 */
@@ -34,8 +35,8 @@ type SampleTarget = {
 };
 
 /** かざす画像が例に付いていた見本のままのときに伝えること。見本の絵のまま配ると、ユーザーのポスターでは動かない */
-function sampleTarget({ target }: ImageTrackingConfig): SampleTarget {
-  // 省いた書き出しは前の true を残す（showOnPc.ts）ので、見本のための値だと伝えないとユーザーの画像にも付いたままになる
+function sampleNotes({ target }: ImageTrackingConfig): SampleNotes {
+  // 設定ごと書き写されると見本のための true が残るので、値の由来も伝える（省いたときは showOnPc.ts が外す）
   const onPc = target.showOnPc
     ? '。target.showOnPc が true なのは見本を試せるようにするためなので、自分の画像に替えるときは target.showOnPc に false を書き、PC で見た人にも試してもらいたいと答えたときに true にする'
     : '';
@@ -59,7 +60,7 @@ export function exampleMessage(config: ArConfig, version: number): string {
   const note = edited
     ? 'これは出発点の見本に、ユーザーが手で直した所が混ざっているものです。手で直した所が分からないので、変えたいと言われた所だけを変えてください。'
     : 'これは出発点の見本で、文言・色・置く物はユーザーが決めたものではありません。これをユーザー自身のものに変えていきます。';
-  const sample = isImageTracking(config) ? sampleTarget(config) : null;
+  const sample = isImageTracking(config) ? sampleNotes(config) : null;
   const count = sample === null ? 3 : 4;
   const steps =
     sample === null
@@ -103,7 +104,7 @@ export function copyMessage(
     ? `${COPY_START} を元に新しい AR を作り始め、そのあと編集画面で自分で直しました。`
     : `${COPY_START}「${config.title}」を元に、新しい AR を作り始めました。`;
   const tool = isImageTracking(config) ? SET_IMAGE_TRACKING_CONFIG : SET_AR_CONFIG;
-  const sample = sampled && isImageTracking(config) ? sampleTarget(config) : null;
+  const sample = sampled && isImageTracking(config) ? sampleNotes(config) : null;
   const ready =
     notice === ''
       ? '新しい AR ができていることを 1 文で伝え'
@@ -160,9 +161,7 @@ export function startTexts({ config, publishedVersion, timeline, uploads }: Publ
   if (!beganWith(timeline, COPY_BUBBLE)) return [exampleMessage(config, publishedVersion)];
   const [, second] = timeline;
   const noticed = second?.kind === 'notice' && second.text.startsWith(COPY_NOTICE_START);
-  const sampled =
-    isImageTracking(config) &&
-    uploads.some(({ file, sample }) => sample === true && file === config.target.file);
+  const sampled = isImageTracking(config) && isSampleTarget(config, uploads);
   return [copyMessage(config, publishedVersion, noticed ? second.text : '', sampled)];
 }
 

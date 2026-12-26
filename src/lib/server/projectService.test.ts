@@ -218,6 +218,14 @@ describe('projectService', () => {
       ok: true,
       value: { uploads: [{ sample: true }] },
     });
+
+    // ユーザーが後から送った画像には、見本の印を付けない
+    const added = await service.addImage(created.id, png(2, 1), 'background');
+    const uploads = added.ok ? added.value.project.uploads : [];
+    expect(uploads.map(({ file, sample }) => [file, sample])).toEqual([
+      ['image-1.jpg', true],
+      ['image-2.png', undefined],
+    ]);
   });
 
   it('見本のかざす画像を使えなければ例外にし、作りかけのプロジェクトを残さない', async () => {
@@ -262,7 +270,10 @@ describe('projectService', () => {
     await writeFile(join(root, 'output'), '');
     vi.spyOn(console, 'error').mockImplementation(() => {});
     await expect(service.create('ourStory')).rejects.toThrow();
+    // 見本のかざす画像は、書き出しの前に保存している
+    await expect(service.create('seaCard')).rejects.toThrow();
     expect(await service.list()).toEqual([]);
+    expect(await readdir(join(root, 'data', 'projects'))).toEqual([]);
   });
 
   describe('前に作った AR を元に作る', () => {

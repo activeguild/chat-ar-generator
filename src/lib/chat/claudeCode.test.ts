@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import type { Ar360Config } from '../ar360/config';
 import { exampleConfig } from '../ar360/examples';
+import { imageExample } from '../imageTracking/examples';
 import type { ProjectRecord } from '../projects/store';
 import type { Question } from '../projects/types';
 import { EMPTY_USAGE } from '../projects/usage';
@@ -28,7 +29,14 @@ import { editMessage, restoreMessage, unheardEdit } from './edit';
 import { FINISH_NOTE, FINISH_TEXT, NO_MORE_QUESTIONS } from './finish';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { READ_COLOR_FIRST, READ_COUNTDOWN_FIRST, READ_FAILURE_FIRST } from './readFirst';
-import { copyBubble, copyMessage, exampleMessage, IDEA_START, ideaBubble } from './start';
+import {
+  copyBubble,
+  copyMessage,
+  exampleBubble,
+  exampleMessage,
+  IDEA_START,
+  ideaBubble,
+} from './start';
 import { BAD_QUESTION, TOOLS } from './tools';
 
 // 書き出すときに付く種類（arType）を付けておく（付けるのは setConfig のテストで見る）
@@ -308,6 +316,15 @@ describe('使用量', () => {
 });
 
 describe('runClaudeCodeTurn', () => {
+  it('画像トラッキングの例から始めたときも、例の設定を伝える文で開始する', async () => {
+    const { config: example } = imageExample('cakeMenu');
+    const timeline = [{ kind: 'user' as const, text: exampleBubble(example.title) }];
+    const base = project({ config: example, publishedVersion: 1, timeline });
+    const { sdk, calls } = fakeSdk(() => reply(init, text('はい'), success));
+    await runClaudeCodeTurn(base, { kind: 'start' }, deps(sdk));
+    expect(calls[0]?.prompt).toBe(exampleMessage(example, 1));
+  });
+
   it('例の設定が Claude に届かないうちに文を送ったら、例の設定を伝える文を前に付ける', async () => {
     const bubble = { kind: 'user' as const, text: '例「空飛ぶ水族館」から始めます' };
     const example = exampleConfig('aquarium');

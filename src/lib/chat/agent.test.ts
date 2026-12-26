@@ -9,6 +9,7 @@ import { itConfig } from '../../../test/imageTrackingConfig';
 import type { Ar360Config } from '../ar360/config';
 import { exampleConfig } from '../ar360/examples';
 import { LOOK_EDIT_RULE } from '../ar360/lpThemes';
+import { imageExample } from '../imageTracking/examples';
 import type { ProjectRecord } from '../projects/store';
 import type { Question } from '../projects/types';
 import { EMPTY_USAGE } from '../projects/usage';
@@ -236,8 +237,10 @@ describe('runTurn', () => {
     expect(original.history).toEqual([]);
   });
 
-  it('例から始めたプロジェクトでは、例の設定を伝える文で開始する', async () => {
-    const example = exampleConfig('starHunt');
+  it.each([
+    ['360 度', exampleConfig('starHunt')],
+    ['画像トラッキング', imageExample('cakeMenu').config],
+  ])('%sの例から始めたプロジェクトでは、例の設定を伝える文で開始する', async (_, example) => {
     const base = project({
       config: example,
       title: example.title,
@@ -251,7 +254,7 @@ describe('runTurn', () => {
     ]);
     // 書き出したのは Claude ではないので、書き出しの印（published）は付かない
     expect(result.timeline).toEqual([
-      { kind: 'user', text: '例「夜空の星さがし」から始めます' },
+      { kind: 'user', text: exampleBubble(example.title) },
       { kind: 'assistant', text: 'できています' },
     ]);
     expect(result.publishedVersion).toBe(1);

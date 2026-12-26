@@ -76,11 +76,15 @@ describe('/api/projects', () => {
     ]);
   });
 
-  it('画像トラッキングの例も選べ、見本のかざす画像が一覧の絵になる', async () => {
-    const created = await POST(post('{"example":"festivalPoster"}'));
+  it.each([
+    ['festivalPoster', '花火の上がるポスター'],
+    ['cakeMenu', 'ケーキが飛び出すメニュー'],
+    ['seaCard', '魚が泳ぎ出すカード'],
+  ])('画像トラッキングの例 %s も選べ、見本のかざす画像が一覧の絵になる', async (example, title) => {
+    const created = await POST(post(JSON.stringify({ example })));
     expect(created.status).toBe(201);
     const { project } = await created.json();
-    expect(project).toMatchObject({ title: '花火の上がるポスター', publishedVersion: 1 });
+    expect(project).toMatchObject({ title, publishedVersion: 1 });
     const { projects } = await (await GET()).json();
     expect(projects).toMatchObject([{ id: project.id, arType: 'imageTracking', published: true }]);
     expect(projects[0].thumbnail).toContain('image-1');
