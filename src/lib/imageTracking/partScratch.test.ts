@@ -267,6 +267,19 @@ describe('createPartScratch（画像・文字を隠す銀色の面。docs/specs/
     expect(button()?.hidden).toBe(false);
   });
 
+  it('「こすらずに見る」を続けて 2 回押したとき、消えたボタンの後ろに当たる 2 回目は受けない（R5）', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const { lay, scratch, button } = setup();
+    lay();
+    scratch.update(0.016);
+    expect(scratch.endPress().taken).toBe(false);
+    button()?.click();
+    now.mockReturnValue(1399);
+    expect(scratch.endPress()).toEqual({ taken: true, part: null });
+    now.mockReturnValue(1400);
+    expect(scratch.endPress()).toEqual({ taken: false, part: null });
+  });
+
   it('なぞったまま「こすらずに見る」を押し、なぞり続けても、演出は 1 回だけ（R4・R5）', () => {
     const { lay, touch, fire, scratch, button, onReveal } = setup();
     const { part } = lay();

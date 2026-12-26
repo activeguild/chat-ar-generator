@@ -9,6 +9,8 @@ const LONG_SIDE = 1024;
 const RUB = 0.1;
 /** 残りの面が薄くなって消える長さ（秒） */
 const FADE_SECONDS = 0.3;
+/** 「こすらずに見る」を続けて 2 回押したとき、消えたボタンの後ろに当たる 2 回目を受けない長さ（ミリ秒） */
+const DOUBLE_TAP_MS = 400;
 
 /**
  * canvas は指を受ける所、dock は「こすらずに見る」を置く領域（画面の下の .hud）、
@@ -27,6 +29,7 @@ export function createPartScratch(
   let finger = null;
   /** いまの押し方が、面への操作だったか。その後に届く click を、押したことにしないため */
   let press = null;
+  let buttonAt = Number.NEGATIVE_INFINITY;
 
   function makeCanvas(width, height) {
     const made = document.createElement('canvas');
@@ -46,6 +49,7 @@ export function createPartScratch(
         (cover) => cover.fading === null && isSeen(cover.part),
       );
       for (const cover of seen) reveal(cover);
+      buttonAt = performance.now();
       if (seen.length > 0) onReveal();
     });
     dock.prepend(button);
@@ -194,11 +198,12 @@ export function createPartScratch(
       }
       if (!button) buildButton();
     },
-    /** click が、面への操作の続きか。面を押しただけ（なぞっていない）なら、その部品を返す */
+    /** click が、面への操作（「こすらずに見る」を含む）の続きか。面を押しただけ（なぞっていない）なら、その部品を返す */
     endPress() {
       const last = press;
       press = null;
-      return { taken: last !== null, part: last && !last.moved ? last.part : null };
+      const again = performance.now() - buttonAt < DOUBLE_TAP_MS;
+      return { taken: again || last !== null, part: last && !last.moved ? last.part : null };
     },
     /** 毎フレーム（描く前）に呼ぶ。elapsed は前からの秒数 */
     update(elapsed) {
