@@ -19,10 +19,12 @@ const fold = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const PHOTO_SIZE = { width: 0.85, height: 0.6 };
 /** 左右に回した写真の手前の端が占めてよい、画面の高さに対する割合。横長の画面では、端が目に迫って上下が切れやすい */
 const PHOTO_EDGE = 0.9;
+// 画像トラッキングで手に取った物を、2 本の指で大きくできる倍率（docs/specs/part-pick-up-zoom.md）
+const MAX_ZOOM = 4;
 /** 手に取った・戻した直後の、続けて押した 2 回目を受けない長さ（ミリ秒） */
 const DOUBLE_TAP_MS = 600;
 
-/** 手に取っている間の案内 */
+/** 360 度で手に取っている間の案内 */
 export function handGuide(label) {
   return `${label ? `「${label}」` : ''}なぞると回せます。もう一度押すと戻ります。`;
 }
@@ -221,7 +223,7 @@ export function createPartHand(T, { camera, anchor, dock, instant }) {
   const view = new T.PerspectiveCamera();
   const hint = Object.assign(document.createElement('p'), {
     className: 'note hand-hint',
-    textContent: handGuide(''),
+    textContent: 'なぞると回り、2 本の指で大きくなります。\nもう一度押すと戻ります。',
     hidden: true,
   });
   dock.prepend(hint);
@@ -235,6 +237,7 @@ export function createPartHand(T, { camera, anchor, dock, instant }) {
   const drag = new T.Quaternion();
   const offset = new T.Vector3();
   const matrix = new T.Matrix4();
+  const magnify = new T.Matrix4();
 
   function finish() {
     scene.remove(held.copy);
@@ -344,6 +347,8 @@ export function createPartHand(T, { camera, anchor, dock, instant }) {
         resting: true, // 前のフレームで、画像の上か手元に着いていたか
         from: { center: new T.Vector3(), turn: new T.Quaternion(), scale: 1 },
         to: { center: new T.Vector3(), scale: 1 },
+        zoom: 1,
+        shift: { x: 0, y: 0 }, // 大きくしたときの、画面の中でのずれ（端までが 1）
       };
       readPlace();
       pose();
@@ -362,9 +367,23 @@ export function createPartHand(T, { camera, anchor, dock, instant }) {
     /** 指が動いた分（px）だけ、なぞった向きに回す */
     turn(dx, dy) {
       if (!holding) return;
+      // 大きくしたときも、表面が指と同じくらいの速さで動くようにする
+      const perPx = TURN_PER_PX / held.zoom;
       held.turn
-        .premultiply(drag.setFromAxisAngle(UP, dx * TURN_PER_PX))
-        .premultiply(drag.setFromAxisAngle(RIGHT, dy * TURN_PER_PX));
+        .premultiply(drag.setFromAxisAngle(UP, dx * perPx))
+        .premultiply(drag.setFromAxisAngle(RIGHT, dy * perPx));
+    },
+    /** 大きさを scale 倍し、画面の from に見えていた所を to へ動かす（中央が 0、端が ±1、上が +） */
+    zoom(scale, from, to = from) {
+      if (!holding) return;
+      const zoom = Math.min(MAX_ZOOM, Math.max(1, held.zoom * scale));
+      const ratio = zoom / held.zoom;
+      const { shift } = held;
+      // 1 倍のときの画面の端が、画面の端より内側に入らない範囲に収める
+      const within = (n) => Math.min(zoom - 1, Math.max(1 - zoom, n));
+      shift.x = within(to.x - ratio * (from.x - shift.x));
+      shift.y = within(to.y - ratio * (from.y - shift.y));
+      held.zoom = zoom;
     },
     /** 毎フレーム、部品と画像の置き場所を動かした後に呼ぶ */
     update(dt) {
@@ -379,8 +398,13 @@ export function createPartHand(T, { camera, anchor, dock, instant }) {
     /** 場面を描いた後に呼び、手に取った物を手前に重ねる */
     render(renderer) {
       if (!held) return;
-      view.projectionMatrix.copy(camera.projectionMatrix);
-      view.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+      // 物を近づけたり大きくしたりすると、回したときに端が目の後ろへ抜けるので、映した後の絵を大きくする
+      const e = smooth(held.k);
+      const zoom = 1 + (held.zoom - 1) * e;
+      const { x, y } = held.shift;
+      magnify.set(zoom, 0, 0, x * e, 0, zoom, 0, y * e, 0, 0, 1, 0, 0, 0, 0, 1);
+      view.projectionMatrix.multiplyMatrices(magnify, camera.projectionMatrix);
+      view.projectionMatrixInverse.copy(view.projectionMatrix).invert();
       renderer.autoClear = false;
       renderer.clearDepth();
       renderer.render(scene, view);

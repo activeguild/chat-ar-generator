@@ -6,7 +6,7 @@ const THREE_MODULE: string = 'three';
 const THREE = await import(THREE_MODULE);
 
 type Vec = { x: number; y: number; z: number };
-const GUIDE = 'なぞると回せます。もう一度押すと戻ります。';
+const GUIDE = 'なぞると回り、2 本の指で大きくなります。\nもう一度押すと戻ります。';
 const hint = () => {
   const found = document.querySelector('.hand-hint') as HTMLElement;
   return found.hidden ? null : found.textContent;
@@ -57,16 +57,26 @@ function setup({ aspect = 0.5, fov = 60, instant = false } = {}) {
   };
   /** 手元の場面に出ている写し（無ければ undefined） */
   const copy = () => hand.scene.children.find((o: { isMesh?: boolean }) => o.isMesh);
+  /** 手元の場面を描くときの映し方（大きくして見る分が入る） */
+  const lens = () => {
+    let seen = new THREE.Matrix4();
+    const render = (_: unknown, view: { projectionMatrix: typeof seen }) => {
+      seen = view.projectionMatrix.clone();
+    };
+    hand.render({ autoClear: true, clearDepth: () => {}, render });
+    return seen;
+  };
   /** 写しが画面に占める幅・高さ（0〜1）と、中心 */
   const looks = () => {
     const mesh = copy();
+    const projection = lens();
     mesh.updateWorldMatrix(true, false);
     const { position } = mesh.geometry.attributes;
     const box = new THREE.Box3();
     const point = new THREE.Vector3();
     for (let i = 0; i < position.count; i++) {
       point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
-      box.expandByPoint(point.applyMatrix4(camera.projectionMatrix));
+      box.expandByPoint(point.applyMatrix4(projection));
     }
     const { x, y } = box.getSize(new THREE.Vector3());
     return { width: x / 2, height: y / 2, center: box.getCenter(new THREE.Vector3()) as Vec };
@@ -77,7 +87,7 @@ function setup({ aspect = 0.5, fov = 60, instant = false } = {}) {
     const at = place.meshes[0].getWorldPosition(new THREE.Vector3());
     return at.applyMatrix4(camera.matrixWorldInverse);
   };
-  return { camera, anchor, hand, add, ball, photo, run, copy, looks, seenAt };
+  return { camera, anchor, hand, add, ball, photo, run, copy, lens, looks, seenAt };
 }
 
 describe('createPartHand（画像トラッキングで押した物を手に取る。part-pick-up.md）', () => {
@@ -337,6 +347,99 @@ describe('createPartHand（画像トラッキングで押した物を手に取�
     hand.render(renderer);
     expect(calls).toEqual(['clearDepth', 'render false']);
     expect(renderer.autoClear).toBe(true);
+  });
+});
+
+describe('手に取った物を大きくする（part-pick-up-zoom.md）', () => {
+  const CENTER = { x: 0, y: 0 };
+  /** 写真（幅いっぱいに出る）を手に取って、出そろった所 */
+  const holding = () => {
+    const scene = setup({ aspect: 0.5 });
+    const part = scene.photo(1, 1);
+    scene.hand.take(part);
+    scene.run(1);
+    return { ...scene, part };
+  };
+
+  it('大きさは 1〜4 倍で、前の大きさに掛ける（R1）', () => {
+    const { hand, looks } = holding();
+    expect(looks().width).toBeCloseTo(0.85, 3);
+    hand.zoom(2, CENTER);
+    expect(looks().width).toBeCloseTo(1.7, 3);
+    hand.zoom(1.5, CENTER);
+    expect(looks().width).toBeCloseTo(2.55, 3);
+    hand.zoom(10, CENTER);
+    expect(looks().width).toBeCloseTo(3.4, 3);
+    hand.zoom(0.01, CENTER);
+    expect(looks().width).toBeCloseTo(0.85, 3);
+  });
+
+  it('指の間にあった所が、指の間に残る。上限を超えて広げてもずれない（R2）', () => {
+    const { hand, lens } = holding();
+    const at = { x: 0.6, y: 0.3 };
+    // 画面の at に見えている、手元の距離の点
+    const spot = new THREE.Vector3(at.x, at.y, 0).applyMatrix4(lens().invert());
+    spot.multiplyScalar(-0.3 / spot.z);
+    const seen = () => spot.clone().applyMatrix4(lens());
+    for (const scale of [2, 1.7, 5]) {
+      hand.zoom(scale, at);
+      expect(seen().x).toBeCloseTo(at.x, 5);
+      expect(seen().y).toBeCloseTo(at.y, 5);
+    }
+    hand.zoom(1, at, { x: 0.4, y: 0.35 });
+    expect(seen().x).toBeCloseTo(0.4, 5);
+    expect(seen().y).toBeCloseTo(0.35, 5);
+  });
+
+  it('動かせるのは、1 倍のときの画面の端が画面の端に来るまで。1 倍に戻すと中央に戻る（R2）', () => {
+    const { hand, looks } = holding();
+    hand.zoom(3, CENTER);
+    hand.zoom(1, CENTER, { x: -10, y: 10 });
+    expect(looks().center.x).toBeCloseTo(-2, 5);
+    expect(looks().center.y).toBeCloseTo(2, 5);
+    hand.zoom(0.5, CENTER);
+    expect(Math.abs(looks().center.x)).toBeLessThanOrEqual(0.5001);
+    hand.zoom(0.1, { x: 0.9, y: -0.9 });
+    expect(looks().center.x).toBeCloseTo(0, 5);
+    expect(looks().center.y).toBeCloseTo(0, 5);
+  });
+
+  it('大きくした分だけ、なぞって回る角度を小さくし、大きさは残る（R4）', () => {
+    const { hand, looks, run, copy } = holding();
+    hand.zoom(4, CENTER);
+    hand.turn(90, 0);
+    run(1 / 60);
+    const front = new THREE.Vector3(0, 0, 1).applyQuaternion(copy().quaternion);
+    expect(front.x).toBeCloseTo(Math.sin(Math.PI / 16), 5);
+    expect(looks().height).toBeGreaterThan(1.6);
+  });
+
+  it('戻す間に大きさも戻り、着いたときは画像の上の部品とずれない。次は 1 倍から始まる（R6）', () => {
+    const { hand, looks, run, lens, camera, part } = holding();
+    hand.zoom(4, CENTER, { x: 1, y: 1 });
+    hand.putBack();
+    let last = looks().width;
+    for (let i = 0; i < 26; i++) {
+      run(1 / 60);
+      expect(looks().width).toBeLessThanOrEqual(last + 1e-6);
+      last = looks().width;
+    }
+    const [now, plain] = [lens().elements, camera.projectionMatrix.elements];
+    for (const i of [0, 5, 8, 9]) expect(now[i]).toBeCloseTo(plain[i], 1);
+    run(0.2);
+    clock += 1000;
+    hand.take(part);
+    run(1);
+    expect(looks().width).toBeCloseTo(0.85, 3);
+  });
+
+  it('手に取っていない・戻っている途中は、大きさを変えない（R6）', () => {
+    const { hand, looks, run } = holding();
+    hand.putBack();
+    hand.zoom(3, CENTER);
+    expect(looks().width).toBeCloseTo(0.85, 3);
+    run(1);
+    expect(() => hand.zoom(3, CENTER)).not.toThrow();
   });
 });
 
