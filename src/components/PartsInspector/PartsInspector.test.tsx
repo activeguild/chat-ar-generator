@@ -1318,6 +1318,69 @@ describe('PartsInspector', () => {
     await userEvent.selectOptions(tap, '出さない');
     expect(latest.features.tap).toEqual({ type: 'none' });
   });
+
+  it('機能: タップの演出を、上から降る見本からも選べる。色の欄は見本の下に出て、消えても高さを残す（editor-tap-picker.md の R1〜R4・R6）', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(200);
+    const onChange = vi.fn();
+    const inspector = (config: ImageTrackingConfig) => (
+      <FoldProvider>
+        <PartsInspector
+          config={config}
+          uploads={uploads}
+          media={media}
+          errors={[]}
+          selection={{ kind: 'section', section: 'features' }}
+          onChange={onChange}
+          onUpload={vi.fn()}
+          onUploadMedia={vi.fn()}
+          onCutOut={vi.fn()}
+        />
+      </FoldProvider>
+    );
+    const { rerender } = render(inspector(itConfig));
+    await userEvent.click(toggleOf('class~="tapFall"'));
+    const list = screen.getByRole('list', { name: 'タップの演出の見本' });
+    expect(
+      within(list)
+        .getAllByRole('button')
+        .map((b) => [b.textContent, b.getAttribute('aria-pressed')]),
+    ).toEqual([
+      ['出さない', 'true'],
+      ['紙吹雪', 'false'],
+      ['きらめき', 'false'],
+      ['ハート', 'false'],
+      ['星', 'false'],
+    ]);
+    expect(list.querySelectorAll('.tapFall')).toHaveLength(5);
+    await userEvent.click(within(list).getByRole('button', { name: 'ハート' }));
+    const hearts: ImageTrackingConfig = {
+      ...itConfig,
+      features: { ...itConfig.features, tap: { type: 'hearts', colors: ['#FF5C8A', '#FF9EBB'] } },
+    };
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(hearts, true);
+    rerender(inspector(hearts));
+    const color = screen.getByLabelText('タップの色 1');
+    expect(list.compareDocumentPosition(color)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    const kept = color.closest('[style*="min-height"]');
+    expect(kept).toHaveStyle({ minHeight: '200px' });
+    const note = screen.getByText(
+      '「再生」を押すと 1 回降ります。書き出したページでは、画像が見えている間に画面を押すと降ります',
+    );
+    expect(list.compareDocumentPosition(note)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    // いまの演出を押しても、直した色を既定に戻さない
+    rerender(
+      inspector({
+        ...hearts,
+        features: { ...hearts.features, tap: { type: 'hearts', colors: ['#00FF00'] } },
+      }),
+    );
+    await userEvent.click(within(list).getByRole('button', { name: 'ハート' }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    rerender(inspector(itConfig));
+    expect(kept).toBeEmptyDOMElement();
+    expect(kept).toHaveStyle({ minHeight: '200px' });
+  });
+
   it('ナレーション: くり返さない動画があれば「動画が終わってから流す」を付けられる', async () => {
     render(
       <Harness

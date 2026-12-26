@@ -2,7 +2,7 @@ import { ChevronDown, type LucideIcon } from 'lucide-react';
 import { Button } from '../Button/Button';
 import { SelectField } from '../EditFields/EditFields';
 import { ignoreHeldEnter, useFold } from '../FoldGroup/FoldGroup';
-import { Entrance, LpAccent, Motion, SampleChoices } from '../SampleChoices/SampleChoices';
+import { Entrance, LpAccent, Motion, SampleChoices, Tap } from '../SampleChoices/SampleChoices';
 import styles from './SamplePicker.module.scss';
 
 /** 見本の絵の無いもの（icon）は、選択欄からだけ選べる。選んでいる間は、絵の場所に印を出す */
@@ -14,6 +14,8 @@ type Option<T extends string> = { value: T; label: string } & (
   | { entrance: string }
   /** LP の見出しの飾りか開始ボタンの動き（前置きの付いた値） */
   | { accent: string }
+  /** 物を押したときの演出の値。粒が弾ける（tapFalls なら上から降る）のをくり返す印を見本にする */
+  | { tap: string; tapFalls: boolean }
   /** 絵にするものが無い（模様の「なし」など）。格子では文だけ、いまのものの所では白い面にする */
   | { blank: true }
   | { icon: LucideIcon }
@@ -76,6 +78,11 @@ export function SamplePicker<T extends string>({
         {'entrance' in current && (
           <span className={`${styles.current} ${styles.moving}`}>
             <Entrance entrance={current.entrance} />
+          </span>
+        )}
+        {'tap' in current && (
+          <span className={`${styles.current} ${styles.moving}`}>
+            <Tap tap={current.tap} falls={current.tapFalls} />
           </span>
         )}
         {'accent' in current && (

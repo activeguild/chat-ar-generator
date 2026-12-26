@@ -77,6 +77,12 @@ function Harness({
   );
 }
 
+/** 中の見本の印で、どの欄の「見本から選ぶ」かを見分ける */
+const toggleOf = (mark: string) =>
+  screen
+    .getAllByRole('button', { name: '見本から選ぶ' })
+    .find((b) => b.querySelector(mark)) as HTMLElement;
+
 const optionTexts = (el: HTMLElement) =>
   [...el.querySelectorAll('option')].map((o) => o.textContent);
 const object = (index: number): SceneSelection => ({ kind: 'object', index });
@@ -1677,11 +1683,11 @@ describe('SceneInspector', () => {
     ]);
   });
 
-  it('押したときの演出を選べ、選んでいる間は編集画面では出ないことを書く（ar360-tap-burst.md の R7）', async () => {
+  it('押したときの演出を選べ、選んでいる間は3D ビューでは出ないことを書く（ar360-tap-burst.md の R7）', async () => {
     render(<Harness initial={editConfig} start={section('features')} />);
     const features = within(screen.getByRole('group', { name: '機能' }));
     const field = features.getByLabelText('押したときの演出');
-    const note = '編集画面では出ません。書き出したページでオブジェクトを押すと出ます';
+    const note = '3D ビューでは出ません。書き出したページでオブジェクトを押すと出ます';
     expect(optionTexts(field)).toEqual(['出さない', '紙吹雪', 'きらめき', 'ハート', '星']);
     expect(field).toHaveValue('none');
     expect(features.queryByText(note)).toBeNull();
@@ -1693,11 +1699,39 @@ describe('SceneInspector', () => {
     expect(features.queryByText(note)).toBeNull();
   });
 
+  it('押したときの演出を動く見本からも選べ、演出だけが変わる。案内は見本の下に出て、消えても高さを残す（editor-tap-picker.md の R2・R3・R6）', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(36);
+    render(<Harness initial={editConfig} start={section('features')} />);
+    const features = within(screen.getByRole('group', { name: '機能' }));
+    await userEvent.click(toggleOf('.tapBurst'));
+    const list = features.getByRole('list', { name: '押したときの演出の見本' });
+    const samples = within(list);
+    expect(samples.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      '出さない',
+      '紙吹雪',
+      'きらめき',
+      'ハート',
+      '星',
+    ]);
+    expect(samples.getByRole('button', { pressed: true })).toHaveTextContent('出さない');
+    await userEvent.click(samples.getByRole('button', { name: '星' }));
+    expect(latest).toEqual({
+      ...editConfig,
+      features: { ...editConfig.features, tap: 'stars' },
+    });
+    const note = features.getByText(/^3D ビューでは出ません。/);
+    expect(list.compareDocumentPosition(note)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    const kept = note.parentElement;
+    await userEvent.click(samples.getByRole('button', { name: '出さない' }));
+    expect(kept).toBeEmptyDOMElement();
+    expect(kept).toHaveStyle({ minHeight: '36px' });
+  });
+
   it('登場のしかたを動く見本からも選べ、押すたびに「元に戻す」の別の 1 回分になる。案内は見本の下に出て、消えても高さを残す（editor-entrance-picker.md の R2〜R4・R6）', async () => {
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(36);
     render(<Harness initial={editConfig} start={section('features')} />);
     const features = within(screen.getByRole('group', { name: '機能' }));
-    await userEvent.click(features.getByRole('button', { name: '見本から選ぶ' }));
+    await userEvent.click(toggleOf('[data-entrance]'));
     const list = features.getByRole('list', { name: '登場のしかたの見本' });
     const samples = within(list);
     expect(

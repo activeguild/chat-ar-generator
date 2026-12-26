@@ -117,7 +117,7 @@ export function LpAccent({ accent }: { accent: string }) {
 const TAP_PIECES = Array.from({ length: 10 }, (_, i) => i);
 
 /** 物を押したときの演出の見本。粒が弾ける（降る）のをくり返す。粒の場所は CSS で決める */
-function Tap({ tap, falls }: { tap: string; falls: boolean }) {
+export function Tap({ tap, falls }: { tap: string; falls: boolean }) {
   return (
     <span
       className={`${styles.motion} ${falls ? styles.tapFall : styles.tapBurst}`}
@@ -193,7 +193,7 @@ function Sound({
 
 /**
  * 型・景色・形・周囲の演出・LP の部品の画像（docs/specs/preset-choice-samples.md など）や色の帯（docs/specs/color-choice-samples.md）・LP の見た目（docs/specs/look-choice-samples.md）の見本・物の揺れ方の動く見本（docs/specs/motion-choice-samples.md）・登場のしかたの動く見本（docs/specs/entrance-choice-samples.md）・LP の見出しの飾りと開始ボタンの動きの見本（docs/specs/lp-accent-choice-samples.md）・物を押したときの演出の動く見本（docs/specs/tap-choice-samples.md）を見て、環境音・押したときの音は聞いて（docs/specs/sound-choice-samples.md・tap-sound-choice-samples.md）選ぶ選択肢。
- * 選び方は A2UI のチップと同じ。編集画面の形・並べ方・揺れ方・登場のしかた・LP の背景の模様・見出しの飾り・ボタンの動きの見本（SamplePicker）と環境音（docs/specs/editor-sound-samples.md）・押したときの音（docs/specs/ar360-tap-sound.md）・クリアの音（docs/specs/find-game-clear-sound.md）でも使う
+ * 選び方は A2UI のチップと同じ。編集画面の形・並べ方・揺れ方・登場のしかた・押したときの演出・LP の背景の模様・見出しの飾り・ボタンの動きの見本（SamplePicker）と環境音（docs/specs/editor-sound-samples.md）・押したときの音（docs/specs/ar360-tap-sound.md）・クリアの音（docs/specs/find-game-clear-sound.md）でも使う
  */
 export function SampleChoices({
   options,
