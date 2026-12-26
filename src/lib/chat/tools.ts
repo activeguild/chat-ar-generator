@@ -561,7 +561,11 @@ export const TOOLS: BetaTool[] = [
               info: {
                 type: ['object', 'null'],
                 description: OBJECT_INFO_DESCRIPTION,
-                properties: { heading: { type: 'string' }, text: { type: 'string' } },
+                properties: {
+                  heading: { type: 'string' },
+                  text: { type: 'string' },
+                  photo: { type: 'string' },
+                },
                 required: ['heading', 'text'],
               },
             },
@@ -814,7 +818,11 @@ export const TOOLS: BetaTool[] = [
               info: {
                 type: ['object', 'null'],
                 description: INFO_DESCRIPTION,
-                properties: { heading: { type: 'string' }, text: { type: 'string' } },
+                properties: {
+                  heading: { type: 'string' },
+                  text: { type: 'string' },
+                  photo: { type: 'string' },
+                },
                 required: ['heading', 'text'],
               },
               ...PLACEMENT_PROPERTIES,

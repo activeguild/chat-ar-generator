@@ -289,8 +289,10 @@ function PartFields(props: PartProps) {
           <InfoFields
             info={part.info ?? null}
             note={INFO_NOTE}
+            uploads={uploads}
             errorsAt={(key) => errorsAt(`info.${key}`)}
             onChange={(info) => set({ info })}
+            onUpload={props.onUpload}
           />
         )}
       </FieldGroup>

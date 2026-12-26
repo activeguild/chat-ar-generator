@@ -7,6 +7,7 @@ import { sceneName } from '../ar360/scenes';
 import { checkImageTrackingAssets } from '../imageTracking/assets';
 import { parseImageTrackingConfig, unknownUrlErrors } from '../imageTracking/config';
 import type { ProjectRecord } from '../projects/store';
+import { keepInfoPhotos } from './infoPhoto';
 import { missingLineupBadges, withoutNoBadges } from './lineupBadges';
 import { lpNotice } from './lpNotice';
 import { keepLpOmitted } from './lpOmitted';
@@ -111,13 +112,25 @@ function parseInput(
     const { target, notice } = keepShowOnPc(before?.target ?? null, parsed.config.target);
     const pickUp = keepPartPickUp(before?.features ?? null, parsed.config.features);
     const features = keepPartFeatures(before?.features ?? null, pickUp.features);
-    const motion = keepPartMotion(before?.parts ?? null, parsed.config.parts);
+    // 説明を比べる前に写真を補う（写真だけを省いた説明を、前と違う説明とみなさないように）
+    const photos = keepInfoPhotos(itemsOf(record.config), parsed.config.parts);
+    const motion = keepPartMotion(before?.parts ?? null, photos.items);
     const info = keepPartInfo(before?.parts ?? null, motion.parts);
-    const lost = before === null ? lostByKind(itemsOf(record.config), itemsOf(parsed.config)) : '';
+    const lost =
+      before === null
+        ? lostByKind(itemsOf(record.config), itemsOf({ ...parsed.config, parts: photos.items }))
+        : '';
     return {
       ok: true,
       config: { ...parsed.config, target, features: features.features, parts: info.parts },
-      notice: notice + pickUp.notice + features.notice + motion.notice + info.notice + lost,
+      notice:
+        notice +
+        pickUp.notice +
+        features.notice +
+        motion.notice +
+        photos.notice +
+        info.notice +
+        lost,
     };
   }
   // 画像トラッキングから切り替えたときは、引き継ぐ前の 360 度の値が無い
@@ -126,7 +139,8 @@ function parseInput(
   if (!parsed.ok) return parsed;
   const missing = missingSpiralHeights(previous, parsed.config);
   if (missing !== null) return { ok: false, errors: [missing] };
-  const info = keepObjectInfo(previous?.objects ?? [], parsed.config.objects);
+  const photos = keepInfoPhotos(itemsOf(record.config), parsed.config.objects);
+  const info = keepObjectInfo(previous?.objects ?? [], photos.items);
   const next = { ...parsed.config, objects: info.objects };
   const heights = resetHeights(previous, keepOmitted(previous, next));
   return {
@@ -134,8 +148,9 @@ function parseInput(
     config: heights.config,
     notice:
       keptNotice(previous, parsed.config) +
+      photos.notice +
       info.notice +
-      (previous === null ? lostByKind(itemsOf(record.config), itemsOf(parsed.config)) : '') +
+      (previous === null ? lostByKind(itemsOf(record.config), photos.items) : '') +
       heights.notice +
       sceneNotice(previous, heights.config),
   };

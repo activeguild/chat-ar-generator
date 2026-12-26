@@ -1,5 +1,5 @@
 // 置いた物を押すと画面の下に出る説明（画像トラッキングは docs/specs/part-tap-info.md、360 度は ar360-tap-info.md。
-// 前へ・次へは info-tour.md、見つけるゲームは find-game-info.md）。
+// 前へ・次へは info-tour.md、見つけるゲームは find-game-info.md、写真は info-photo.md）。
 // 「＋」の印は物の子にせず anchor に置く（編集画面の選択の枠と、押した物の判定に入れないため）。
 
 /** 物が見えていて、まだ 1 度も開いていない間に出す案内 */
@@ -168,6 +168,23 @@ export function createPartInfo(
     return true;
   }
 
+  /**
+   * 説明の写真（docs/specs/info-photo.md）を読み始める。押したときに待たせないよう、登場したら先に読んでおく。
+   * 読めなければ外し、次に開いたときに読み直す（毎コマは読み直さない）
+   */
+  function loadPhoto(item) {
+    const { heading, photo } = item.part.spec.info;
+    if (!photo || item.photo) return;
+    const img = element('img', { className: 'part-info-photo', alt: `${heading}の写真` });
+    img.draggable = false;
+    img.addEventListener('error', () => {
+      img.remove();
+      item.photo = null;
+    });
+    img.src = `./${photo}`;
+    item.photo = img;
+  }
+
   function show(item) {
     current = item;
     const several = steps && items.length > 1;
@@ -175,8 +192,10 @@ export function createPartInfo(
     place.number.textContent = `${items.indexOf(item) + 1} / ${items.length}`;
     const { heading, text } = item.part.spec.info;
     card.querySelector('h2').textContent = heading;
-    card.querySelector('p')?.remove();
+    for (const old of card.querySelectorAll('.part-info-photo, p')) old.remove();
     const body = card.querySelector('.part-info-body');
+    loadPhoto(item);
+    if (item.photo) body.append(item.photo);
     if (text !== '') body.append(element('p', { textContent: text }));
     card.hidden = false;
     body.scrollTop = 0;
@@ -225,7 +244,7 @@ export function createPartInfo(
     mark.renderOrder = 100;
     mark.visible = false;
     anchor.add(mark);
-    items.push({ part, solid, mark, x: 0, y: 0, radius: 0, appeared: false });
+    items.push({ part, solid, mark, x: 0, y: 0, radius: 0, appeared: false, photo: null });
   }
 
   /** 印の置き場所と大きさを、物とカメラに合わせる。画面での位置（px）も控える（押した所との比較に使う） */
@@ -395,7 +414,10 @@ export function createPartInfo(
       const shown = isShown();
       for (const item of items) {
         // かざす画像を見失うと、登場は始めに戻る。スマホを下ろして読んでいる間も移れるよう、別に覚える
-        item.appeared ||= item.part.settled;
+        if (!item.appeared && item.part.settled) {
+          item.appeared = true;
+          loadPhoto(item);
+        }
         if (shown) placeMark(item, time);
         else item.mark.visible = false;
         item.mark.material.map = item === current ? textures.current : textures.plain;

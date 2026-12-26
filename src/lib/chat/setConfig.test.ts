@@ -634,6 +634,82 @@ describe('setConfig（360 度の押すと出る説明。ar360-tap-info.md の R9
   });
 });
 
+describe('setConfig（説明の写真。info-photo.md の R7）', () => {
+  const photo = 'image-1.jpg';
+  const info = { heading: '工場', text: '1965 年' };
+  const edited = { ...info, text: '1965 年に建てました' };
+  const kept =
+    '説明の photo は書かれていなかったので、前の写真を残しました（工場）。やめるときは photo に "" を書いてください。';
+  const around = (value: object) => ({
+    ...editConfig,
+    arType: 'ar360' as const,
+    objects: editConfig.objects.map((o, i) => (i === 0 ? { ...o, info: value } : o)),
+  });
+  const place = { x: 0, y: 0, z: 0, size: 0.5, tilt: 0, appear: 'pop' } as const;
+  const heart = { type: 'shape', shape: 'heart', color: '#FF0000', spin: false, ...place } as const;
+  const tracking = (value: object) => ({
+    ...itConfig,
+    parts: [...itConfig.parts, { ...heart, info: value }],
+  });
+  const cases = [
+    ['360 度', SET_AR_CONFIG, around],
+    ['画像トラッキング', SET_IMAGE_TRACKING_CONFIG, tracking],
+  ] as const;
+
+  const run = async (
+    config: unknown,
+    tool: typeof SET_AR_CONFIG | typeof SET_IMAGE_TRACKING_CONFIG,
+    { arType: _type, ...input }: { arType?: string },
+  ) => {
+    const uploads = [...editUploads.filter((u) => u.file !== photo), target];
+    const record = projectRecord({
+      config: config as ArConfig,
+      uploads,
+      media: [video],
+      typedTexts: [said],
+    });
+    const { ok, text } = await setConfig(record, tool, input, async () => {});
+    expect(ok, text).toBe(true);
+    return { text, config: record.config };
+  };
+
+  it.each(cases)('%s: 文だけ直して省くと、前の写真を残して知らせる', async (_, tool, make) => {
+    const { text, config } = await run(make({ ...info, photo }), tool, make(edited));
+    expect(config).toEqual(make({ ...edited, photo }));
+    expect(text).toContain(kept);
+    // 写真を補ってから説明を比べるので、外れたとは知らせない
+    expect(text).not.toContain('前の説明（工場）');
+  });
+
+  it.each(cases)('%s: 空の文字なら写真をやめ、知らせない', async (_, tool, make) => {
+    const before = make({ ...info, photo });
+    const { text, config } = await run(before, tool, make({ ...info, photo: '' }));
+    expect(JSON.stringify(config)).not.toContain('"photo"');
+    expect(text).not.toContain('工場');
+  });
+
+  it.each(cases)('%s: 説明ごと省いても、写真は残る', async (_, tool, make) => {
+    const before = make({ ...info, photo });
+    const { config } = await run(
+      before,
+      tool,
+      JSON.parse(JSON.stringify(make({})), (key, v) => (key === 'info' ? undefined : v)),
+    );
+    expect(config).toEqual(before);
+  });
+
+  it('AR の種類を変えても、見出しの同じ説明の写真は残す', async () => {
+    const { text, config } = await run(
+      around({ ...info, photo }),
+      SET_IMAGE_TRACKING_CONFIG,
+      tracking(info),
+    );
+    expect(config).toEqual(tracking({ ...info, photo }));
+    expect(text).toContain(kept);
+    expect(text).not.toContain('AR の種類が変わったので、前の説明');
+  });
+});
+
 describe('setConfig（かざす画像を PC の画面に出すか。lp-target-on-pc.md の R7）', () => {
   const shown = { ...itConfig, target: { ...itConfig.target, showOnPc: true } };
   const run = async (config: ArConfig, input: unknown) => {
