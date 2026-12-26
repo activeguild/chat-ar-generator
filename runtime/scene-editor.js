@@ -142,8 +142,18 @@ orbit.update();
 const gizmo = new TransformControls(camera, renderer.domElement);
 gizmo.setSize(0.9);
 scene.add(gizmo.getHelper());
+// 最後に知らせた、見ている向き（tellFacing）
+let facing;
+// ギズモで掴んでいる間に届いた state。描き直すとギズモが外れて、ついて来なくなるので、離すまで待たせる
+let heldState = null;
 gizmo.addEventListener('dragging-changed', (e) => {
   orbit.enabled = !e.value;
+  tellFacing();
+  if (e.value || heldState === null) return;
+  state = heldState;
+  heldState = null;
+  build();
+  buildAmbient();
 });
 
 function makeLabel(text) {
@@ -307,6 +317,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
   const hit = ray.intersectObjects(items.map((o) => o.mesh))[0];
   const index = hit ? hit.object.userData.index : null;
   press = { x: e.clientX, y: e.clientY, index, moved: false };
+  tellFacing();
   if (index !== null) {
     orbit.enabled = false;
     if (index !== state.selected) {
@@ -387,6 +398,12 @@ window.addEventListener('message', (event) => {
   if (press !== null && press.index !== null && data.state.revision !== state.revision) {
     press = { x: Number.POSITIVE_INFINITY, y: 0, index: null, moved: false };
   }
+  // 元に戻したとき（revision が違う）は、掴んだままにせず描き直す
+  if (gizmo.dragging && data.state.revision === state.revision) {
+    heldState = data.state;
+    return;
+  }
+  heldState = null;
   state = data.state;
   build();
   buildAmbient();
@@ -406,7 +423,6 @@ buildAmbient();
 
 // 矢印キーで物を動かす向きを、チャット画面が決めるために、見ている向きを知らせる（変わったときだけ）。
 // 手前から見るのが 0 で、右へ 90 度回るごとに 1。物をドラッグしている間は null で、キーでは動かさせない
-let facing;
 function tellFacing() {
   const dragging = gizmo.dragging || (press !== null && press.index !== null);
   const quarter = Math.round(orbit.getAzimuthalAngle() / (Math.PI / 2));

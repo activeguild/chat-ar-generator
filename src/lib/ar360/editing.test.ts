@@ -886,6 +886,22 @@ describe('nudgeObject（editor-arrow-keys.md の R1・R3・R4）', () => {
     expect(position(nudgeObject(top, 0, 'z', 1))).toEqual({ x: 0, y: 5, z: -19.9 });
     const near = at(0, 0, -1);
     expect(nudgeObject(near, 0, 'z', 1)).toBe(near);
+    // 斜めの端でも、円に沿って滑らない
+    const corner = at(6.7, 0, -18.9);
+    expect(nudgeObject(corner, 0, 'x', 1)).toBe(corner);
+    expect(nudgeObject(corner, 0, 'z', -1)).toBe(corner);
+    expect(position(nudgeObject(corner, 0, 'x', -1))).toEqual({ x: 6.6, y: 0, z: -18.9 });
+  });
+
+  it('高さだけを動かすときは、方角と距離を変えない（R3）', () => {
+    const [first, ...rest] = editConfig.objects;
+    const placed = { ...first, azimuth: 184.1, distance: 19.3, height: 0 } as typeof first;
+    const config = {
+      ...editConfig,
+      layout: { type: 'manual' },
+      objects: [placed, ...rest.map((o) => ({ ...o, azimuth: 0, distance: 5 }))],
+    } as Ar360Config;
+    expect(nudgeObject(config, 0, 'y', 1).objects[0]).toEqual({ ...placed, height: 0.1 });
   });
 
   it('方角と距離に丸めても、どこからでも 1 回ごとに動き、横にずれない（決定 5）', () => {

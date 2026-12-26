@@ -722,6 +722,7 @@ const NUDGE = 0.1;
 
 /**
  * オブジェクトを、X・Y・Z のどれか 1 つの向き（−1 か 1）へ 0.1 m 動かす（docs/specs/editor-arrow-keys.md）。
+ * 動ける範囲の外へは動かさない（placeObjectAt に詰めさせると、端の円に沿って滑り、押していない向きにも動く）。
  * 方角と距離に丸めると元の値に戻る所では、動くまで足す幅を広げる（決定 5）
  */
 export function nudgeObject(
@@ -730,9 +731,21 @@ export function nudgeObject(
   axis: keyof Vector3,
   sign: number,
 ): Ar360Config {
-  const from = objectPosition(config, index);
+  const manual = toManual(config);
+  const from = objectPosition(manual, index);
+  if (axis === 'y') {
+    // 方角と距離は計算し直さない（丸めで X・Z がずれる）
+    const height = round1(clamp(from.y + sign * NUDGE, MIN_HEIGHT, MAX_HEIGHT));
+    if ((height - from.y) * sign < NUDGE / 2) return config;
+    const objects = manual.objects.map((o, i) => (i === index ? { ...o, height } : o));
+    return { ...manual, objects };
+  }
+  const reach = Math.hypot(from.x, from.z);
   for (const step of [NUDGE, NUDGE * 1.25, NUDGE * 1.5]) {
-    const next = placeObjectAt(config, index, { ...from, [axis]: from[axis] + sign * step });
+    const to = { ...from, [axis]: from[axis] + sign * step };
+    const distance = Math.hypot(to.x, to.z);
+    if (distance > Math.max(MAX_DISTANCE, reach) || distance < Math.min(MIN_DISTANCE, reach)) break;
+    const next = placeObjectAt(manual, index, to);
     if ((objectPosition(next, index)[axis] - from[axis]) * sign >= NUDGE / 2) return next;
   }
   return config;
