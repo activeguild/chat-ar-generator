@@ -33,6 +33,7 @@ const SECTION_NAMES: Record<string, Names> = {
     autoLook: '自動で見回す',
     spatialAudio: '立体音響',
     fireworks: '花火',
+    foundLight: '見つけたときの光',
     walking: '歩いて近づく',
     ambient: '周囲の演出',
     completion: 'クリアのメッセージ',

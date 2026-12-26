@@ -3,7 +3,7 @@ import { createSceneSound } from '../../../runtime/scene-sound.js';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { AMBIENT_SOUNDS, type AmbientSound } from '../ar360/config';
 import { nextRequests } from '../chat/nextRequests';
-import { keepPartSounds } from '../chat/partSounds';
+import { keepPartFeatures } from '../chat/partFeatures';
 import { type ImageTrackingConfig, parseImageTrackingConfig } from './config';
 import { removePart, setPartSound } from './editing';
 import { renderImageTrackingPage } from './page';
@@ -55,13 +55,13 @@ describe('環境音の設定（image-tracking-ambient-sound.md の R1・R4・R9�
   it('省いた書き出しでは前の値を残し、消し方を伝える', () => {
     const notice =
       'features.ambientSound（rain）は書かれていなかったので、前の値を残しました。環境音を消すときは features.ambientSound に "none" を書いてください。';
-    expect(keepPartSounds(make('rain').features, make().features)).toEqual({
+    expect(keepPartFeatures(make('rain').features, make().features)).toEqual({
       features: make('rain').features,
       notice,
     });
     // 押したときの音と両方を省いたら、両方を残して両方を伝える
     const both = { ...make('rain').features, tapSound: 'bell' } as const;
-    const kept = keepPartSounds(both, make().features);
+    const kept = keepPartFeatures(both, make().features);
     expect(kept.features).toEqual(both);
     expect(kept.notice).toContain('features.tapSound（bell）');
     expect(kept.notice).toContain(notice);
@@ -70,11 +70,11 @@ describe('環境音の設定（image-tracking-ambient-sound.md の R1・R4・R9�
   it('書いた値はそのまま使い、前が無い・なしなら伝えない', () => {
     for (const next of ['none', 'waves'] as const) {
       const { features } = make(next);
-      expect(keepPartSounds(make('rain').features, features)).toEqual({ features, notice: '' });
+      expect(keepPartFeatures(make('rain').features, features)).toEqual({ features, notice: '' });
     }
     for (const previous of [null, make().features, make('none').features]) {
       const { features } = make();
-      expect(keepPartSounds(previous, features)).toEqual({ features, notice: '' });
+      expect(keepPartFeatures(previous, features)).toEqual({ features, notice: '' });
     }
   });
 

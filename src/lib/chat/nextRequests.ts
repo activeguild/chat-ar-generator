@@ -52,6 +52,10 @@ const PART_AMBIENT_SOUND = {
   text: 'かざす画像の絵に合う音（波や雨、小鳥の声など）を、画像が見えている間、流したいです。合うものを提案してください。',
 };
 const FIREWORKS = { label: '花火を上げる', text: '花火が上がるようにしてください。' };
+const FOUND_LIGHT = {
+  label: '見つけた瞬間に光らせる',
+  text: 'かざす画像を見つけた瞬間に、光が走る演出を付けたいです。雰囲気に合うものを提案してください。',
+};
 const TAP = {
   label: '押すと弾ける演出を付ける',
   text: '押すと紙吹雪などが出る演出を付けたいです。演出の候補を見せてください。',
@@ -284,6 +288,7 @@ function imageTrackingRules(config: ImageTrackingConfig): Rule[] {
     [!features.pickUp && parts.some(canPickUp), PICK_UP],
     [lacksBlock(lp, 'share'), SHARE],
     [!target.showOnPc, TARGET_ON_PC],
+    [(features.foundLight ?? 'none') === 'none', FOUND_LIGHT],
     [ambient.type === 'none', AMBIENT],
     [!hasSound(config) && !playsPartAmbientSound(features), PART_AMBIENT_SOUND],
     [!fireworks, FIREWORKS],

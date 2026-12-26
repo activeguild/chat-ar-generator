@@ -586,6 +586,10 @@ describe('nextRequests（画像トラッキング）', () => {
         'PC で開いた人が、画面に出したかざす画像にスマホをかざして試せるようにしてください。',
       ],
       [
+        '見つけた瞬間に光らせる',
+        'かざす画像を見つけた瞬間に、光が走る演出を付けたいです。雰囲気に合うものを提案してください。',
+      ],
+      [
         '雪や紙吹雪を降らせる',
         '雪や紙吹雪のような周りの演出を付けたいです。雰囲気に合うものを提案してください。',
       ],
@@ -709,6 +713,7 @@ describe('nextRequests（画像トラッキング）', () => {
         tap: { type: 'confetti', colors: ['#FFFFFF'] },
         tapSound: 'bell',
         ambientSound: 'waves',
+        foundLight: 'frame',
       },
     };
     expect(labels(config)).toEqual(['色や雰囲気を変える']);
