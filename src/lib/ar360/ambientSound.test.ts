@@ -37,12 +37,15 @@ describe('環境音の設定（ar360-ambient-sound.md の R1・R4・R9）', () =
       'fire',
       'cicadas',
       'windchime',
+      'musicbox',
+      'matsuri',
+      'sleigh',
     ]);
     for (const ambientSound of AMBIENT_SOUNDS) {
       const config = make({ ambientSound });
       expect(parseAr360Config(config)).toEqual({ ok: true, config });
     }
-    const crowd = { ...make(), features: { ...make().features, ambientSound: 'crowd' } };
+    const crowd = { ...make(), features: { ...make().features, ambientSound: 'music' } };
     const result = parseAr360Config(crowd);
     expect(result.ok).toBe(false);
     expect(result).toMatchObject({ errors: [expect.stringMatching(/^features\.ambientSound: /)] });
@@ -102,6 +105,13 @@ describe('環境音のあるページ（R7）', () => {
       '景色の音が流れます（「音あり」を押すと消せます）。',
     );
     expect(text(make({ ambientSound: 'rain' }))).toContain('景色の音が流れます。');
+    // ambient-music.md の R5
+    for (const ambientSound of ['musicbox', 'matsuri', 'sleigh'] as const) {
+      const music = text(make({ ambientSound }, 'top'));
+      expect(music).toContain('曲が流れます（「音あり」を押すと消せます）。');
+      expect(music).not.toContain('景色の音');
+      expect(text(make({ ambientSound }))).toContain('曲が流れます。');
+    }
     for (const off of [make(), make({ ambientSound: 'none' })]) {
       expect(text(off)).not.toContain('景色の音');
     }

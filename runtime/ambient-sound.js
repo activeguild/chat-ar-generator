@@ -391,6 +391,302 @@ function windchimes(add, random, seconds) {
   }
 }
 
+/** 半音の番号（69 = 440 Hz のラ）の周波数 */
+const pitch = (note) => 440 * 2 ** ((note - 69) / 12);
+
+/** たたいた音・はじいた音を作る。曲では同じ高さを何度も鳴らすので、波形は高さごとに 1 回だけ計算する */
+function struck(seconds, partials) {
+  const made = new Map();
+  return (note) => {
+    if (!made.has(note)) {
+      const length = Math.floor(seconds * SOUND_RATE);
+      const wave = new Float32Array(length);
+      for (const [ratio, strength, decay] of partials) {
+        const step = (TAU * pitch(note) * ratio) / SOUND_RATE;
+        for (let i = 0; i < length; i++) {
+          const t = i / SOUND_RATE;
+          // 最後は 0 まで下げて、切れ目を作らない
+          wave[i] +=
+            strength *
+            Math.sin(step * i) *
+            Math.exp(-t * decay) *
+            Math.min(1, t * 700) *
+            (1 - i / length);
+        }
+      }
+      made.set(note, wave);
+    }
+    const wave = made.get(note);
+    return (t) => wave[Math.min(wave.length - 1, Math.round(t * SOUND_RATE))];
+  };
+}
+
+// この製品のために作った曲（docs/specs/ambient-music.md）。[小節の中の拍, 半音の番号] を小節ごとに並べる。
+// 曲の長さは拍の間隔の整数倍にする（くり返しの継ぎ目で拍がずれないように）
+const MUSICBOX_CHORDS = [
+  [65, 69, 72],
+  [62, 65, 69],
+  [58, 62, 65],
+  [60, 64, 67],
+  [65, 69, 72],
+  [62, 65, 69],
+  [67, 70, 74],
+  [60, 64, 67],
+  [58, 62, 65],
+  [60, 64, 67],
+  [69, 72, 76],
+  [62, 65, 69],
+  [58, 62, 65],
+  [60, 64, 67],
+  [65, 69, 72],
+  [65, 69, 72],
+];
+const MUSICBOX_TUNE = [
+  [
+    [0, 81],
+    [2, 84],
+  ],
+  [
+    [0, 86],
+    [2, 81],
+  ],
+  [
+    [0, 82],
+    [1, 86],
+    [2, 89],
+  ],
+  [
+    [0, 88],
+    [2, 84],
+  ],
+  [
+    [0, 81],
+    [2, 84],
+  ],
+  [
+    [0, 89],
+    [2, 86],
+  ],
+  [
+    [0, 82],
+    [1, 81],
+    [2, 79],
+  ],
+  [[0, 84]],
+  [
+    [0, 86],
+    [2, 89],
+  ],
+  [
+    [0, 88],
+    [2, 91],
+  ],
+  [
+    [0, 93],
+    [2, 88],
+  ],
+  [[0, 89]],
+  [
+    [0, 86],
+    [1, 89],
+    [2, 86],
+  ],
+  [
+    [0, 84],
+    [1, 82],
+    [2, 79],
+  ],
+  [
+    [0, 81],
+    [2, 79],
+  ],
+  [[0, 77]],
+];
+
+/** オルゴール。3 拍子で、和音を 1 音ずつ分けて鳴らす上に、ふしを重ねる */
+function musicbox(add, random, seconds) {
+  const beat = seconds / 48;
+  const comb = struck(1.8, [
+    [1, 1, 2],
+    [2, 0.22, 3.5],
+    [5.4, 0.1, 16],
+  ]);
+  const play = (at, note, loud, pan) => {
+    const wave = comb(note);
+    // 櫛の歯がはじかれる時機は、わずかにそろわない
+    add(at + random() * 0.012, 1.8, pan, (t) => loud * wave(t));
+  };
+  MUSICBOX_CHORDS.forEach((chord, bar) => {
+    chord.forEach((note, i) => {
+      play((bar * 3 + i) * beat, note, i === 0 ? 0.42 : 0.3, 0.38);
+    });
+    for (const [at, note] of MUSICBOX_TUNE[bar]) play((bar * 3 + at) * beat, note, 0.8, 0.58);
+  });
+}
+
+// 1 文字が 0.125 秒。D: ドン / d: 軽いドン / k: 縁のカッ / C: 鉦の強い音 / c: 鉦の軽い音
+const MATSURI = [
+  ['D...d...D.d.D...', '..k...k.....k.k.', 'C.ccC.ccC.ccC.cc'],
+  ['D...d...D.d.D...', '..k...k.....k.kk', 'C.ccC.ccC.ccC.cc'],
+  ['D..d..D...d.D...', '....k...k.....k.', 'C.ccC.ccC.ccC.cc'],
+  ['D.d.D.d.D.D.....', '............k.kk', 'C.ccC.ccC.c.C...'],
+];
+
+/** ドン。スマホのスピーカーは低い音がほとんど出ないので、皮の張りの音（200 Hz より上）も混ぜる */
+function bigDrum(t) {
+  const fall = (from, to, speed) =>
+    TAU * (to * t + ((from - to) * (1 - Math.exp(-t * speed))) / speed);
+  return (
+    Math.sin(fall(165, 92, 22)) * Math.exp(-t * 7.5) +
+    0.5 * Math.sin(fall(400, 235, 30)) * Math.exp(-t * 14) +
+    0.2 * Math.sin(TAU * 610 * t) * Math.exp(-t * 45)
+  );
+}
+
+/** お祭りの太鼓。太鼓と、縁を打つ音と、鉦（かね） */
+function matsuri(add, random, seconds) {
+  const step = seconds / 128;
+  const soften = (t, p) => Math.min(1, t * 700) * (1 - p);
+  const hits = {
+    D: [0.55, 0.45, (t, p) => bigDrum(t) * soften(t, p)],
+    d: [0.45, 0.5, (t, p) => 0.5 * bigDrum(t * 1.12) * soften(t, p)],
+    k: [
+      0.07,
+      0.66,
+      (t, p) =>
+        0.4 * (Math.sin(TAU * 980 * t) + 0.6 * Math.sin(TAU * 1730 * t)) * soften(t, p) * (1 - p),
+    ],
+    C: [0.3, 0.28, (t, p) => 0.16 * gong(t, 9) * soften(t, p)],
+    c: [0.09, 0.28, (t, p) => 0.1 * gong(t, 40) * soften(t, p)],
+  };
+  for (let bar = 0; bar < 8; bar++) {
+    for (const line of MATSURI[bar % 4]) {
+      [...line].forEach((mark, i) => {
+        if (mark === '.') return;
+        const [duration, pan, tone] = hits[mark];
+        // 人が打つように、強さを少しずつ変える
+        const loud = 0.85 + random() * 0.15;
+        add((bar * 16 + i) * step, duration, pan, (t, p) => loud * tone(t, p));
+      });
+    }
+  }
+}
+
+/** 鉦の、にごった金属の音 */
+const gong = (t, decay) =>
+  (Math.sin(TAU * 2140 * t) + 0.8 * Math.sin(TAU * 3370 * t) + 0.5 * Math.sin(TAU * 4710 * t)) *
+  Math.exp(-t * decay);
+
+const SLEIGH_TUNE = [
+  [
+    [0, 79],
+    [1, 83],
+    [2, 86],
+    [3, 83],
+  ],
+  [
+    [0, 84],
+    [2, 88],
+  ],
+  [
+    [0, 86],
+    [1, 84],
+    [2, 81],
+    [3, 84],
+  ],
+  [[0, 83]],
+  [
+    [0, 83],
+    [1, 79],
+    [2, 83],
+    [3, 88],
+  ],
+  [
+    [0, 88],
+    [1, 86],
+    [2, 84],
+  ],
+  [
+    [0, 81],
+    [1, 84],
+    [2, 83],
+    [3, 81],
+  ],
+  [[0, 86]],
+  [
+    [0, 86],
+    [1, 83],
+    [2, 79],
+    [3, 83],
+  ],
+  [
+    [0, 84],
+    [1, 88],
+    [2, 86],
+    [3, 84],
+  ],
+  [
+    [0, 81],
+    [1, 86],
+    [2, 84],
+    [3, 81],
+  ],
+  [[0, 79]],
+];
+// 小節ごとの、下で支える 2 つの音（1 拍目と 3 拍目）
+const SLEIGH_BASS = [
+  [67, 74],
+  [60, 67],
+  [62, 69],
+  [67, 74],
+  [64, 71],
+  [60, 67],
+  [69, 76],
+  [62, 69],
+  [67, 74],
+  [60, 67],
+  [62, 69],
+  [67, 74],
+];
+
+/** 冬の鈴。シャンシャンと振り続ける鈴の上で、鉄琴が弾むふしを鳴らす */
+function sleigh(add, random, seconds) {
+  const beat = seconds / 48;
+  const plate = struck(1.6, [
+    [1, 1, 3.2],
+    [2.76, 0.25, 9],
+    [5.4, 0.08, 18],
+  ]);
+  const play = (at, note, loud, pan) => {
+    const wave = plate(note);
+    add(at, 1.6, pan, (t) => loud * wave(t));
+  };
+  SLEIGH_TUNE.forEach((bar, i) => {
+    for (const [at, note] of bar) play((i * 4 + at) * beat, note, 0.7, 0.56);
+    SLEIGH_BASS[i].forEach((note, k) => {
+      play((i * 4 + k * 2) * beat, note, 0.35, 0.42);
+    });
+  });
+  // たくさんの小さな鈴が、ばらばらに揺れて鳴る。1 振りごとに計算すると重いので、4 通りを順に使う
+  const jingles = [4650, 5480, 6310, 7240, 8150, 9120];
+  const shakes = Array.from({ length: 4 }, () => {
+    const phases = jingles.map(() => random() * TAU);
+    return Float32Array.from({ length: Math.floor(0.16 * SOUND_RATE) }, (_, i) => {
+      const t = i / SOUND_RATE;
+      let v = 0;
+      jingles.forEach((freq, k) => {
+        v += Math.sin(TAU * freq * t + phases[k]);
+      });
+      return v * Math.exp(-t * 26) * Math.min(1, t * 250) * (1 - t / 0.16);
+    });
+  });
+  for (let i = 0; i < 96; i++) {
+    const loud = i % 2 === 0 ? 0.11 : 0.065;
+    const shake = shakes[(i * 3) % 4];
+    add((i * beat) / 2, 0.16, 0.5, (t) => loud * shake[Math.round(t * SOUND_RATE)]);
+  }
+}
+
 // 層の大きさの合計は、物の場所を知らせる立体音響の音（ar360.js の chime の 0.45）を超えない。
 // スマホのスピーカーは低い音がほとんど出ないので、風と水の中も 300 Hz より上を含める
 const SOUNDS = new Map([
@@ -417,6 +713,10 @@ const SOUNDS = new Map([
     'windchime',
     [() => bed(13, 0.1, 191, blow(260, 300, 0.9)), () => events(23, 0.16, 201, windchimes)],
   ],
+  // 1 つ目は、余韻が消えたときに音が切れたように聞こえないための、ごく小さい空気の音
+  ['musicbox', [() => bed(13, 0.022, 211, air(600)), () => events(24, 0.21, 221, musicbox)]],
+  ['matsuri', [() => bed(13, 0.03, 231, air(700)), () => events(16, 0.36, 241, matsuri)]],
+  ['sleigh', [() => bed(13, 0.022, 251, air(600)), () => events(24, 0.24, 261, sleigh)]],
 ]);
 
 /** 種類ごとの波形。層ごとに [左, 右] */
