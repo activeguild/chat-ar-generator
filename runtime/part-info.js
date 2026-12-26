@@ -178,6 +178,7 @@ export function createPartInfo(
     const img = element('img', { className: 'part-info-photo', alt: `${heading}の写真` });
     img.draggable = false;
     img.addEventListener('error', () => {
+      if (img.isConnected) card.classList.remove('with-photo');
       img.remove();
       item.photo = null;
     });
@@ -195,6 +196,7 @@ export function createPartInfo(
     for (const old of card.querySelectorAll('.part-info-photo, p')) old.remove();
     const body = card.querySelector('.part-info-body');
     loadPhoto(item);
+    card.classList.toggle('with-photo', Boolean(item.photo));
     if (item.photo) body.append(item.photo);
     if (text !== '') body.append(element('p', { textContent: text }));
     card.hidden = false;

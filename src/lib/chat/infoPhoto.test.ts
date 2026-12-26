@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Info } from '../ar360/config';
-import { keepInfoPhotos as keep } from './infoPhoto';
-
-/** 説明ごと省いた物が無いとき（戻す説明が無いとき）の呼び方 */
-const keepInfoPhotos = (before: object[], after: Item[]) => keep(before, after, after);
+import { keepInfoPhotos } from './infoPhoto';
 
 type Item = { label: string; info?: Info | null };
 const PHOTO = 'image-1.jpg';
 const OTHER = 'image-2.png';
+const LOST = (list: string) =>
+  `前の説明の写真（${list}）は、外れました。ユーザーがやめた写真なら、このままにしてください。残すときは、付ける説明の photo にその名前を書いて、もう一度書き出してください。`;
 const item = (heading: string, photo?: string, text = ''): Item => ({
   label: heading,
   info: photo === undefined ? { heading, text } : { heading, text, photo },
@@ -40,21 +39,20 @@ describe('keepInfoPhotos（説明の写真。info-photo.md の R7）', () => {
     const after = [item('本社工場')];
     expect(keepInfoPhotos([item('工場', PHOTO)], after)).toEqual({
       items: after,
-      notice:
-        '前の説明の写真（工場）は、どの説明のものか決められないので外れました。残すときは、その説明の photo に画像の名前を書いて、もう一度書き出してください。',
+      notice: LOST('工場の image-1.jpg'),
     });
   });
 
   it('見出しの同じ説明が前か後に 2 つあるときは、付けずに知らせる', () => {
-    const lost = '前の説明の写真（工場・工場）は、どの説明のものか決められないので外れました。';
+    const lost = LOST('工場の image-1.jpg・工場の image-2.png');
     const twins = [item('工場', PHOTO), item('工場', OTHER)];
     const two = keepInfoPhotos(twins, [item('工場'), item('工場')]);
     expect(two.items).toEqual([item('工場'), item('工場')]);
-    expect(two.notice).toContain(lost);
-    expect(keepInfoPhotos(twins, [item('工場')]).notice).toContain(lost);
+    expect(two.notice).toBe(lost);
+    expect(keepInfoPhotos(twins, [item('工場')]).notice).toBe(lost);
     const split = keepInfoPhotos([item('工場', PHOTO)], [item('工場'), item('工場')]);
     expect(split.items).toEqual([item('工場'), item('工場')]);
-    expect(split.notice).toContain('前の説明の写真（工場）は');
+    expect(split.notice).toBe(LOST('工場の image-1.jpg'));
   });
 
   it('同じ写真がほかの説明に書かれていれば、外れたとは知らせない', () => {
@@ -70,10 +68,13 @@ describe('keepInfoPhotos（説明の写真。info-photo.md の R7）', () => {
     expect(notice).toBe('');
   });
 
-  it('行き先になりうる説明が無ければ知らせない（説明ごと無くなった分は、ほかの知らせが伝える）', () => {
+  it('説明ごと無くなった写真は、画像の名前を添えて知らせる（次の書き出しでは前の値が無く、戻せない）', () => {
     const before = [item('工場', PHOTO), item('海外')];
-    const gone: Item[] = [item('海外'), { label: '工場' }, { label: '工場', info: null }];
-    expect(keepInfoPhotos(before, gone)).toEqual({ items: gone, notice: '' });
+    const gone: Item[] = [item('海外'), { label: '工場' }];
+    expect(keepInfoPhotos(before, gone)).toEqual({
+      items: gone,
+      notice: LOST('工場の image-1.jpg'),
+    });
   });
 
   it('写真を使っていなければ、何も変えない', () => {
@@ -84,50 +85,16 @@ describe('keepInfoPhotos（説明の写真。info-photo.md の R7）', () => {
     });
   });
 
-  it('説明ごと省いて戻した物の写真は、新しい説明を足しても、外れたとは知らせない', () => {
-    const plant = item('工場', PHOTO);
-    const added = item('本社');
-    const after = [plant, added];
-    expect(keep([plant], [{ label: '工場' }, added], after)).toEqual({ items: after, notice: '' });
-  });
-
-  it('説明ごと省いて戻した物と見出しが同じでも、ほかの物の説明に写真を付けない', () => {
+  it('前の説明が写真ごと戻った物と見出しが同じでも、ほかの物の説明に写真を付けず、外れたとも知らせない', () => {
     const apple = { label: 'りんご', info: { heading: 'はずれ', text: 'a', photo: PHOTO } };
     const banana = { label: 'バナナ', info: { heading: 'はずれ', text: 'b' } };
-    const after = [apple, banana];
-    expect(keep([apple], [{ label: 'りんご' }, banana], after)).toEqual({
-      items: after,
-      notice: '',
-    });
-  });
-
-  it('null で説明ごとやめた物の写真は、新しい説明を足しても、外れたとは知らせない', () => {
-    const added = item('本社');
-    const labeled = keep(
-      [item('工場', PHOTO)],
-      [added, { label: '工場', info: null }],
-      [added, { label: '工場' }],
-    );
-    expect(labeled.notice).toBe('');
-    const part = { type: 'shape' };
-    const plain = keep(
-      [{ ...part, info: item('工場', PHOTO).info }],
-      [{ ...part, info: null }, added],
-      [part, added],
-    );
-    expect(plain.notice).toBe('');
-    // 別の物をやめただけなら知らせる
-    const other = keep(
-      [item('工場', PHOTO), item('海外')],
-      [added, { label: '海外', info: null }],
-      [added, { label: '海外' }],
-    );
-    expect(other.notice).toContain('前の説明の写真（工場）は');
+    const after = [apple, banana, item('本社')];
+    expect(keepInfoPhotos([apple], after)).toEqual({ items: after, notice: '' });
   });
 
   it('同じ写真を 2 つの説明で使っていて、片方が外れたら知らせる', () => {
     const before = [item('工場', PHOTO), item('海外', PHOTO)];
     const { notice } = keepInfoPhotos(before, [item('本社工場'), item('海外', PHOTO)]);
-    expect(notice).toContain('前の説明の写真（工場）は');
+    expect(notice).toBe(LOST('工場の image-1.jpg'));
   });
 });

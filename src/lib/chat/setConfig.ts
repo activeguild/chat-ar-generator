@@ -117,7 +117,7 @@ function parseInput(
     const features = keepPartFeatures(before?.features ?? null, pickUp.features);
     const motion = keepPartMotion(before?.parts ?? null, parsed.config.parts);
     const info = keepPartInfo(before?.parts ?? null, motion.parts);
-    const photos = keepInfoPhotos(itemsOf(record.config), parsed.config.parts, info.parts);
+    const photos = keepInfoPhotos(itemsOf(record.config), info.parts);
     const lost = before === null ? lostByKind(infosOf(record.config), infosOf(parsed.config)) : '';
     return {
       ok: true,
@@ -139,7 +139,7 @@ function parseInput(
   const missing = missingSpiralHeights(previous, parsed.config);
   if (missing !== null) return { ok: false, errors: [missing] };
   const info = keepObjectInfo(previous?.objects ?? [], parsed.config.objects);
-  const photos = keepInfoPhotos(itemsOf(record.config), parsed.config.objects, info.objects);
+  const photos = keepInfoPhotos(itemsOf(record.config), info.objects);
   const next = { ...parsed.config, objects: photos.items };
   const heights = resetHeights(previous, keepOmitted(previous, next));
   return {

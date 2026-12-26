@@ -799,6 +799,7 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       const bare = add({ info: { ...PLANT, text: '' } });
       infos.open(part);
       expect(order()).toEqual(['H2', 'IMG', 'P']);
+      expect(card()?.classList.contains('with-photo')).toBe(true);
       expect(photo()?.getAttribute('src')).toBe('./image-1.jpg');
       expect(photo()?.alt).toBe('工場の写真');
       expect(photo()?.draggable).toBe(false);
@@ -842,6 +843,7 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       infos.open(part);
       photo()?.dispatchEvent(new Event('error'));
       expect(order()).toEqual(['H2', 'P']);
+      expect(card()?.classList.contains('with-photo')).toBe(false);
       infos.update(0);
       infos.update(0);
       expect(loaded()).toHaveLength(1);

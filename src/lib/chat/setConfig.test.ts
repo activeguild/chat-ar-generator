@@ -659,7 +659,7 @@ describe('setConfig（説明の写真。info-photo.md の R7）', () => {
   const run = async (
     config: unknown,
     tool: typeof SET_AR_CONFIG | typeof SET_IMAGE_TRACKING_CONFIG,
-    { arType: _type, ...input }: { arType?: string },
+    { arType: _type, ...input }: { arType?: string; objects?: object[] },
   ) => {
     const uploads = [...editUploads.filter((u) => u.file !== photo), target];
     const record = projectRecord({
@@ -696,6 +696,26 @@ describe('setConfig（説明の写真。info-photo.md の R7）', () => {
       JSON.parse(JSON.stringify(make({})), (key, v) => (key === 'info' ? undefined : v)),
     );
     expect(config).toEqual(before);
+  });
+
+  it('物の名前を変えて説明が外れたら、写真の名前も知らせる（次の書き出しで戻せるように）', async () => {
+    const renamed = editConfig.objects.map((o, i) => (i === 0 ? { ...o, label: '本社' } : o));
+    const { text } = await run(around({ ...info, photo }), SET_AR_CONFIG, {
+      ...editConfig,
+      objects: renamed,
+    });
+    expect(text).toContain('前の説明（工場）は、');
+    expect(text).toContain('前の説明の写真（工場の image-1.jpg）は、外れました。');
+  });
+
+  it('説明ごと省いて戻した物の写真は、新しい説明を足しても、外れたとは知らせない', async () => {
+    const added = editConfig.objects.map((o, i) =>
+      i === 1 ? { ...o, info: { heading: '本社', text: '' } } : o,
+    );
+    const input = { ...editConfig, objects: added };
+    const { text } = await run(around({ ...info, photo }), SET_AR_CONFIG, input);
+    expect(text).toContain('前の説明を残しました（工場）');
+    expect(text).not.toContain('写真');
   });
 
   it('AR の種類を変えても、見出しの同じ説明の写真は残す', async () => {
