@@ -30,6 +30,8 @@ export function createPartScratch(
   /** いまの押し方が、面への操作だったか。その後に届く click を、押したことにしないため */
   let press = null;
   let buttonAt = Number.NEGATIVE_INFINITY;
+  /** いまの押し方が、「こすらずに見る」を続けて押した 2 回目か。離した時刻で決めると、少し長く置いた指がすり抜ける */
+  let again = false;
 
   function makeCanvas(width, height) {
     const made = document.createElement('canvas');
@@ -44,12 +46,12 @@ export function createPartScratch(
     button.className = 'btn btn-line scratch-reveal';
     button.textContent = 'こすらずに見る';
     button.hidden = true;
-    button.addEventListener('click', () => {
+    button.addEventListener('click', (e) => {
       const seen = [...covers.values()].filter(
         (cover) => cover.fading === null && isSeen(cover.part),
       );
       for (const cover of seen) reveal(cover);
-      buttonAt = performance.now();
+      buttonAt = e.timeStamp;
       if (seen.length > 0) onReveal();
     });
     dock.prepend(button);
@@ -102,6 +104,7 @@ export function createPartScratch(
   }
 
   canvas.addEventListener('pointerdown', (e) => {
+    again = e.timeStamp - buttonAt < DOUBLE_TAP_MS;
     // 離した知らせが届かないことがある。新しく触れた 1 本目で、前の指を忘れる
     if (e.isPrimary) {
       finger = null;
@@ -202,7 +205,6 @@ export function createPartScratch(
     endPress() {
       const last = press;
       press = null;
-      const again = performance.now() - buttonAt < DOUBLE_TAP_MS;
       return { taken: again || last !== null, part: last && !last.moved ? last.part : null };
     },
     /** 毎フレーム（描く前）に呼ぶ。elapsed は前からの秒数 */
