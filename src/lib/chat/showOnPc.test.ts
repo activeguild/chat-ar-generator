@@ -20,8 +20,15 @@ describe('keepShowOnPc（lp-target-on-pc.md の R7）', () => {
     }
   });
 
+  it('やめると書いた後に省いた書き出しでは、false のまま残す（サーバーが外したときと見分ける）', () => {
+    expect(keepShowOnPc(target(false), target(undefined, 'image-2.png'), true)).toEqual({
+      target: target(false, 'image-2.png'),
+      notice: '',
+    });
+  });
+
   it('前の設定が無い・前も出していないなら、何も足さず伝えない', () => {
-    for (const previous of [null, target(), target(false)]) {
+    for (const previous of [null, target()]) {
       expect(keepShowOnPc(previous, target(), false)).toEqual({ target: target(), notice: '' });
     }
   });

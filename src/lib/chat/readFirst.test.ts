@@ -56,6 +56,9 @@ describe('readFirst（書き出しの結果を読む前の質問）', () => {
     expect(readFirst(sample, swapped(false), false)).toBeNull();
     expect(readFirst(sample, swapped(true), false)).toBeNull();
     expect(readFirst(sample, sample, false)).toBeNull();
+    // 360 度に変えてから戻したときは、同じ画像で値が無くなる
+    const same = { ...sample, target: { file: sample.target.file } };
+    expect(readFirst(sample, same, false)).toBeNull();
     // 前から出していない・結果を読んだ後の返答・360 度に変えた
     expect(readFirst(swapped(false), swapped(), false)).toBeNull();
     expect(readFirst(swapped(), swapped(), false)).toBeNull();

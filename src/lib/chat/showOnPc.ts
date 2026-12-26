@@ -12,7 +12,11 @@ export function keepShowOnPc(
   next: Target,
   fromSample: boolean,
 ): { target: Target; notice: string } {
-  if (next.showOnPc !== undefined || !previous?.showOnPc) return { target: next, notice: '' };
+  if (next.showOnPc !== undefined || previous?.showOnPc === undefined) {
+    return { target: next, notice: '' };
+  }
+  // やめると決めた後の省略を、下で外したとき（undefined になる）と readFirst.ts が見分けられるようにする
+  if (!previous.showOnPc) return { target: { ...next, showOnPc: false }, notice: '' };
   if (fromSample && next.file !== previous.file) {
     return {
       target: next,

@@ -18,11 +18,12 @@ export const READ_COLOR_FIRST = WAIT + COLOR;
 export const READ_COUNTDOWN_FIRST = WAIT + COUNTDOWN;
 export const READ_ON_PC_FIRST = WAIT + ON_PC;
 
-/** この返答の書き出しで、サーバーが showOnPc を外したか（省いた true を外すのは、見本から替えたときだけ。showOnPc.ts） */
+/** この返答の書き出しで、サーバーが showOnPc を外したか（true が undefined になるのは、見本から替えて外したときだけ。やめると書いた後は false のまま。showOnPc.ts） */
 const droppedOnPc = (before: ArConfig | null, now: ArConfig): boolean =>
   before !== null &&
   isImageTracking(before) &&
   isImageTracking(now) &&
+  before.target.file !== now.target.file &&
   before.target.showOnPc === true &&
   now.target.showOnPc === undefined;
 
