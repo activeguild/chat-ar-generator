@@ -113,6 +113,37 @@ const Layout = z.discriminatedUnion('type', [
 /** 並べ方の型 */
 export const LAYOUT_TYPES = Layout.options.map((option) => option.shape.type.value);
 
+/** 花火の色の数の上限（docs/specs/firework-colors.md） */
+export const MAX_FIREWORK_COLORS = 3;
+
+/** Claude に渡す features.fireworkColors の説明。360 度と画像トラッキングで同じ */
+export const FIREWORK_COLORS_DESCRIPTION =
+  '花火の色（#RRGGBB を 1〜3 色）。1 発が 1 色で、書いた順に 1 発ずつ入れ替わる（ハート・しだれもこの色になる）。会社・チーム・推しの色や、紅白など、色を決めたいときだけ書く。書かなければ 7 色（ハートは赤、しだれは金）。黒・紺などの暗い色は夜の景色で、白は明るい景色や白い画像の上で見えにくい。fireworks が true のときだけ効く。省くと前の値が残る（7 色に戻すときは [] を書く）';
+
+export const FireworkColors = z
+  .array(Color)
+  .max(MAX_FIREWORK_COLORS)
+  .optional()
+  .describe(FIREWORK_COLORS_DESCRIPTION);
+
+type FireworkFeatures = { fireworks: boolean; fireworkColors?: string[] };
+
+/** 花火の色を省いた書き出しに引き継ぐ、前の色。書いてある・前も 7 色なら undefined */
+export function carriedFireworkColors(
+  previous: FireworkFeatures | null,
+  next: FireworkFeatures,
+): string[] | undefined {
+  const colors = previous?.fireworkColors ?? [];
+  return next.fireworkColors === undefined && colors.length > 0 ? colors : undefined;
+}
+
+export const FIREWORK_COLORS_RESET =
+  '花火の色を 7 色に戻すときは features.fireworkColors に [] を書いてください。';
+
+/** 花火の設定が Claude に伝わる形（引き継いだことを伝える文の、項目の名前と値） */
+export const fireworkColorsEntry = (colors: string[]) =>
+  `features.fireworkColors（${colors.join(', ')}）`;
+
 /** Claude に渡す turningPanorama の説明。zod の説明は Claude Code の経路、ツールの定義は API の経路で届く */
 export const TURNING_PANORAMA_DESCRIPTION =
   '360 度 AR だけ。体験の 360 度背景を、ぼかさずにゆっくり回して見せ、dim で暗くする。dim は必須で、0.5 くらいが読みやすい。文字の色は白などの明るい色にする。景色が見どころの体験や、開いた人の目を引きたい LP に合う';
@@ -660,6 +691,8 @@ export const Ar360ConfigSchema = z
         findGame: z.boolean(),
         spatialAudio: z.boolean(),
         fireworks: z.boolean(),
+        // この項目より前に作った設定には無く、7 色とみなす
+        fireworkColors: FireworkColors,
         walking: z.boolean(),
         ambient: Ambient.optional(),
         // この項目より前に作った設定には無く、出さない（いままでの 3 秒の表示）とみなす
@@ -1105,6 +1138,10 @@ export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar
     const { ambientSound } = previous.features;
     kept = { ...kept, features: { ...kept.features, ambientSound } };
   }
+  const fireworkColors = carriedFireworkColors(previous.features, next.features);
+  if (fireworkColors !== undefined) {
+    kept = { ...kept, features: { ...kept.features, fireworkColors } };
+  }
   if (next.features.tapSound === undefined && previous.features.tapSound !== undefined) {
     kept = { ...kept, features: { ...kept.features, tapSound: previous.features.tapSound } };
   }
@@ -1235,6 +1272,10 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
   if (autoLookKept) kept.push('features.autoLook（true）');
   const linkLineKept = next.features.linkLine === undefined && previous.features.linkLine === true;
   if (linkLineKept) kept.push('features.linkLine（true）');
+  const fireworkColors = carriedFireworkColors(previous.features, next.features);
+  // 花火が OFF なら、色を残しても何も出ないので伝えない
+  const fireworkColorsKept = fireworkColors !== undefined && next.features.fireworks;
+  if (fireworkColorsKept) kept.push(fireworkColorsEntry(fireworkColors));
   const ambientSound =
     next.features.ambientSound === undefined ? previous.features.ambientSound : undefined;
   const ambientSoundKept = ambientSound !== undefined && ambientSound !== 'none';
@@ -1303,6 +1344,7 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
     linkLineKept
       ? '置いた物をつなぐ線をやめるときは features.linkLine に false を書いてください。'
       : '',
+    fireworkColorsKept ? FIREWORK_COLORS_RESET : '',
     ambientSoundKept ? '環境音を消すときは features.ambientSound に "none" を書いてください。' : '',
     tapSoundKept ? '押したときの音を消すときは features.tapSound に "none" を書いてください。' : '',
     clearSoundKept ? 'クリアの音を消すときは features.clearSound に "none" を書いてください。' : '',

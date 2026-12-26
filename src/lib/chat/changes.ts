@@ -34,6 +34,7 @@ const SECTION_NAMES: Record<string, Names> = {
     linkLine: '物をつなぐ線',
     spatialAudio: '立体音響',
     fireworks: '花火',
+    fireworkColors: '花火',
     foundLight: '見つけたときの光',
     walking: '歩いて近づく',
     ambient: '周囲の演出',

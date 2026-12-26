@@ -475,13 +475,13 @@ export function sameConfig(a: unknown, b: unknown): boolean {
 }
 
 /**
- * 画面で見せる設定。周囲の演出の色のうち、打っている途中（#RRGGBB でない）ものは外す。
+ * 画面で見せる設定。周囲の演出・花火の色のうち、打っている途中（#RRGGBB でない）ものは外す。
  * 光らせた物の色が打っている途中なら、その物は光らせずに見せる（光の輪のグラデーションが色を読めず、描画が止まるため）。
  * 並べ方の距離・広がりの欄が空なら、既定の値の並びで見せる（editor-duplicate.md の決定 9）。
  * ほかの項目はそのまま見せる（色を打っている間もほかの編集はすぐ映す）
  */
 export function previewConfig<C extends ArConfig>(config: C): C {
-  return previewAmbient(previewGlow(previewLayout(config)));
+  return previewFireworks(previewAmbient(previewGlow(previewLayout(config))));
 }
 
 function previewLayout<C extends ArConfig>(config: C): C {
@@ -495,6 +495,13 @@ function previewGlow<C extends ArConfig>(config: C): C {
   const typing = (o: Ar360Config['objects'][number]) => o.glow === true && !HEX_COLOR.test(o.color);
   if (!config.objects.some(typing)) return config;
   return { ...config, objects: config.objects.map((o) => (typing(o) ? { ...o, glow: false } : o)) };
+}
+
+function previewFireworks<C extends ArConfig>(config: C): C {
+  const colors = config.features.fireworkColors;
+  if (colors === undefined || colors.every((c) => HEX_COLOR.test(c))) return config;
+  const fireworkColors = colors.filter((c) => HEX_COLOR.test(c));
+  return { ...config, features: { ...config.features, fireworkColors } };
 }
 
 function previewAmbient<C extends ArConfig>(config: C): C {
@@ -514,7 +521,7 @@ function previewAmbient<C extends ArConfig>(config: C): C {
 /**
  * 「なし」「出さない」など、設定に無いのと同じ意味の値を比べる前に取り除く
  * （周囲の演出の「なし」は決定 122、撮影ボタンの「出さない」は決定 162、クリアのメッセージの「なし」は決定 172、クリアのカードのコードの空は find-game-clear-code.md の R7、
- * 写真の文字の空は photo-caption.md の決定 6、写真の QR コードの OFF は photo-qr.md の R7、写真の枠の「なし」は photo-frame.md の R6、押したときの演出の「出さない」は ar360-tap-burst.md の R7、登場のしかたの「ふくらむ」は ar360-entrance-style.md の R6、見つける順番の OFF は find-game-order.md の R10、名前を隠す設定の OFF は find-game-hidden-names.md の R7、見つからないときのヒントの OFF は find-game-hint.md の R7、全部見つけたときの景色の「変えない」は find-game-clear-scene.md の R8、景色めぐりの空の並びは scene-tour.md の R1、手に取って見る設定の OFF は ar360-pick-up.md の R9、自動で見回す設定の OFF は ar360-auto-look.md の R6、環境音の「なし」は ar360-ambient-sound.md の R8、押したときの音の「なし」は ar360-tap-sound.md の R8、背景の正面の向きの 0 は background-front.md の R1、LP の動きなしは lp-entrance.md の R5、LP の模様なしは lp-pattern.md の R4、開始ボタンの動きなしは lp-button-motion.md の R6、見出しの飾りなしは lp-heading-mark.md の R6、
+ * 写真の文字の空は photo-caption.md の決定 6、写真の QR コードの OFF は photo-qr.md の R7、写真の枠の「なし」は photo-frame.md の R6、押したときの演出の「出さない」は ar360-tap-burst.md の R7、登場のしかたの「ふくらむ」は ar360-entrance-style.md の R6、見つける順番の OFF は find-game-order.md の R10、名前を隠す設定の OFF は find-game-hidden-names.md の R7、見つからないときのヒントの OFF は find-game-hint.md の R7、全部見つけたときの景色の「変えない」は find-game-clear-scene.md の R8、景色めぐりの空の並びは scene-tour.md の R1、手に取って見る設定の OFF は ar360-pick-up.md の R9、自動で見回す設定の OFF は ar360-auto-look.md の R6、花火の色の空の並び（7 色）は firework-colors.md の R8、環境音の「なし」は ar360-ambient-sound.md の R8、押したときの音の「なし」は ar360-tap-sound.md の R8、背景の正面の向きの 0 は background-front.md の R1、LP の動きなしは lp-entrance.md の R5、LP の模様なしは lp-pattern.md の R4、開始ボタンの動きなしは lp-button-motion.md の R6、見出しの飾りなしは lp-heading-mark.md の R6、
  * オブジェクトの光らせない（glow: false）は光らせるの仕様の決定 8、はずれでない（decoy: false）は find-game-decoy.md の R9、揺れ方の「ふわふわ浮く」は ar360-object-motion.md の R7）
  */
 export function withoutImplicitNone(value: unknown): unknown {
@@ -533,6 +540,7 @@ export function withoutImplicitNone(value: unknown): unknown {
       pickUp?: unknown;
       autoLook?: unknown;
       linkLine?: unknown;
+      fireworkColors?: unknown;
       ambientSound?: unknown;
       tapSound?: unknown;
       clearSound?: unknown;
@@ -592,6 +600,10 @@ export function withoutImplicitNone(value: unknown): unknown {
   }
   if (config?.features?.linkLine === false) {
     result = { ...result, features: { ...result?.features, linkLine: undefined } };
+  }
+  const { fireworkColors } = config?.features ?? {};
+  if (Array.isArray(fireworkColors) && fireworkColors.length === 0) {
+    result = { ...result, features: { ...result?.features, fireworkColors: undefined } };
   }
   if (config?.features?.ambientSound === 'none') {
     result = { ...result, features: { ...result?.features, ambientSound: undefined } };

@@ -4,6 +4,7 @@ import {
   Ambient,
   Color,
   errorMap,
+  FireworkColors,
   ImageFile,
   INFO_PHOTO_DESCRIPTION,
   Info,
@@ -260,6 +261,7 @@ export const ImageTrackingConfigSchema = z
     features: z
       .object({
         fireworks: z.boolean(),
+        fireworkColors: FireworkColors,
         foundLight: z.enum(FOUND_LIGHTS).optional().describe(FOUND_LIGHT_DESCRIPTION),
         ambient: Ambient,
         tap: Tap.optional(),
