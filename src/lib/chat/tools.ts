@@ -350,7 +350,7 @@ const AMBIENT_SCHEMA = {
       type: 'string',
       enum: ['none', ...AMBIENT_TYPES],
       description:
-        'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき / bubbles シャボン玉 / hearts ハート / leaves 落ち葉 / notes 音符 / stars 星 / rain 雨 / lanterns 空へ昇るランタン / butterflies 舞う蝶 / fireflies ゆっくり明滅して漂うホタル / shootingStars 夜空を流れる流れ星',
+        'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき / bubbles シャボン玉 / hearts ハート / leaves 落ち葉 / notes 音符 / stars 星 / rain 雨 / lanterns 空へ昇るランタン / butterflies 舞う蝶 / fireflies ゆっくり明滅して漂うホタル / shootingStars 夜空を流れる流れ星 / rosePetals 舞い落ちるバラの花びら / feathers ゆらゆら落ちる羽',
     },
     colors: {
       type: 'array',

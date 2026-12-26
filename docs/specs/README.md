@@ -215,4 +215,5 @@
 | [image-tracking-start-wait.md](./image-tracking-start-wait.md) | 画像トラッキングを始めてからカメラが映るまで、準備中とカメラの許可の案内を出す | 確定 |
 | [chat-undo-change.md](./chat-undo-change.md) | チャットの返答の下から、その変更を元に戻す（360 度・画像トラッキング） | 確定 |
 | [image-tracking-ambient-sound.md](./image-tracking-ambient-sound.md) | 画像トラッキングで、画像が見えている間、絵に合う環境音を流せるようにする | 確定 |
+| [ambient-rose-feather.md](./ambient-rose-feather.md) | 周囲の演出に、舞い落ちるバラの花びらと羽を足す（360 度・画像トラッキング） | 確定 |
 | [image-tracking-found-light.md](./image-tracking-found-light.md) | 画像トラッキングで、画像を見つけた瞬間に光が走ってから、中身が出るようにする | 確定 |

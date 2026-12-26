@@ -350,6 +350,8 @@ export const AMBIENT_TYPES = [
   'butterflies',
   'fireflies',
   'shootingStars',
+  'rosePetals',
+  'feathers',
 ] as const;
 export const AMBIENT_AMOUNTS = ['few', 'normal', 'many'] as const;
 

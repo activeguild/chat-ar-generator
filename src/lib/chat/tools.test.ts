@@ -1648,9 +1648,11 @@ describe('TOOLS', () => {
                         'butterflies',
                         'fireflies',
                         'shootingStars',
+                        'rosePetals',
+                        'feathers',
                       ],
                       description:
-                        'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき / bubbles シャボン玉 / hearts ハート / leaves 落ち葉 / notes 音符 / stars 星 / rain 雨 / lanterns 空へ昇るランタン / butterflies 舞う蝶 / fireflies ゆっくり明滅して漂うホタル / shootingStars 夜空を流れる流れ星',
+                        'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき / bubbles シャボン玉 / hearts ハート / leaves 落ち葉 / notes 音符 / stars 星 / rain 雨 / lanterns 空へ昇るランタン / butterflies 舞う蝶 / fireflies ゆっくり明滅して漂うホタル / shootingStars 夜空を流れる流れ星 / rosePetals 舞い落ちるバラの花びら / feathers ゆらゆら落ちる羽',
                     },
                     colors: {
                       type: 'array',
@@ -1860,7 +1862,7 @@ describe('prompt', () => {
       '並べ方が manual（1 つずつ場所を決めた）のときに並べ方を変えるなら、手で置いた位置が変わることをはっきり伝えて確認を取る',
     );
     expect(SYSTEM_PROMPT).toContain(
-      '周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタン・蝶・ホタル・流れ星から 1 つ）',
+      '周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタン・蝶・ホタル・流れ星・バラの花びら・羽から 1 つ）',
     );
     // 雨・虹を提案してよい場面（決定 252・253）
     expect(SYSTEM_PROMPT).toContain(
@@ -1891,6 +1893,18 @@ describe('prompt', () => {
     );
   });
 
+  it('バラの花びらと羽を提案してよい場面を指示する（ambient-rose-feather.md の R8）', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      'ブライダル・プロポーズ・記念日・バレンタイン・母の日・バラ園・コスメや香水などの体験なら、周囲の演出のバラの花びら（rosePetals。フラワーシャワーのように舞い落ちる）を提案してよい。押す・手に取る・床に積もらせることはできない',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '天使や翼・ブライダル・癒やし・睡眠や寝具・スキンケアなど、軽さややわらかさを伝える体験なら、周囲の演出の羽（feathers。ゆらゆら揺れながらゆっくり落ちる）を提案してよい。押す・手に取る・床に積もらせることはできない。追悼・慰霊の体験では自分からは提案しない（頼まれたら付ける）',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '画像トラッキングに羽を付けて書き出したときは、羽が小さく写るので、白地の画像の上では白や淡い色の羽が見えにくいことと、金や水色など別の色に変えられることを一言伝える（色は断りなく変えない）',
+    );
+  });
+
   it('アセットの方向性をプレビューで確認してから進めるよう指示する', () => {
     expect(SYSTEM_PROMPT).toContain(
       '方向性を言葉で提案し、set_ar_config で書き出してプレビューを見てもらい',
@@ -1914,7 +1928,7 @@ describe('prompt', () => {
       '- 見出し「オブジェクト」: 浮かべるもののイメージ（形・色・数）',
     );
     expect(SYSTEM_PROMPT).toContain(
-      '- 見出し「機能」: 欲しい機能（見つけるゲーム・立体音響・花火・歩いて近づく・周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタン・蝶・ホタル・流れ星から 1 つ））。複数選択にする',
+      '- 見出し「機能」: 欲しい機能（見つけるゲーム・立体音響・花火・歩いて近づく・周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタン・蝶・ホタル・流れ星・バラの花びら・羽から 1 つ））。複数選択にする',
     );
     expect(SYSTEM_PROMPT).toContain(
       'タイトルと説明文・背景・オブジェクトの案をまとめて set_ar_config で書き出し',
