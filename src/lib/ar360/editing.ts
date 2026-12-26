@@ -729,6 +729,42 @@ export function placeObjectAt(config: Ar360Config, index: number, at: Vector3): 
   };
 }
 
+/** 矢印キー 1 回で動かす幅（m） */
+const NUDGE = 0.1;
+
+/**
+ * オブジェクトを、X・Y・Z のどれか 1 つの向き（−1 か 1）へ 0.1 m 動かす（docs/specs/editor-arrow-keys.md）。
+ * 動ける範囲の外へは動かさない（placeObjectAt に詰めさせると、端の円に沿って滑り、押していない向きにも動く）。
+ * 方角と距離に丸めると元の値に戻る所では、動くまで足す幅を広げる（決定 5）
+ */
+export function nudgeObject(
+  config: Ar360Config,
+  index: number,
+  axis: keyof Vector3,
+  sign: number,
+): Ar360Config {
+  const manual = toManual(config);
+  const from = objectPosition(manual, index);
+  if (axis === 'y') {
+    // 方角と距離は計算し直さない（丸めで X・Z がずれる）
+    const height = round1(clamp(from.y + sign * NUDGE, MIN_HEIGHT, MAX_HEIGHT));
+    if ((height - from.y) * sign <= 0) return config;
+    const objects = manual.objects.map((o, i) => (i === index ? { ...o, height } : o));
+    return { ...manual, objects };
+  }
+  const reach = Math.hypot(from.x, from.z);
+  for (const step of [NUDGE, NUDGE * 1.25, NUDGE * 1.5]) {
+    const to = { ...from, [axis]: from[axis] + sign * step };
+    const distance = Math.hypot(to.x, to.z);
+    // 丸めて比べる。端の正面・真横では、横へ動いても距離はほとんど変わらない
+    if (round1(distance) > MAX_DISTANCE && distance > reach) break;
+    if (round1(distance) < MIN_DISTANCE && distance < reach) break;
+    const next = placeObjectAt(manual, index, to);
+    if ((objectPosition(next, index)[axis] - from[axis]) * sign >= NUDGE / 2) return next;
+  }
+  return config;
+}
+
 /** 角度を −180〜180 度に収め、1 度に丸める */
 export function normalizeAngle(deg: number): number {
   const wrapped = ((((Math.round(deg) + 180) % 360) + 360) % 360) - 180;

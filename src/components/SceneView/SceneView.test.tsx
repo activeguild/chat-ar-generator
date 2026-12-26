@@ -138,7 +138,7 @@ describe('SceneView', () => {
         .getAllByRole('button')
         .map((b) => looks(b)),
     ).toEqual([
-      ['移動', '移動（W）', '', 'move'],
+      ['移動', '移動（W）。矢印キーで少しずつ動かせます（Shift＋↑↓ で高さ）', '', 'move'],
       ['向き', '向き（E）', '', 'rotate-3d'],
       ['大きさ', '大きさ（R）', '', 'scaling'],
     ]);

@@ -555,6 +555,16 @@ describe('editHistory', () => {
     expect(changePlace(coded, scratch)).toBeNull();
   });
 
+  it('いまの内容から次の設定を作る関数も渡せる。続けて渡した分は重なる', () => {
+    const more = {
+      type: 'change',
+      config: ({ config }: { config: ArConfig }) => ({ ...config, title: `${config.title}+` }),
+      at: 0,
+    } as const;
+    const history = run(start(title('あ')), more, more);
+    expect(history.present).toEqual({ config: title('あ++'), selection: null });
+  });
+
   it('戻した直後に同じ欄を直しても、戻した所から新しい 1 回分にする。やり直せる分は消える', () => {
     const history = run(
       start(),

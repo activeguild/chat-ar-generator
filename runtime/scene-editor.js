@@ -1,7 +1,7 @@
 // チャット画面の「3D の編集」の中央の 3D ビュー（床のグリッドを外から見る）。生成ページには入れない。
 // チャット画面とは postMessage でやりとりする:
 //   受け取る: { source: 'ar360-editor-host', type: 'state', state: { objects, placements, selected, mode, ambient, revision } }
-//   送る:     { source: 'ar360-editor', type: 'ready' | 'select' | 'transform' | 'mode', ... }
+//   送る:     { source: 'ar360-editor', type: 'ready' | 'select' | 'transform' | 'mode' | 'facing', ... }
 // 位置は体験する人が原点（X は右・Y は上・Z は手前が正）。高さ 0 が目の高さ。
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
@@ -142,8 +142,29 @@ orbit.update();
 const gizmo = new TransformControls(camera, renderer.domElement);
 gizmo.setSize(0.9);
 scene.add(gizmo.getHelper());
+// 最後に知らせた、見ている向き（tellFacing）
+let facing;
+// 押したポインターと、ギズモを掴んでいるポインター（掴んでいなければ null）。別の指が触れることもあるので区別する
+let pressed = null;
+let grabbing = null;
+window.addEventListener(
+  'pointerdown',
+  (e) => {
+    pressed = e.pointerId;
+  },
+  true,
+);
+// ギズモで掴んでいる間に届いた state。描き直すとギズモが外れて、ついて来なくなるので、離すまで待たせる
+let heldState = null;
 gizmo.addEventListener('dragging-changed', (e) => {
   orbit.enabled = !e.value;
+  grabbing = e.value ? pressed : null;
+  tellFacing();
+  if (e.value || heldState === null) return;
+  state = heldState;
+  heldState = null;
+  show();
+  buildAmbient();
 });
 
 function makeLabel(text) {
@@ -189,7 +210,49 @@ function emissiveOf(i) {
   return selected ? 0.6 : 0.12;
 }
 
+/** 場所・向き・大きさを、いまの state に合わせる */
+function pose({ holder, body }, i) {
+  const spec = state.objects[i];
+  const place = state.placements[i];
+  setPlace(holder, spec, place);
+  body.scale.setScalar(place.scale);
+  const turn = spec.rotation ?? { x: 0, y: 0, z: 0 };
+  body.rotation.set(turn.x * DEG, turn.y * DEG, turn.z * DEG);
+}
+
+function setPlace(holder, spec, place) {
+  const rad = place.azimuth * DEG;
+  holder.position.set(
+    Math.sin(rad) * place.distance,
+    place.height,
+    -Math.cos(rad) * place.distance,
+  );
+  faceViewer(spec.shape, holder);
+}
+
+/** 場所と向きのほかに、物を作り直す値（形・色・ラベル・大きさなど） */
+const partsOf = ({ objects, placements }) =>
+  JSON.stringify([
+    objects.map((o) => [o.shape, o.color, o.glow, o.label]),
+    placements.map((p) => p.scale),
+  ]);
+let builtParts = '';
+
+/** state を映す。場所や選択だけが変わったときは、物を作り直さない（矢印キーを押し続けると 1 秒に 30 回ほど届く） */
+function show() {
+  if (partsOf(state) !== builtParts) {
+    build();
+    return;
+  }
+  // 付け直すと、ギズモで掴んでいた物を離したことになる
+  gizmo.detach();
+  items.forEach(pose);
+  highlight();
+  attachGizmo();
+}
+
 function build() {
+  builtParts = partsOf(state);
   gizmo.detach();
   for (const o of items) {
     scene.remove(o.holder);
@@ -202,13 +265,6 @@ function build() {
   items = state.objects.map((spec, i) => {
     const place = state.placements[i];
     const holder = new THREE.Group();
-    const rad = place.azimuth * DEG;
-    holder.position.set(
-      Math.sin(rad) * place.distance,
-      place.height,
-      -Math.cos(rad) * place.distance,
-    );
-    faceViewer(spec.shape, holder);
     const color = new THREE.Color(spec.color);
     const mat = new THREE.MeshStandardMaterial({
       color,
@@ -221,9 +277,6 @@ function build() {
     addAccents(THREE, mesh, spec.color);
     mesh.userData.index = i;
     const body = new THREE.Group();
-    body.scale.setScalar(place.scale);
-    const turn = spec.rotation ?? { x: 0, y: 0, z: 0 };
-    body.rotation.set(turn.x * DEG, turn.y * DEG, turn.z * DEG);
     body.add(mesh);
     holder.add(body);
     // 編集中は形と位置を見るので、光の輪は明滅させない
@@ -236,6 +289,7 @@ function build() {
     scene.add(holder);
     return { holder, body, mesh, mat };
   });
+  items.forEach(pose);
   attachGizmo();
 }
 
@@ -306,7 +360,8 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
   rayAt(e);
   const hit = ray.intersectObjects(items.map((o) => o.mesh))[0];
   const index = hit ? hit.object.userData.index : null;
-  press = { x: e.clientX, y: e.clientY, index, moved: false };
+  press = { id: e.pointerId, x: e.clientX, y: e.clientY, index, moved: false };
+  tellFacing();
   if (index !== null) {
     orbit.enabled = false;
     if (index !== state.selected) {
@@ -345,6 +400,16 @@ window.addEventListener('pointerup', (e) => {
   }
 });
 
+// タッチやペンの操作を OS に取り消されると pointerup が来ない。掴んだままにせず、いまの場所で離したことにする
+window.addEventListener('pointercancel', (e) => {
+  if (e.pointerId === grabbing) gizmo.pointerUp(null);
+  if (press?.id !== e.pointerId) return;
+  const { index, moved } = press;
+  press = null;
+  orbit.enabled = true;
+  if (index !== null && moved) sendTransform(index);
+});
+
 function highlight() {
   items.forEach((o, i) => {
     o.mat.emissiveIntensity = emissiveOf(i);
@@ -355,7 +420,8 @@ function highlight() {
 const KEYS = { w: 'translate', e: 'rotate', r: 'scale' };
 window.addEventListener('keydown', (e) => {
   const mode = KEYS[e.key.toLowerCase()];
-  if (mode === undefined || e.metaKey || e.ctrlKey || e.altKey) return;
+  // ギズモで掴んでいる間に替えると、掴んだときの値を別の操作の始まりとみなして、向きや大きさが崩れる
+  if (mode === undefined || gizmo.dragging || e.metaKey || e.ctrlKey || e.altKey) return;
   state.mode = mode;
   attachGizmo();
   tell({ type: 'mode', mode });
@@ -379,16 +445,44 @@ function buildAmbient() {
   if (ambient) scene.add(ambient.object);
 }
 
+// 矢印キーを押し続けている間、動かした後の state を待って、描かずに飛ばしたコマ数。待っていなければ null。
+// 描画が重い端末では、キーと描画が先に回されて message が届かず、離すまで物が止まって見える
+let skipped = null;
+// 届いた state をまだ描いていない。次のキーが先に来ても、必ず 1 コマ描いてから待つ
+let undrawn = false;
+const MAX_SKIPPED = 10;
+// チャット画面が矢印キーを受けるたびに起こす（左の一覧で押したキーは、このページには届かない）。
+// detail は、押し続けた分なら true。押し直したら、範囲の端で待つのをやめていても、また待てるようにする
+window.addEventListener('nudge', ({ detail: held }) => {
+  if (!held) skipped = null;
+  else if (!undrawn) skipped ??= 0;
+});
+
 window.addEventListener('message', (event) => {
   if (event.source !== window.parent || event.origin !== window.origin) return;
   const data = event.data;
   if (data?.source !== 'ar360-editor-host' || data.type !== 'state') return;
+  skipped = null;
+  undrawn = true;
   // ドラッグの途中で元に戻した。掴んでいた番号が別の物を指すこともあるので、離すまで何も動かさない
   if (press !== null && press.index !== null && data.state.revision !== state.revision) {
-    press = { x: Number.POSITIVE_INFINITY, y: 0, index: null, moved: false };
+    press = { ...press, x: Number.POSITIVE_INFINITY, index: null, moved: false };
   }
+  // 元に戻したとき（revision が違う）は、掴んだままにせず描き直す
+  if (gizmo.dragging && data.state.revision === state.revision) {
+    heldState = data.state;
+    // 向き・大きさを変えている間は、場所だけ先に合わせる（離したときに、古い場所を送り返さないように）
+    if (state.mode !== 'translate') {
+      items.forEach(({ holder }, i) => {
+        const place = heldState.placements[i];
+        if (place) setPlace(holder, state.objects[i], place);
+      });
+    }
+    return;
+  }
+  heldState = null;
   state = data.state;
-  build();
+  show();
   buildAmbient();
 });
 
@@ -404,14 +498,32 @@ resize();
 build();
 buildAmbient();
 
+// 矢印キーで物を動かす向きを、チャット画面が決めるために、見ている向きを知らせる（変わったときだけ）。
+// 手前から見るのが 0 で、右へ 90 度回るごとに 1。物をドラッグしている間は null で、キーでは動かさせない
+function tellFacing() {
+  const dragging = gizmo.dragging || (press !== null && press.index !== null);
+  const quarter = Math.round(orbit.getAzimuthalAngle() / (Math.PI / 2));
+  const turn = dragging ? null : (quarter + 4) % 4;
+  if (turn === facing) return;
+  facing = turn;
+  tell({ type: 'facing', turn });
+}
+
 // THREE.Clock は three 0.187 で非推奨になり、作るたびに警告を出すため performance.now() で測る
 let last = performance.now();
 renderer.setAnimationLoop(() => {
+  undrawn = false;
+  // 上限まで待っても届かなければ（範囲の端で動かないなど）、届くかキーを押し直すまで、もう待たない
+  if (skipped !== null && skipped < MAX_SKIPPED) {
+    skipped += 1;
+    return;
+  }
   const now = performance.now();
   // タブが裏にあった間の時間で粒が一気に動かないよう、1 フレームの進みを抑える
   ambient?.update(Math.min((now - last) / 1000, 0.05));
   last = now;
   orbit.update();
+  tellFacing();
   renderer.render(scene, camera);
 });
 tell({ type: 'ready' });
