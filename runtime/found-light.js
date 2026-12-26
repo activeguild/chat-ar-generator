@@ -55,25 +55,31 @@ float easeOut(float t) { float u = 1.0 - clamp(t, 0.0, 1.0); return 1.0 - u * u;
 `;
 
 const FRAGMENTS = {
-  // 縁に沿った位置（左上から時計回りに 0〜1）を求め、向かい合う 2 つの光が半周ずつ走って、縁を一周させる
+  // 向かい合う 2 つの角（左上・右下）から光が出て、それぞれ縁を半周する。
+  // t は、その点がある半周（上と右・下と左）の中の位置（0〜1）。角の外は、角と同じ位置とみなす。
+  // 半周の境目では、隣の半周の光も重ねて、にじみがまっすぐ切れないようにする
   frame: `${SHARED}
-float along(vec2 p) {
-  vec2 q = p / halfSize;
-  float w = halfSize.x * 2.0; float h = halfSize.y * 2.0; float total = 2.0 * (w + h);
+float halfway(vec2 p) {
+  vec2 q = clamp(p / halfSize, -1.0, 1.0);
+  float w = halfSize.x * 2.0; float h = halfSize.y * 2.0;
   vec2 d = halfSize - abs(p);
   float s = d.y < d.x
-    ? (p.y > 0.0 ? (q.x + 1.0) * 0.5 * w : w + h + (1.0 - q.x) * 0.5 * w)
-    : (p.x > 0.0 ? w + (1.0 - q.y) * 0.5 * h : 2.0 * w + h + (q.y + 1.0) * 0.5 * h);
-  return clamp(s, 0.0, total) / total;
+    ? (p.y > 0.0 ? q.x + 1.0 : 1.0 - q.x) * 0.5 * w
+    : w + (p.x > 0.0 ? 1.0 - q.y : q.y + 1.0) * 0.5 * h;
+  return s / (w + h);
+}
+float trail(float behind) {
+  return smoothstep(-0.04, 0.024, behind) * (0.25 + 0.75 * exp(-max(behind, 0.0) * 4.5));
 }
 void main() {
   vec2 d = abs(spot) - halfSize;
   float away = abs(length(max(d, 0.0)) + min(max(d.x, d.y), 0.0));
-  float ran = easeOut(progress / 0.6) * 0.5;
-  float behind = ran - fract(along(spot) * 2.0) * 0.5;
-  float trail = smoothstep(-0.02, 0.012, behind) * (0.25 + 0.75 * exp(-max(behind, 0.0) * 9.0));
+  float ran = easeOut(progress / 0.6);
+  float t = halfway(spot);
+  float before = trail(ran) * smoothstep(-0.07, 0.0, t - 1.0);
+  float after = trail(ran - 1.0) * (1.0 - smoothstep(0.0, 0.07, t));
   float all = smoothstep(0.5, 0.64, progress);
-  float shine = mix(trail, 1.0, all) * (1.0 - smoothstep(0.7, 1.0, progress));
+  float shine = mix(max(trail(ran - t), max(before, after)), 1.0, all) * (1.0 - smoothstep(0.7, 1.0, progress));
   float line = 1.0 - smoothstep(0.004, 0.016, away);
   paint(line * shine, (exp(-away * 26.0) - 0.02) * shine);
 }`,
