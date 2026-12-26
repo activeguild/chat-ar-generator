@@ -39,6 +39,7 @@ describe('readableUrl（R1・R2）', () => {
     ['先頭の BOM', '%EF%BB%BF%E7%A7%8B/', '%EF%BB%BF%E7%A7%8B/'],
     ['文字の向きを変える制御文字', '%E2%80%AE%E7%A7%8B/', '%E2%80%AE%E7%A7%8B/'],
     ['分かれた濁点', '%E3%81%8B%E3%82%99/', '%E3%81%8B%E3%82%99/'],
+    ['前の半角の文字に付く、分かれた記号', 'cafe%CC%81/caf%C3%A9/', 'cafe%CC%81/café/'],
   ])('打てる・見える文字だけを元に戻す（%s）', (_, path, expected) => {
     expect(readableUrl(`https://example.com/${path}`)).toBe(`https://example.com/${expected}`);
   });
@@ -48,6 +49,7 @@ describe('readableUrl（R1・R2）', () => {
     'https://example.com/%E3%81%8B%E3%82%99/',
     'https://example.com/%E7%A7%8B%E3%80%80/%E7%A5%AD/',
     'https://example.com/%82%A0/%E3%81%8C/',
+    'https://example.com/cafe%CC%81/',
   ])('書いた形を打つと、同じ URL になる（%s）', (url) => {
     // キーボードで打った文字は、濁点が合わさった形（NFC）になる
     expect(new URL(readableUrl(url).normalize('NFC')).href).toBe(url);
@@ -127,4 +129,17 @@ it.each(PAPERS)('QR コードの中身は % の形のまま（R3・%s）', (_, m
   expect(black.length).toBe(data.filter((dark) => dark).length);
   const read = QRCode.create(readableUrl(url), { errorCorrectionLevel: 'M' }).modules.data;
   expect(black.length).not.toBe(read.filter((dark) => dark).length);
+});
+
+it.each([
+  ['SNS の画像', createSnsPost],
+  ['ストーリーズの画像', createSnsStory],
+] as const)('いままで場所に収まっていた長い URL は、小さくしない（R4・%s）', (_, make) => {
+  const { g, texts } = stubCanvas();
+  // 半角の小文字は、文字の大きさの 6 割ほどの幅
+  g.measureText = (text: string) => ({ width: square(text, fontSize(g.font)) * 0.6 });
+  make({ ...poster, url: long('a') }, scene);
+  const written = texts().filter((t) => /^(https:|a)/.test(t.text));
+  expect(written.map((t) => t.text).join('')).toBe(long('a'));
+  expect(written.map((t) => fontSize(t.font))).toEqual([16, 16, 16, 16, 16]);
 });

@@ -41,7 +41,7 @@ const INFO = { centerX: 720, width: 640 };
 const MESSAGE: TextBox = { ...INFO, centerY: 1065, height: 150, max: 40, min: 26 };
 const CAPTION: TextBox = { ...INFO, centerY: 1185, height: 60, max: 34, min: 24 };
 // 読める形に直せない %82%A0… は、小文字より幅が広い。300 文字がどれも収まる大きさまで縮める
-const URL_TEXT: TextBox = { ...INFO, centerY: 1275, height: 100, max: 28, min: 16, last: 12 };
+const URL_TEXT: TextBox = { ...INFO, centerY: 1275, height: 104, max: 28, min: 16, last: 12 };
 /** 案内の文が無いときに、残りの文を QR コードの真ん中の高さに寄せる分 */
 const NO_MESSAGE_SHIFT = QR.centerY - (CAPTION.centerY + URL_TEXT.centerY) / 2;
 
