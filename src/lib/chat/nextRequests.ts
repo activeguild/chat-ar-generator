@@ -1,6 +1,7 @@
 import { type ArConfig, isImageTracking } from '../ar/config';
 import {
   type Ar360Config,
+  canLink,
   clearSceneOf,
   goMotion,
   type Lp,
@@ -176,6 +177,10 @@ const AUTO_LOOK = {
   label: '触らないと自動で見回すようにする',
   text: 'しばらく触らないでいると、景色がゆっくり回って周りを見せるようにしてください。',
 };
+const LINK_LINE = {
+  label: '物を順に線でつなぐ',
+  text: '置いた物どうしを、順番に線でつないでください。',
+};
 const GLOW = { label: '物を光らせる', text: '置いた物を光らせてください。' };
 
 /** 模様が無く、敷いてもいまの文字の色で読める LP か */
@@ -229,6 +234,7 @@ function ar360Rules(config: Ar360Config): Rule[] {
     findHint,
     pickUp,
     autoLook,
+    linkLine,
   } = features;
   const decoys = objects.some((o) => o.decoy);
   const explains = objects.some((o) => o.info);
@@ -267,6 +273,7 @@ function ar360Rules(config: Ar360Config): Rule[] {
     [(features.entrance ?? 'pop') === 'pop', ENTRANCE],
     [objects.every((o) => (o.motion ?? 'float') === 'float'), MOTION],
     [!findGame && !autoLook, AUTO_LOOK],
+    [!linkLine && canLink(config), LINK_LINE],
     [objects.length > 1 && layout.type !== 'manual', LAYOUT],
     [true, SCENE],
   ];

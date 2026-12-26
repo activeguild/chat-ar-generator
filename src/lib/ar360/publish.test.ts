@@ -55,6 +55,7 @@ const RUNTIME = [
   'ambient-sound.js',
   'auto-look.js',
   'frame-pace.js',
+  'link-line.js',
   'look-hint.js',
 ]
   .map((name) => `import './${name}';`)
@@ -110,6 +111,7 @@ beforeEach(async () => {
   await writeFile(join(sources.runtimeDir, 'scenery-tour.js'), 'scenery-tour');
   await writeFile(join(sources.runtimeDir, 'ambient-sound.js'), 'ambient-sound');
   await writeFile(join(sources.runtimeDir, 'auto-look.js'), 'auto-look');
+  await writeFile(join(sources.runtimeDir, 'link-line.js'), 'link-line');
   await writeFile(join(sources.runtimeDir, 'frame-pace.js'), 'frame-pace');
   await writeFile(join(sources.runtimeDir, 'look-hint.js'), 'look-hint');
   await writeFile(join(sources.threeDir, 'three.module.js'), 'module');
@@ -215,6 +217,7 @@ describe('publishAr360', () => {
       'found-list.js',
       'frame-pace.js',
       'index.html',
+      'link-line.js',
       'look-hint.js',
       'lp-compare.js',
       'lp-countdown.js',
