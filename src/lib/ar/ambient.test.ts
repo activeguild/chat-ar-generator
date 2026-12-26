@@ -48,6 +48,8 @@ describe.each([
   'confetti',
   'lanterns',
   'butterflies',
+  'rosePetals',
+  'feathers',
 ])('周囲の演出 %s', (type) => {
   it('視差効果を減らす設定では、最初のフレームの進みが 0 秒でも、置いた後は動かない', () => {
     const ambient = create(type, true);
@@ -999,6 +1001,154 @@ describe('流れ星（docs/specs/ambient-shooting-star.md）', () => {
     const { position } = ambient.object as unknown as { position: { toArray: () => number[] } };
     ambient.update(0, new THREE.Vector3(1, 2, 3));
     expect(position.toArray()).toEqual([1, 2, 3]);
+  });
+});
+
+describe('バラの花びらと羽（docs/specs/ambient-rose-feather.md）', () => {
+  const build = (type: string, amount: string, colors = ['#ffffff']) => {
+    stubCanvas();
+    const ambient = createAmbient(THREE, { type, colors, amount });
+    if (!ambient) throw new Error(`${type} を作れない`);
+    return ambient;
+  };
+  type Sheet = { x: number; y: number; z: number; turn: { angleTo: (q: unknown) => number } };
+  const sheets = (ambient: ReturnType<typeof build>): Sheet[] => {
+    const m = positions(ambient.object);
+    return Array.from({ length: m.length / 16 }, (_, i) => {
+      const matrix = new THREE.Matrix4().fromArray(m, i * 16);
+      const { x, y, z } = new THREE.Vector3().setFromMatrixPosition(matrix);
+      return { x, y, z, turn: new THREE.Quaternion().setFromRotationMatrix(matrix) };
+    });
+  };
+  /** 形の頂点ごとの位置と明るさ */
+  const vertices = (type: string) => {
+    const { geometry } = build(type, 'few').object.children[0] as Drawn;
+    const at = geometry.getAttribute('position').array;
+    const tint = geometry.getAttribute('color').array;
+    return Array.from({ length: at.length / 3 }, (_, i) => ({
+      x: at[i * 3] as number,
+      y: at[i * 3 + 1] as number,
+      z: at[i * 3 + 2] as number,
+      light: tint[i * 3] as number,
+    }));
+  };
+  const span = (values: number[]) => Math.max(...values) - Math.min(...values);
+
+  it.each([
+    ['rosePetals', 'few', 90],
+    ['rosePetals', 'normal', 180],
+    ['rosePetals', 'many', 360],
+    ['feathers', 'few', 70],
+    ['feathers', 'normal', 140],
+    ['feathers', 'many', 280],
+  ])('%s の量 %s は %i 枚（決定 3）', (type, amount, count) => {
+    expect(sheets(build(type, amount))).toHaveLength(count);
+  });
+
+  it.each(['rosePetals', 'feathers'])('%s は、選んだ色を 1 枚ずつ順に割り当てる（R1）', (type) => {
+    const mesh = build(type, 'few', ['#ff0000', '#0000ff']).object.children[0] as unknown as {
+      instanceColor: { array: Float32Array };
+      material: { vertexColors: boolean };
+    };
+    expect([...mesh.instanceColor.array.slice(0, 6)]).toEqual([1, 0, 0, 0, 0, 1]);
+    expect(mesh.material.vertexColors).toBe(true);
+  });
+
+  it('バラの花びらは長さ 0.28 m で幅が広く、反っていて、付け根が先より暗い（R2・決定 3）', () => {
+    const petal = vertices('rosePetals');
+    expect(span(petal.map((v) => v.y))).toBeCloseTo(0.28, 2);
+    expect(span(petal.map((v) => v.x))).toBeGreaterThan(0.24);
+    expect(span(petal.map((v) => v.z))).toBeGreaterThan(0.04);
+    const low = Math.min(...petal.map((v) => v.y));
+    const lights = (part: typeof petal) => part.map((v) => v.light);
+    const base = lights(petal.filter((v) => v.y < low + 0.03));
+    const tip = lights(petal.filter((v) => v.y > low + 0.2));
+    expect(Math.max(...base)).toBeLessThan(Math.min(...tip));
+  });
+
+  it('羽は長さ 0.46 m で細長く、先が反っていて、軸が毛より暗い（R3・決定 3・8）', () => {
+    const feather = vertices('feathers');
+    expect(span(feather.map((v) => v.y))).toBeCloseTo(0.46, 2);
+    const width = span(feather.map((v) => v.x));
+    expect(width).toBeGreaterThan(0.08);
+    expect(width).toBeLessThan(0.16);
+    expect(span(feather.map((v) => v.z))).toBeGreaterThan(0.04);
+    const shaft = feather.filter((v) => Math.abs(v.x) < 0.006).map((v) => v.light);
+    const vane = feather.filter((v) => Math.abs(v.x) > 0.02).map((v) => v.light);
+    expect(Math.min(...shaft)).toBeLessThan(Math.min(...vane));
+  });
+
+  it.each([
+    ['rosePetals', 0.35, 0.6],
+    ['feathers', 0.2, 0.35],
+  ])('%s は毎秒 %f〜%f m で降る（決定 5）', (type, slow, fast) => {
+    const ambient = build(type, 'many');
+    ambient.update(0, undefined);
+    const before = sheets(ambient);
+    for (let i = 0; i < 20; i++) ambient.update(0.05, undefined);
+    // 下の端を越えて上から出直したものは除く
+    const fallen = sheets(ambient)
+      .map((s, i) => (before[i] as Sheet).y - s.y)
+      .filter((d) => d > -5);
+    expect(fallen.length).toBeGreaterThan(100);
+    expect(Math.min(...fallen)).toBeGreaterThan(slow - 0.001);
+    expect(Math.max(...fallen)).toBeLessThan(fast + 0.001);
+  });
+
+  it.each(['rosePetals', 'feathers'])('%s は、降り続けても体験する人の周りから無くならない（R4）', (type) => {
+    const ambient = build(type, 'many');
+    let low = 0;
+    let high = 0;
+    let far = 0;
+    for (let i = 0; i < 4000; i++) {
+      ambient.update(0.05, undefined);
+      if (i % 40 !== 0) continue;
+      for (const { x, y, z } of sheets(ambient)) {
+        low = Math.min(low, y);
+        high = Math.max(high, y);
+        far = Math.max(far, Math.hypot(x, z));
+      }
+    }
+    expect(low).toBeGreaterThan(-1.7);
+    expect(high).toBeLessThan(8.1);
+    expect(high).toBeGreaterThan(7);
+    expect(far).toBeLessThan(13.5);
+  });
+
+  it('羽は揺れに合わせて傾くだけで、回らない（R3・決定 6）。バラの花びらは回る（R2）', () => {
+    const widest = (type: string) => {
+      const ambient = build(type, 'few');
+      ambient.update(0, undefined);
+      const start = sheets(ambient);
+      const most = start.map(() => 0);
+      let jump = 0;
+      let last = start;
+      for (let i = 0; i < 400; i++) {
+        ambient.update(0.05, undefined);
+        const now = sheets(ambient);
+        now.forEach((s, k) => {
+          most[k] = Math.max(most[k] as number, s.turn.angleTo((start[k] as Sheet).turn));
+          jump = Math.max(jump, s.turn.angleTo((last[k] as Sheet).turn));
+        });
+        last = now;
+      }
+      return { least: Math.min(...most), most: Math.max(...most), jump };
+    };
+    const deg = THREE.MathUtils.degToRad;
+    const feather = widest('feathers');
+    expect(feather.least).toBeGreaterThan(deg(30));
+    expect(feather.most).toBeLessThan(deg(71));
+    expect(feather.jump).toBeLessThan(deg(4));
+    expect(widest('rosePetals').most).toBeGreaterThan(deg(150));
+  });
+
+  it('桜・紙吹雪・落ち葉は、いままでどおり頂点の色を使わない', () => {
+    for (const type of ['petals', 'confetti', 'leaves']) {
+      const mesh = build(type, 'few').object.children[0] as unknown as {
+        material: { vertexColors: boolean };
+      };
+      expect(mesh.material.vertexColors).toBe(false);
+    }
   });
 });
 
