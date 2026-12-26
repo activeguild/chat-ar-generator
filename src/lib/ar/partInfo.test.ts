@@ -318,6 +318,17 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       expect(press([{ object: new THREE.Mesh(), distance: 1 }])).toBeNull();
     });
 
+    it('銀色の面で隠れている物の説明は、同じ高さに重ねた文字を押しても選ばない（part-scratch.md の R6）', () => {
+      const { apple, star, press } = setup();
+      const hits = [
+        { object: star.mesh, distance: 1 },
+        { object: apple.mesh, distance: 1 },
+      ];
+      expect(press(hits)).toBe(apple.part);
+      Object.assign(apple.part, { covered: true });
+      expect(press(hits)).toBeNull();
+    });
+
     it('手前に説明の無い物があれば、後ろの物も、印のまわりのゆとりも使わない', () => {
       const { apple, star, press, mark, besideMark } = setup();
       const front = { object: star.mesh, distance: 1 };

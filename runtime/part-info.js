@@ -412,7 +412,7 @@ export function createPartInfo(
       const isPressed = ({ hit }) => isButton(hit);
       const button = front.find(isPressed);
       if (button) return { part: null, button: button.hit, plain: false };
-      const explained = front.find(({ part }) => part.spec.info);
+      const explained = front.find(({ part }) => part.spec.info && !part.covered);
       if (explained) return { part: explained.part, button: null, plain: false };
       // 後ろのボタンは、いちばん手前の押せる板のものだけ（板のボタンでない所は、その後ろへ通さない）
       const board = solid.find(({ hit }) => hit.object.userData.buttons)?.hit;

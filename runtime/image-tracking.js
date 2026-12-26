@@ -514,7 +514,8 @@ export function startImageTracking(THREE, config) {
       // 登場の動きが終わったか
       settled: false,
       // 銀色の面で隠れているか（part-scratch.js）
-      covered: false,
+      // 画像を読み終えて面を敷くまでの間に、説明を出さないよう、始めから隠れたことにする
+      covered: scratch !== null && spec.scratch === true,
       // 待ち時間のあと、出す時刻（待っていなければ null）
       dueAt: null,
       // 声・動画を流し始めたか（終わったものは、見つけ直しても流し直さない）
@@ -593,7 +594,10 @@ export function startImageTracking(THREE, config) {
         place.put(board(material, aspect), aspect);
       },
       undefined,
-      (err) => console.warn(err),
+      (err) => {
+        console.warn(err);
+        part.covered = false;
+      },
     );
   }
 
@@ -672,14 +676,15 @@ export function startImageTracking(THREE, config) {
   }
 
   function buildText(spec, part, place) {
-    const c = textCanvas(spec.text, spec.color);
+    const draw = () => textCanvas(spec.text, spec.color);
+    const c = draw();
     const aspect = c.height / c.width;
     const material = track(
       part,
       new THREE.MeshBasicMaterial({ map: canvasTexture(c), toneMapped: false }),
     );
     material.side = THREE.DoubleSide;
-    if (spec.scratch) scratch?.lay(part, material);
+    if (spec.scratch) scratch?.lay(part, material, draw);
     place.put(board(material, aspect), aspect);
   }
 

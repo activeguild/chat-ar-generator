@@ -131,8 +131,11 @@ export function createPartScratch(
   }
 
   return {
-    /** 部品の中身（絵のある材質）を面で隠す。描けない端末では、始めから見せる */
-    lay(part, material) {
+    /**
+     * 部品の中身（絵のある材質）を面で隠す。描けない端末では、始めから見せる。
+     * 中身が canvas なら、描いた物を失ったときに描き直すため、同じ絵の canvas を作る関数を redrawn で渡す
+     */
+    lay(part, material, redrawn) {
       const plain = material.map;
       const content = plain.image;
       const scale = LONG_SIDE / Math.max(content.width, content.height);
@@ -141,11 +144,15 @@ export function createPartScratch(
       const drawn = makeCanvas(width, height);
       const silver = makeCanvas(width, height);
       const [ctx, pen] = [drawn.getContext('2d'), silver.getContext('2d')];
-      if (!ctx || !pen) return;
+      part.covered = ctx !== null && pen !== null;
+      if (!part.covered) return;
       const radius = Math.sqrt(width * height) * RUB;
       // 1 行の文が、板の幅にも高さにも収まる大きさにする
       const size = Math.min((width * 0.9) / TEXT.length, height * 0.5);
-      paintSilver(pen, width, height, { size, radius });
+      const coat = () => {
+        paintSilver(pen, width, height, { size, radius });
+        return createScratchGrid(width, height, radius, radius / 2);
+      };
       const texture = new THREE.CanvasTexture(drawn);
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.anisotropy = 4;
@@ -160,15 +167,30 @@ export function createPartScratch(
         pen,
         ctx,
         texture,
-        rub: createScratchGrid(width, height, radius, radius / 2),
+        rub: coat(),
         /** 薄くなり始めてからの秒数。まだなら null */
         fading: null,
         changed: false,
       };
       compose(cover);
       material.map = texture;
-      part.covered = true;
       covers.set(part, cover);
+      // 別のアプリから戻ったときなどに、ブラウザが描いた物を捨てて作り直すと、絵は透明に、線の描き方は元に戻る
+      const onRestored = (made, redraw) =>
+        made.addEventListener('contextrestored', () => {
+          redraw();
+          cover.changed = true;
+        });
+      onRestored(drawn, () => undefined);
+      onRestored(silver, () => {
+        cover.rub = coat();
+      });
+      if (redrawn) {
+        onRestored(content, () => {
+          content.getContext('2d').drawImage(redrawn(), 0, 0);
+          plain.needsUpdate = true;
+        });
+      }
       if (!button) buildButton();
     },
     /** click が、面への操作の続きか。面を押しただけ（なぞっていない）なら、その部品を返す */

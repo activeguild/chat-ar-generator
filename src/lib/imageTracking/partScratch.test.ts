@@ -54,11 +54,17 @@ function setup({ reduceMotion = false } = {}) {
   });
   const passed = vi.fn();
   canvas.addEventListener('pointerdown', passed);
-  const lay = (width = 1000, height = 250) => {
-    const part: Part = { covered: false, seen: true };
-    const material: Material = { map: { image: { width, height } } };
+  const lay = (
+    width = 1000,
+    height = 250,
+    image: { width: number; height: number } = { width, height },
+    redrawn?: () => HTMLCanvasElement,
+  ) => {
+    // 部品は、画像を読み終えるまでも隠れたことになっている（image-tracking.js）
+    const part: Part = { covered: true, seen: true };
+    const material: Material = { map: { image } };
     const plain = material.map;
-    scratch.lay(part, material);
+    scratch.lay(part, material, redrawn);
     return { part, material, plain };
   };
   const fire = (type: string, x: number, y: number, init: PointerEventInit = {}) => {
@@ -308,6 +314,47 @@ describe('createPartScratch（画像・文字を隠す銀色の面。docs/specs/
     fire('pointerup', 0.8, 0.9, second);
     fire('pointermove', 0.2, 0.1);
     expect(penAt(1).stroke).toHaveBeenCalledTimes(2);
+  });
+
+  it('ブラウザが描いた物を捨てて作り直したら、中身と面を描き直す（R3）', () => {
+    const { scratch, lay, touch, fire } = setup();
+    const content = document.createElement('canvas');
+    Object.assign(content, { width: 600, height: 200 });
+    const again = document.createElement('canvas');
+    const redrawn = vi.fn(() => again);
+    const { part, material, plain } = lay(content.width, content.height, content, redrawn);
+    const board = material.map.image as HTMLCanvasElement;
+    touch(part);
+    fire('pointerdown', 0.1, 0.2);
+    fire('pointermove', 0.9, 0.2);
+    fire('pointerup', 0.9, 0.2);
+    scratch.update(0.016);
+    const [drawn, silver] = [penAt(0), penAt(1)];
+    const composed = drawn.drawImage.mock.calls;
+    const cover = composed[1]?.[0] as HTMLCanvasElement;
+    const before = composed.length;
+
+    cover.dispatchEvent(new Event('contextrestored'));
+    expect(silver.fillText).toHaveBeenCalledTimes(2);
+    expect(redrawn).not.toHaveBeenCalled();
+    scratch.update(0.016);
+    expect(composed.length).toBe(before + 2);
+    // 前にこすった分は数え直す。同じ量をもう 1 度こすっても、半分には届かない
+    fire('pointerdown', 0.1, 0.8);
+    fire('pointermove', 0.9, 0.8);
+    fire('pointerup', 0.9, 0.8);
+    scratch.update(1);
+    expect(part.covered).toBe(true);
+
+    content.dispatchEvent(new Event('contextrestored'));
+    expect(redrawn).toHaveBeenCalledOnce();
+    expect(plain).toMatchObject({ needsUpdate: true });
+    expect(penAt(2).drawImage).toHaveBeenCalledExactlyOnceWith(again, 0, 0);
+    scratch.update(0.016);
+    const last = composed.length;
+    board.dispatchEvent(new Event('contextrestored'));
+    scratch.update(0.016);
+    expect(composed.length).toBe(last + 2);
   });
 
   it('面を描けない端末では、始めから見せる（R8）', () => {
