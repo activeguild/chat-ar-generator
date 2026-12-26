@@ -68,9 +68,9 @@ const TIMES = new RegExp(`${TIME}(?: ?(?:[〜~\\-–—]|から) ?${TIME})?`, 'g
  * 「2028食品フェア」「2028 本の祭典」と見分けられないほかの書き方は、年とみなす（年と読めば、印は付かない側に倒れる）
  */
 const FOUR_DIGITS =
-  '(?<![\\d-]|¥ ?)(?:19|20)\\d{2}(?!\\d| ?円| ?名様|[名人個枚食本台](?:$|[\\s、。,・()]|限定))';
+  '(?<![\\d-]|¥ ?)(?:19|20)\\d{2}(?!\\d| ?円| ?名様|[名人個枚食本台](?:(?!\\p{L})|限定))';
 /** 日付として読めなかった年。これがあるときは、年の無い日付の年を決められない */
-const UNREAD_YEAR = new RegExp(`${FOUR_DIGITS}|\\d ?年|元年|[来翌昨去今]年`);
+const UNREAD_YEAR = new RegExp(`${FOUR_DIGITS}|\\d ?年|元年|[来翌昨去今]年`, 'u');
 /** 終わった催しの行に残っていてよい言葉。ほかの言葉（「スタート」「は休み」「3日間」など）が残れば、読み切れていない */
 const PLAIN = /[\s・、,。()/]|まで|に|開催|開場|開演|終演|閉演|終了|閉幕|締切|予備日/g;
 /** NFKC で数字になり、日付の数字とつながる丸数字など（「①5月3日」） */
@@ -261,7 +261,7 @@ const textOf = (source: string) => evened(source.replace(ENCLOSED, ' '));
 
 const YEAR_ONLY = new RegExp(
   `(?<year>${FOUR_DIGITS})|(?<era>${Object.keys(ERAS).join('|')}) ?(?<eraYear>元|\\d{1,2}) ?年`,
-  'g',
+  'gu',
 );
 /** 文に書いてある年。「2028」「令和10年」のような、月日の無いものも */
 const yearsIn = (source: string) =>
