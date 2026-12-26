@@ -1646,6 +1646,7 @@ describe('SceneInspector', () => {
       '見つからないときヒントを出す',
       '物を順に線でつなぐ',
       'クリアのメッセージを出す',
+      'コードをこすって出す',
       '立体音響',
       '花火',
       '歩いて近づく',
@@ -1724,6 +1725,41 @@ describe('SceneInspector', () => {
       code: '',
     });
     expect(draftErrors(latest, editUploads, [])).toEqual([]);
+  });
+
+  it('コードをこすって出すかを、コードの欄の下で選べる（find-game-scratch-code.md の R11）', async () => {
+    const initial: Ar360Config = {
+      ...editConfig,
+      features: {
+        ...editConfig.features,
+        findGame: true,
+        completion: { type: 'message', heading: 'クリア', text: '' },
+      },
+    };
+    render(<Harness initial={initial} start={section('features')} />);
+    const features = within(screen.getByRole('group', { name: '機能' }));
+    const scratch = () => features.getByRole('checkbox', { name: 'コードをこすって出す' });
+    const EMPTY = 'コードを書くと使えます';
+    const READY = '銀色の面を指でこすると出ます';
+    expect(scratch()).not.toBeChecked();
+    expect(features.getByText(EMPTY)).toBeInTheDocument();
+    const code = features.getByLabelText('クーポンコード・合言葉（20 文字まで）');
+    await userEvent.type(code, ' ');
+    expect(features.getByText(EMPTY)).toBeInTheDocument();
+    await userEvent.type(code, 'AKI');
+    expect(features.getByText(READY)).toBeInTheDocument();
+    expect(features.queryByText(EMPTY)).toBeNull();
+    await userEvent.click(scratch());
+    expect(scratch()).toBeChecked();
+    expect(latest.features.completion).toEqual({
+      type: 'message',
+      heading: 'クリア',
+      text: '',
+      code: ' AKI',
+      codeScratch: true,
+    });
+    await userEvent.click(scratch());
+    expect(latest.features.completion).toMatchObject({ code: ' AKI', codeScratch: false });
   });
 
   it('クリアのメッセージがあるまま見つけるゲームを OFF にしても消さず、欄と理由を出す（決定 171）', async () => {

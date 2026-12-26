@@ -260,10 +260,14 @@ function doneView(config: Ar360Config): string {
     completion.text === '' ? '' : `\n  <p class="done-text">${escapeHtml(completion.text)}</p>`;
   const codeText = codeToShow(completion.code ?? '');
   // 読み上げでは、何をコピーするボタンかが分かるようにする。ブラウザの自動翻訳で、違うコードに変えさせない
-  const code = codeText
-    ? `
-  <div class="done-code"><strong id="doneCode" translate="no">${escapeHtml(codeText)}</strong><button id="doneCopy" type="button" aria-label="コードをコピー"><i class="icon icon-copy" aria-hidden="true"></i><span>コピー</span></button><p id="doneCopied" role="status"></p></div>`
+  const codeBox = codeText
+    ? `<div class="done-code"><strong id="doneCode" translate="no">${escapeHtml(codeText)}</strong><button id="doneCopy" type="button" aria-label="コードをコピー"><i class="icon icon-copy" aria-hidden="true"></i><span>コピー</span></button><p id="doneCopied" role="status"></p></div>`
     : '';
+  // こすって出すときは、枠の全体に面を重ねる（runtime/scratch.js が敷く）
+  const code =
+    codeBox && completion.codeScratch
+      ? `\n  <div class="done-scratch"><div class="done-cover-area">${codeBox}<canvas id="doneCover" aria-hidden="true"></canvas></div><button class="btn btn-text" id="doneReveal" type="button">こすらずに見る</button></div>`
+      : codeBox && `\n  ${codeBox}`;
   const photo = showsPhoto(config.ui.photo)
     ? '\n  <button class="btn btn-main" id="donePhoto" type="button"><i class="icon icon-shoot" aria-hidden="true"></i><span>記念写真を撮る</span></button>'
     : '';
@@ -619,6 +623,7 @@ const NESTED_SCRIPTS = [
   'photo-timer.js',
   'pick-up.js',
   'scenery-tour.js',
+  'scratch.js',
   'shapes.js',
   'share-url.js',
   'spark-points.js',

@@ -476,6 +476,8 @@ export const Completion = z.discriminatedUnion('type', [
       text: z.string().max(120),
       /** クーポンコード・合言葉（docs/specs/find-game-clear-code.md） */
       code: Code.optional(),
+      /** コードを銀色の面で隠し、こすると出す（docs/specs/find-game-scratch-code.md） */
+      codeScratch: z.boolean().optional(),
     })
     .strict(),
 ]);
@@ -1000,6 +1002,14 @@ function carriedClearCode(previous: Ar360Config, next: Ar360Config): string | un
   return after.code === undefined ? before.code : undefined;
 }
 
+/** クリアのメッセージを書いて、こすって出すかだけを書き忘れたときに、前の値を引き継ぐか */
+function carriedCodeScratch(previous: Ar360Config, next: Ar360Config): boolean | undefined {
+  const before = previous.features.completion;
+  const after = next.features.completion;
+  if (before?.type !== 'message' || after?.type !== 'message') return undefined;
+  return after.codeScratch === undefined ? before.codeScratch : undefined;
+}
+
 /** 書き忘れた見つける順番を前から引き継ぐか。順番が効かない・断られる書き出し（見つけるゲームが OFF・はずれあり）では引き継がない */
 function carriedFindOrder(previous: Ar360Config, next: Ar360Config): boolean | undefined {
   if (next.features.findOrder !== undefined || !next.features.findGame || hasDecoys(next)) {
@@ -1192,6 +1202,11 @@ export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar
     const withCode = { ...next.features.completion, code };
     kept = { ...kept, features: { ...kept.features, completion: withCode } };
   }
+  const codeScratch = carriedCodeScratch(previous, next);
+  if (codeScratch !== undefined && kept.features.completion?.type === 'message') {
+    const withScratch = { ...kept.features.completion, codeScratch };
+    kept = { ...kept, features: { ...kept.features, completion: withScratch } };
+  }
   return kept;
 }
 
@@ -1250,6 +1265,11 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
   const clearCode = carriedClearCode(previous, next);
   // 前が空なら、引き継いでもコードは出ないので伝えない
   if (clearCode) kept.push(`features.completion.code（${clearCode}）`);
+  // コードが空の間は効かないので、残しても伝えない
+  const hasCode =
+    next.features.completion?.type === 'message' && (next.features.completion.code || clearCode);
+  const scratchKept = Boolean(hasCode) && carriedCodeScratch(previous, next) === true;
+  if (scratchKept) kept.push('features.completion.codeScratch（true）');
   const tap = next.features.tap === undefined ? previous.features.tap : undefined;
   const tapKept = tap !== undefined && tap !== 'none';
   if (tapKept) kept.push(`features.tap（${tap}）`);
@@ -1320,6 +1340,9 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
       : '',
     clearCode
       ? 'クリアのカードのコードを消すときは features.completion.code に "" を書いてください。'
+      : '',
+    scratchKept
+      ? 'コードを始めから見せるときは features.completion.codeScratch に false を書いてください。'
       : '',
     tapKept ? '押したときの演出を消すときは features.tap に "none" を書いてください。' : '',
     entranceKept
