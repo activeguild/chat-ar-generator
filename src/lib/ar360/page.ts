@@ -442,6 +442,27 @@ function blockHtml(
           return `<li><blockquote>${escapeHtml(text)}</blockquote>${who}</li>`;
         })
         .join('')}</ul>`;
+    // 2 個・4 個は、広い画面でも 2 列のほうが行がそろう
+    case 'logos': {
+      const classes = [
+        'lp-logos',
+        ...(block.plate ? ['lp-logos-plate'] : []),
+        ...(block.logos.length === 2 || block.logos.length === 4 ? ['lp-logos-pairs'] : []),
+      ];
+      // Chromium は figcaption を figure の名前にしないので、名前も付ける
+      const [label, caption] =
+        block.title.trim() === ''
+          ? ['', '']
+          : [
+              ` aria-label="${escapeHtml(block.title)}"`,
+              `<figcaption>${escapeHtml(block.title)}</figcaption>`,
+            ];
+      const items = block.logos.map(({ file, name }, i) => {
+        const alt = name.trim() === '' ? `ロゴ ${i + 1}` : escapeHtml(name);
+        return `<li><img src="./${file}" alt="${alt}" loading="lazy"></li>`;
+      });
+      return `<figure class="${classes.join(' ')}"${label}>${caption}<ul role="list" aria-label="ロゴ">${items.join('')}</ul></figure>`;
+    }
     // step を書くと、iPhone の読み上げのスワイプがその幅でしか動かない（省くと 5% ほど）。
     // 境目は lp-compare.js が動かす。名前は画像の代わりの文で読まれるので、2 回読ませない
     case 'compare': {
