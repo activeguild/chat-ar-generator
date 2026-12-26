@@ -175,6 +175,15 @@ describe('resolveAnswer', () => {
     const result = resolveAnswer(lights, { choices: ['foundlight-ripple'], text: '' }, config);
     expect(result).toMatchObject({ ok: true, shown: '広がる輪' });
     expect(result).toHaveProperty('sent', expect.stringContaining('features.foundLight: ripple。'));
+    const typed = { choices: ['foundlight-ripple'], text: 'ゆっくりにして' };
+    const both = resolveAnswer(lights, typed, config);
+    expect(both).toMatchObject({ ok: true, shown: '広がる輪 / ゆっくりにして' });
+    expect(both).toHaveProperty(
+      'sent',
+      expect.stringMatching(
+        /^広がる輪 \/ ゆっくりにして\n（選んだ見本の features\.foundLight: ripple。.*自由に書いた直しがあれば、そこだけは書かれたとおりにする。/,
+      ),
+    );
   });
 
   it('押したときの演出の見本を選んだ答えは、値を Claude にだけ添える（tap-choice-samples.md の R4・R6）', () => {
