@@ -292,14 +292,10 @@ export function dateNotes(source: string, now: number, years: number[] = []): st
     const written = all[i] as Written;
     const { year, month, date, weekday } = written;
     if (vague && year === null && exists(LEAP_YEAR, month, date)) return [];
-    // 始まりに近ごろの年が書いてある期間の終わりは、その年から決まる。昔の年なら、続いている営業と
-    // 今回の休み（「2022年5月1日〜 12月31日（木）は休み」）のように、別の話のことがある
-    const start = written.ranged ? all[i - 1] : undefined;
-    const settled = start !== undefined && start.year !== null && !isOld(start.year);
     if (weekday !== undefined && (year === null || isStray(written))) {
       // 同じ文の年とは別の年の日付（ほかの文にある年・昔の開店の日と並べた今回の日）かもしれない。
       // 1 年後の同じ日とも比べるのは、昔の日付だけと並べた文のとき
-      const near = textYears.length > 0 && !settled ? nearToday(written, today) : [];
+      const near = textYears.length > 0 ? nearToday(written, today) : [];
       const others = [
         ...daysIn(years, written),
         ...(textYears.every(isOld) ? near : near.slice(0, 1)),
@@ -307,7 +303,9 @@ export function dateNotes(source: string, now: number, years: number[] = []): st
       if (others.some((other) => fits(other, written))) return [];
     }
     if (day === undefined) {
-      // 年の無い「2月29日」は、どの年かが始まりから決まるときだけ知らせる
+      // 年の無い「2月29日」は、近ごろの年が書いてある始まりから続くときだけ、どの年か決まる
+      const start = written.ranged ? all[i - 1] : undefined;
+      const settled = start !== undefined && start.year !== null && !isOld(start.year);
       if (year === null && !settled && exists(LEAP_YEAR, month, date)) return [];
       return [`${year === null ? '' : `${year}年`}${month}月${date}日という日付はありません`];
     }
