@@ -825,7 +825,7 @@ describe('projectService', () => {
           ok: false,
           status: 409,
           error:
-            '送る前に AR が変わり、「3 番目の物」のような指し方が別の物になっているかもしれません。入力欄を空にして、直したい物をもう一度押してください',
+            '送る前に AR が変わり、「3 番目」のような指し方が別の物になっているかもしれません。入力欄を空にして、直したい物をもう一度押してください',
         });
       }
       expect(createMessage).not.toHaveBeenCalled();
@@ -1595,6 +1595,10 @@ describe('projectService', () => {
       error: 'JPEG か PNG の 10 MB 以下の画像を選んでください',
     };
     expect(await service.upload(id, Buffer.from('GIF89a'))).toEqual(bad);
+    // WebP・AVIF・HEIC は、送る前にブラウザが直す（image-formats.md の R5）
+    for (const head of ['RIFF0000WEBPVP8 ', '\0\0\0\x10ftypavif', '\0\0\0\x10ftypheic']) {
+      expect(await service.upload(id, Buffer.from(head))).toEqual(bad);
+    }
     expect(await service.upload(id, png(2, 1, UPLOAD_LIMITS.bytes + 1))).toEqual(bad);
     await expect(readdir(join(root, 'data', 'projects', id, 'assets'))).rejects.toThrow();
     expect((await service.upload(id, png(2, 1, UPLOAD_LIMITS.bytes))).ok).toBe(true);

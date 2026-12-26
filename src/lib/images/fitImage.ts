@@ -30,32 +30,51 @@ const HEAD_BYTES = 256 * 1024;
 type Tries = readonly (readonly [string, number | undefined])[];
 
 const startsWith = (data: Uint8Array, bytes: number[]) => bytes.every((b, i) => data[i] === b);
+const latin1 = (data: Uint8Array) => new TextDecoder('latin1').decode(data);
+
+/** AR ページに使えないので、いつも JPEG・PNG に直す画像の種類（docs/specs/image-formats.md）。ほかは null */
+function convertedFormat(head: Uint8Array): 'WebP' | 'AVIF' | 'HEIC' | null {
+  // 4〜7 バイト目はファイルの長さ
+  if (/^RIFF.{4}WEBP/s.test(latin1(head.subarray(0, 12)))) return 'WebP';
+  // AVIF・HEIC は MP4 と同じ箱の形で、先頭の ftyp に種類の名前が並ぶ。箱の長さは 256 バイトに満たない
+  const brands = latin1(head.subarray(4, head[3]));
+  if (!brands.startsWith('ftyp')) return null;
+  if (/avi[fs]/.test(brands)) return 'AVIF';
+  return /hei[cxms]|mif1/.test(brands) ? 'HEIC' : null;
+}
 
 /**
  * 上限を超える画像を、縦横の比を保って上限に収まるように縮める（docs/specs/upload-auto-fit.md）。
  * 収まっている画像・縮められない画像は、選んだファイルのまま返す（断るかは呼び出し側とサーバーが決める）。
- * light なら、上限に収まっている重い写真も、AR ページが早く開くように軽くする（docs/specs/light-photos.md）
+ * light なら、上限に収まっている重い写真も、AR ページが早く開くように軽くする（docs/specs/light-photos.md）。
+ * WebP・AVIF・HEIC は必ず JPEG・PNG に直し、直せなければ投げる（文言をそのまま出す。docs/specs/image-formats.md）
  */
 export async function fitImage(file: File, limits: ImageLimits, light = false): Promise<File> {
+  let format: ReturnType<typeof convertedFormat> = null;
   try {
     // ブラウザの言う種類（file.type）は名前の拡張子から決まり、中身と違うことがある
     const head = new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer());
     const jpeg = startsWith(head, [0xff, 0xd8, 0xff]);
-    if (!jpeg && !startsWith(head, [0x89, 0x50, 0x4e, 0x47])) return file;
+    format = convertedFormat(head);
+    if (!jpeg && !startsWith(head, [0x89, 0x50, 0x4e, 0x47]) && format === null) return file;
     const bitmap = await createImageBitmap(file);
     try {
       const lighten = light && bitmap.width < bitmap.height * WIDE;
       // チャット欄の上限（10 MB・8192 画素）で届く写真も、LP に使えるように LP の上限に収める
       const bounds = lighten ? LP_IMAGE_LIMITS : limits;
-      const fitting = file.size <= bounds.bytes && fits(bitmap, jpegOrientation(head), bounds);
+      const fitting =
+        format === null && file.size <= bounds.bytes && fits(bitmap, jpegOrientation(head), bounds);
       const heavy = lighten && file.size > LIGHT_FROM_BYTES && (jpeg || !moves(head));
       if (fitting && !heavy) return file;
       // 上限に収まっていた画像は、重くなれば元のまま使うので、収めるために画質や画素数をさらに下げない
       const bytes = fitting ? Number.POSITIVE_INFINITY : bounds.bytes;
       const size = lighten ? lightSize(bitmap) : limits;
-      const photo = jpeg || file.size > LP_IMAGE_LIMITS.bytes;
+      // 劣化の無い WebP はロゴ・図が多い
+      const lossless = format === 'WebP' && latin1(head).includes('VP8L');
+      const photo = jpeg || (format === null ? file.size > LP_IMAGE_LIMITS.bytes : !lossless);
       const lightTries = photo ? LIGHT_JPEG_TRIES : LIGHT_PNG_TRIES;
-      const opaqueTries = lighten ? lightTries : JPEG_TRIES;
+      const plainTries = light && lossless ? [...PNG_TRIES, ...JPEG_TRIES] : JPEG_TRIES;
+      const opaqueTries = lighten ? lightTries : plainTries;
       const blob = await shrink(bitmap, { ...size, bytes }, jpeg, opaqueTries);
       if (fitting && blob.size > file.size * LIGHT_WORTH) return file;
       return new File([blob], file.name, { type: blob.type });
@@ -65,6 +84,11 @@ export async function fitImage(file: File, limits: ImageLimits, light = false): 
     }
   } catch (error) {
     console.error(error);
+    if (format !== null) {
+      throw new Error(
+        `${format} の画像を、このブラウザでは使える形に直せませんでした。JPEG か PNG で保存し直してから選んでください`,
+      );
+    }
     return file;
   }
 }
@@ -80,7 +104,7 @@ function lightSize({ width, height }: ImageBitmap): Pick<ImageLimits, 'width' | 
 
 /** 動く PNG か（動きを表す acTL は、絵の本体より前にある）。作り直すと 1 枚目の絵だけになる */
 function moves(head: Uint8Array): boolean {
-  const text = new TextDecoder('latin1').decode(head);
+  const text = latin1(head);
   return text.slice(0, text.indexOf('IDAT')).includes('acTL');
 }
 
