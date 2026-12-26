@@ -47,6 +47,7 @@ import {
   AmbientSoundFields,
   TapSoundFields,
 } from '../SceneInspector/SceneInspector';
+import { SeasonPicker } from '../SeasonPicker/SeasonPicker';
 import { ShapePicker } from '../ShapePicker/ShapePicker';
 import { TapPicker } from '../TapPicker/TapPicker';
 import styles from './PartsInspector.module.scss';
@@ -168,6 +169,13 @@ export function PartsInspector({
     return (
       <FieldGroup title="配色">
         <PalettePicker config={config} onChange={onChange} />
+      </FieldGroup>
+    );
+  }
+  if (selection.section === 'season') {
+    return (
+      <FieldGroup title="季節・行事">
+        <SeasonPicker config={config} onChange={onChange} />
       </FieldGroup>
     );
   }
