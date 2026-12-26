@@ -759,6 +759,26 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(undo()).toBeDisabled();
   });
 
+  it('花火の色を打っている途中で花火を OFF にすると確定でき、「元に戻す」1 回で打っていた色に戻る（firework-colors.md の R6）', async () => {
+    stubMatchMedia(true);
+    const features = {
+      ...itConfig.features,
+      fireworks: true,
+      fireworkColors: ['#0068B7', '#FF'],
+    };
+    const at = { x: 0, y: 0, z: 0, size: 0.5, tilt: 90, appear: 'fade' } as const;
+    const parts = [{ type: 'shape', shape: 'box', spin: true, color: '#000000', ...at } as const];
+    setup({ target: 'scene', config: { ...itConfig, parts, features, ui: { sound: 'none' } } });
+    await userEvent.click(screen.getByRole('button', { name: '機能' }));
+    expect(screen.getByText('確定する前に直してください')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox', { name: '花火' }));
+    expect(screen.queryByText('確定する前に直してください')).toBeNull();
+    await userEvent.click(undo());
+    expect(screen.getByLabelText('花火の色 1')).toHaveValue('#0068B7');
+    expect(screen.getByLabelText('花火の色 2')).toHaveValue('#FF');
+    expect(undo()).toBeDisabled();
+  });
+
   it('画像トラッキングでも、配色は続けて押すと 1 回ずつ戻り、打ちかけの色の誤りも消える', async () => {
     stubMatchMedia(true);
     const at = { x: 0, y: 0, z: 0, size: 0.5, tilt: 90, appear: 'fade' } as const;

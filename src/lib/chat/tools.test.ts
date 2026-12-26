@@ -192,9 +192,12 @@ describe('TOOLS', () => {
     expect(section).toContain('水の中（underwater。海の中）');
     // ambient-sound-kinds.md の R5
     for (const text of [
-      '川のせせらぎ（stream。紅葉の庭園・和室と庭園・竹林）',
-      'たき火（fire。クリスマスの部屋の暖炉・古代の遺跡のたいまつ・星空の草原のキャンプ）',
-      'セミの声（cicadas。ひまわり畑・夏の昼の屋外）',
+      '雲の上・昼の草原・雪の森・雪山のゲレンデ・オーロラの雪原・砂漠・遺跡）',
+      '桜並木・バラの庭園・牧場・昼の庭や草原・竹林・森）',
+      '夏祭りの夜・七夕の夜・お月見の夜・秋の夜・星空の草原）',
+      '川のせせらぎ（stream。紅葉の庭園・和室と庭園・竹林・鯉のぼりの川辺・滝のある渓谷・温泉の露天風呂）',
+      'たき火（fire。クリスマスの部屋の暖炉・古代の遺跡のたいまつ・夕暮れのキャンプ場）',
+      'セミの声（cicadas。ひまわり畑・田んぼと里山・夏の昼の屋外）',
       '風鈴（windchime。和室と庭園・夏の和の体験）から、背景の景色に合う 1 つを選ぶ',
       '暖炉のある部屋と和室のほかの室内・街・ライブ・宇宙の景色に合う自然の音は無いので、題材に合う曲があればその曲を提案し、無ければ付けない',
       // ambient-music.md の R7
@@ -1177,7 +1180,7 @@ describe('TOOLS', () => {
       {
         name: 'set_ar_config',
         description:
-          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.findHint・features.clearScene・features.sceneTour・features.pickUp・features.autoLook・features.linkLine・features.ambientSound・features.tapSound・features.clearSound は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真に日付を入れるのをやめるときは ui.photoDate に false、写真に QR コードを入れるのをやめるときは ui.photoQr に false、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、クリアのカードのコードを消すときは features.completion.code に ""、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に、見つからないときのヒントをやめるときは features.findHint に false、全部見つけても景色を変えないときは features.clearScene に "none"、景色めぐりをやめるときは features.sceneTour に []、手に取って見るのをやめるときは features.pickUp に false、自動で見回すのをやめるときは features.autoLook に false、置いた物をつなぐ線をやめるときは features.linkLine に false、環境音を消すときは features.ambientSound に "none"、押したときの音を消すときは features.tapSound に "none"、クリアの音を消すときは features.clearSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame を引き継がない）。',
+          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.findHint・features.clearScene・features.sceneTour・features.pickUp・features.autoLook・features.linkLine・features.fireworkColors・features.ambientSound・features.tapSound・features.clearSound は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真に日付を入れるのをやめるときは ui.photoDate に false、写真に QR コードを入れるのをやめるときは ui.photoQr に false、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、クリアのカードのコードを消すときは features.completion.code に ""、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に、見つからないときのヒントをやめるときは features.findHint に false、全部見つけても景色を変えないときは features.clearScene に "none"、景色めぐりをやめるときは features.sceneTour に []、手に取って見るのをやめるときは features.pickUp に false、自動で見回すのをやめるときは features.autoLook に false、置いた物をつなぐ線をやめるときは features.linkLine に false、花火の色を 7 色に戻すときは features.fireworkColors に []、環境音を消すときは features.ambientSound に "none"、押したときの音を消すときは features.tapSound に "none"、クリアの音を消すときは features.clearSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame を引き継がない）。',
         input_schema: {
           type: 'object',
           properties: {
@@ -1655,7 +1658,14 @@ describe('TOOLS', () => {
                 fireworks: {
                   type: 'boolean',
                   description:
-                    '空をタップすると花火、全部見つけると連発。光の筋が昇り、丸・輪・しだれ・ハート・星の形で順に開く（形・色は選べない）',
+                    '空をタップすると花火、全部見つけると連発。光の筋が昇り、丸・輪・しだれ・ハート・星の形で順に開く（形は選べない）',
+                },
+                fireworkColors: {
+                  type: 'array',
+                  items: { type: 'string', description: '#RRGGBB' },
+                  maxItems: 3,
+                  description:
+                    '花火の色（#RRGGBB を 1〜3 色）。1 発が 1 色で、書いた順に 1 発ずつ入れ替わる（ハート・しだれもこの色になる）。会社・チーム・推しの色や、紅白など、色を決めたいときだけ書く。書かなければ 7 色（ハートは赤、しだれは金）。黒・紺などの暗い色は夜の景色で、白は明るい景色や白い画像の上で見えにくい。fireworks が true のときだけ効く。省くと前の値が残る（7 色に戻すときは [] を書く）',
                 },
                 walking: { type: 'boolean', description: '歩数（PC は W・S キー）で前後に移動' },
                 ambient: {
@@ -1792,7 +1802,7 @@ describe('TOOLS', () => {
                     'sleigh',
                   ],
                   description:
-                    '環境音。体験の間、景色に合う音を小さく流し続ける。none（流さない）/ waves（波。海辺・港）/ rain（雨）/ wind（風。雲の上・草原・雪景色・遺跡）/ birds（小鳥。昼の森・草原・庭・桜並木）/ insects（虫の声。夏や秋の夜・星空）/ underwater（水の中。泡の音）/ stream（川のせせらぎ。和の庭・竹林・山や渓流）/ fire（たき火。暖炉のある部屋・たいまつ・キャンプ）/ cicadas（セミの声。夏の昼）/ windchime（風鈴。和室・夏の涼しさ）。この製品のために作った短い曲（景色ではなく題材に合わせて選ぶ）は musicbox（オルゴール。誕生日・記念日・思い出・子ども向け）/ matsuri（お祭りの太鼓。夏祭り・縁日・和の催し）/ sleigh（冬の鈴。クリスマス・冬のセール）。曲名のある曲・歌・音声ファイルは流せない。流すときは ui.sound も top か bottom にして、体験する人が消せるようにする。省くと前の値が残る（消すときは none を書く）',
+                    '環境音。体験の間、景色に合う音を小さく流し続ける。none（流さない）/ waves（波。海辺・港）/ rain（雨）/ wind（風。雲の上・草原・雪景色・砂漠・遺跡）/ birds（小鳥。昼の森・草原・庭・桜並木）/ insects（虫の声。夏や秋の夜・星空）/ underwater（水の中。泡の音）/ stream（川のせせらぎ。和の庭・竹林・川辺・渓流・温泉）/ fire（たき火。暖炉のある部屋・たいまつ・キャンプ）/ cicadas（セミの声。夏の昼・田んぼ）/ windchime（風鈴。和室・夏の涼しさ）。この製品のために作った短い曲（景色ではなく題材に合わせて選ぶ）は musicbox（オルゴール。誕生日・記念日・思い出・子ども向け）/ matsuri（お祭りの太鼓。夏祭り・縁日・和の催し）/ sleigh（冬の鈴。クリスマス・冬のセール）。曲名のある曲・歌・音声ファイルは流せない。流すときは ui.sound も top か bottom にして、体験する人が消せるようにする。省くと前の値が残る（消すときは none を書く）',
                 },
                 tapSound: {
                   type: 'string',
@@ -1896,7 +1906,7 @@ describe('prompt', () => {
     // 既存のプロジェクト（記録が無い）と、書き忘れたときの扱い（決定 113・120・121）
     expect(SYSTEM_PROMPT).toContain('preset の無い設定は showcase から始めたものとして扱う');
     expect(SYSTEM_PROMPT).toContain(
-      'preset・features.ambient・ui.photo・ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.findHint・features.clearScene・features.sceneTour・features.pickUp・features.autoLook・features.linkLine・features.ambientSound・features.tapSound・features.clearSound を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真に日付を入れるのをやめるときは ui.photoDate に false、写真に QR コードを入れるのをやめるときは ui.photoQr に false、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、クリアのカードのコードを消すときは features.completion.code に ""、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に、見つからないときのヒントをやめるときは features.findHint に false、全部見つけても景色を変えないときは features.clearScene に "none"、景色めぐりをやめるときは features.sceneTour に []、手に取って見るのをやめるときは features.pickUp に false、自動で見回すのをやめるときは features.autoLook に false、置いた物をつなぐ線をやめるときは features.linkLine に false、環境音を消すときは features.ambientSound に "none"、押したときの音を消すときは features.tapSound に "none"、クリアの音を消すときは features.clearSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame を引き継がない',
+      'preset・features.ambient・ui.photo・ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.findHint・features.clearScene・features.sceneTour・features.pickUp・features.autoLook・features.linkLine・features.fireworkColors・features.ambientSound・features.tapSound・features.clearSound を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真に日付を入れるのをやめるときは ui.photoDate に false、写真に QR コードを入れるのをやめるときは ui.photoQr に false、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、クリアのカードのコードを消すときは features.completion.code に ""、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に、見つからないときのヒントをやめるときは features.findHint に false、全部見つけても景色を変えないときは features.clearScene に "none"、景色めぐりをやめるときは features.sceneTour に []、手に取って見るのをやめるときは features.pickUp に false、自動で見回すのをやめるときは features.autoLook に false、置いた物をつなぐ線をやめるときは features.linkLine に false、花火の色を 7 色に戻すときは features.fireworkColors に []、環境音を消すときは features.ambientSound に "none"、押したときの音を消すときは features.tapSound に "none"、クリアの音を消すときは features.clearSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame を引き継がない',
     );
     // 並べ方を変えるときは、手で置いた位置が変わることを伝えて確かめる（決定 123）
     expect(SYSTEM_PROMPT).toContain(
@@ -2247,7 +2257,7 @@ describe('prompt の画像トラッキング', () => {
       '引き継ぐもの（タイトル・説明文・LP・3D の形の形と色とラベルと押すと出る説明・周囲の演出・花火・手に取って見る・押したときの音・環境音）と、使わなくなるもの',
     );
     expect(SYSTEM_PROMPT).toContain(
-      'ask_user で確認を取ってから、新しい種類のツールで書き出す（引き継ぐものも、前の種類の設定からは自動で入らないので、すべて書く。手に取って見るが ON だったら features.pickUp に true、押したときの音があったら features.tapSound に、環境音があったら features.ambientSound に同じ値を書く）',
+      'ask_user で確認を取ってから、新しい種類のツールで書き出す（引き継ぐものも、前の種類の設定からは自動で入らないので、すべて書く。花火の色があったら features.fireworkColors に同じ色、手に取って見るが ON だったら features.pickUp に true、押したときの音があったら features.tapSound に、環境音があったら features.ambientSound に同じ値を書く）',
     );
   });
 });

@@ -24,6 +24,9 @@ export const AMBIENT_DEFAULT_COLORS: Record<AmbientType, string[]> = {
   feathers: ['#FFFFFF', '#F6EEDF', '#DCE9F7'],
 };
 
+/** 花火の色を「色を選ぶ」にしたときの始めの色（紅白。docs/specs/firework-colors.md の決定 5） */
+export const FIREWORK_START_COLORS = ['#E60012', '#FFFFFF'] as const;
+
 export function ambientOf(type: AmbientType): NonNullable<Ar360Config['features']['ambient']> {
   return { type, colors: [...AMBIENT_DEFAULT_COLORS[type]], amount: 'normal' };
 }
