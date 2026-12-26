@@ -448,10 +448,13 @@ function buildAmbient() {
 // 矢印キーを押し続けている間、動かした後の state を待って、描かずに飛ばしたコマ数。待っていなければ null。
 // 描画が重い端末では、キーと描画が先に回されて message が届かず、離すまで物が止まって見える
 let skipped = null;
+// 届いた state をまだ描いていない。次のキーが先に来ても、必ず 1 コマ描いてから待つ
+let undrawn = false;
 const MAX_SKIPPED = 10;
 window.addEventListener('keydown', (e) => {
   // defaultPrevented は、チャット画面が動かすキーとして受けた印
-  if (e.repeat && e.defaultPrevented && e.key.startsWith('Arrow')) skipped ??= 0;
+  if (undrawn || !e.repeat || !e.defaultPrevented || !e.key.startsWith('Arrow')) return;
+  skipped ??= 0;
 });
 window.addEventListener('keyup', () => {
   skipped = null;
@@ -462,6 +465,7 @@ window.addEventListener('message', (event) => {
   const data = event.data;
   if (data?.source !== 'ar360-editor-host' || data.type !== 'state') return;
   skipped = null;
+  undrawn = true;
   // ドラッグの途中で元に戻した。掴んでいた番号が別の物を指すこともあるので、離すまで何も動かさない
   if (press !== null && press.index !== null && data.state.revision !== state.revision) {
     press = { ...press, x: Number.POSITIVE_INFINITY, index: null, moved: false };
@@ -510,6 +514,7 @@ function tellFacing() {
 // THREE.Clock は three 0.187 で非推奨になり、作るたびに警告を出すため performance.now() で測る
 let last = performance.now();
 renderer.setAnimationLoop(() => {
+  undrawn = false;
   // 上限まで待っても届かなければ（範囲の端で動かないなど）、届くかキーを離すまで、もう待たない
   if (skipped !== null && skipped < MAX_SKIPPED) {
     skipped += 1;
