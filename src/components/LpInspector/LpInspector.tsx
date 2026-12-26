@@ -14,6 +14,7 @@ import {
   MAX_PHOTOS,
   MAX_STATS,
   MAX_STEPS,
+  MAX_VOICES,
   MIN_PHOTOS,
   MIN_STEPS,
   type StepIcon,
@@ -579,6 +580,8 @@ function BlockFields({
       );
     case 'stats':
       return <StatsFields block={block} errors={errors} onChange={onChange} />;
+    case 'voices':
+      return <VoicesFields block={block} errors={errors} onChange={onChange} />;
     case 'lineup':
       return (
         <LineupFields
@@ -820,6 +823,59 @@ function StatsFields({
       >
         <Plus size={16} aria-hidden="true" />
         数字を足す
+      </Button>
+    </>
+  );
+}
+
+type VoicesBlock = Extract<LpBlock, { type: 'voices' }>;
+
+function VoicesFields({
+  block,
+  errors,
+  onChange,
+}: {
+  block: VoicesBlock;
+  errors: (key: string) => string[];
+  onChange: (block: VoicesBlock) => void;
+}) {
+  const { voices } = block;
+  const set = (index: number, patch: Partial<VoicesBlock['voices'][number]>) =>
+    onChange({ ...block, voices: voices.map((v, i) => (i === index ? { ...v, ...patch } : v)) });
+  return (
+    <>
+      {voices.map(({ text, by }, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: 組に ID が無いため
+        <div key={i} className={styles.pair}>
+          <TextField
+            label={`感想 ${i + 1}（120 文字まで）`}
+            multiline
+            value={text}
+            errors={errors(`voices.${i}.text`)}
+            onChange={(value) => set(i, { text: value })}
+          />
+          <TextField
+            label={`話した人 ${i + 1}（20 文字まで。空なら出さない）`}
+            value={by}
+            errors={errors(`voices.${i}.by`)}
+            onChange={(value) => set(i, { by: value })}
+          />
+          <IconButton
+            variant="ghost"
+            icon={Trash2}
+            label={`${i + 1} つ目の声を消す`}
+            disabled={voices.length <= 1}
+            onClick={() => onChange({ ...block, voices: voices.filter((_, k) => k !== i) })}
+          />
+        </div>
+      ))}
+      <Button
+        variant="soft"
+        disabled={voices.length >= MAX_VOICES}
+        onClick={() => onChange({ ...block, voices: [...voices, { text: '感想', by: '' }] })}
+      >
+        <Plus size={16} aria-hidden="true" />
+        声を足す
       </Button>
     </>
   );

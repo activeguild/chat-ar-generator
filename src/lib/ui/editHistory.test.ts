@@ -251,6 +251,20 @@ describe('changePlace（続けて直した分をまとめる目印）', () => {
     expect(changePlace(base, stats(two))).toBeNull();
   });
 
+  it('お客様の声は、声ごと・欄ごとに別の欄。声を足す・消すはまとめない（lp-voices.md の R3）', () => {
+    const voices = (...list: object[]) =>
+      lp({ blocks: [{ type: 'voices', voices: list } as LpBlock, ...editConfig.lp.blocks] });
+    const one = { text: '楽しい', by: '来場者' };
+    const two = { text: '驚いた', by: '' };
+    const base = voices(one, two);
+    expect(changePlace(base, voices({ ...one, text: '楽しかった' }, two))).toBe(
+      'lp.blocks.0.voices.0.text',
+    );
+    expect(changePlace(base, voices(one, { ...two, by: '社員' }))).toBe('lp.blocks.0.voices.1.by');
+    expect(changePlace(base, voices(one, two, one))).toBeNull();
+    expect(changePlace(base, voices(two))).toBeNull();
+  });
+
   it('360 度: 1 つのオブジェクトの位置・向き・大きさは、まとめて 1 つの欄（無かった項目を足しても）', () => {
     const place = 'objects.1 の置き方';
     const moved = moveObject(editConfig, 1, 200, 2);

@@ -267,6 +267,8 @@ export function newBlock(type: NewBlockType, uploads: UploadedImage[]): LpBlock 
           { value: '0', label: '項目' },
         ],
       };
+    case 'voices':
+      return { type, voices: [{ text: '感想', by: '' }] };
     case 'countdown':
       return {
         type,

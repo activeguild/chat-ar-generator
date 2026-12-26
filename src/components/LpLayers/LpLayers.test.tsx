@@ -138,6 +138,7 @@ describe('LpLayers', () => {
       lineup: '紹介の一覧',
       stats: '数字',
       compare: '見比べる写真',
+      voices: 'お客様の声',
     });
   });
 
@@ -213,6 +214,7 @@ describe('LpLayers', () => {
       '紹介の一覧',
       '数字',
       '見比べる写真',
+      'お客様の声',
     ]);
     expect(kind).toHaveValue('text');
     await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
@@ -364,6 +366,18 @@ describe('LpLayers', () => {
         after: 'image-3.png',
       }),
     );
+  });
+
+  it('お客様の声は、開始ボタンの前に足され、一覧には 1 つ目の感想を添える（lp-voices.md の R3）', async () => {
+    render(<Harness />);
+    await userEvent.selectOptions(screen.getByLabelText('足す部品'), 'voices');
+    await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
+    expect(screen.getByRole('button', { name: 'お客様の声: 感想' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const types = latest.lp.blocks.map((b) => b.type);
+    expect(types.indexOf('voices')).toBe(types.indexOf('button') - 1);
   });
 
   it('写真の並びを足すと、開始ボタンの前に出て、一覧に枚数を添える（lp-photos.md の R4）', async () => {

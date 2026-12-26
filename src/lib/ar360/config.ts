@@ -155,6 +155,9 @@ export const MAX_LINEUP = 6;
 /** 数字の組の数の上限（docs/specs/lp-stats.md） */
 export const MAX_STATS = 4;
 
+/** お客様の声の数の上限（docs/specs/lp-voices.md） */
+export const MAX_VOICES = 4;
+
 /** 紹介の一覧の印の見た目（docs/specs/lp-lineup-badge.md） */
 export const BADGE_LOOKS = ['filled', 'line'] as const;
 
@@ -317,6 +320,16 @@ const LpBlock = z.discriminatedUnion('type', [
       afterLabel: z.string().max(10),
       shape: z.enum(COMPARE_SHAPES),
       caption: z.string().max(40),
+    })
+    .strict(),
+  // お客様の声。使った人・来た人の感想を、引用の形で並べる（docs/specs/lp-voices.md）
+  z
+    .object({
+      type: z.literal('voices'),
+      voices: z
+        .array(z.object({ text: z.string().min(1).max(120), by: z.string().max(20) }).strict())
+        .min(1)
+        .max(MAX_VOICES),
     })
     .strict(),
 ]);
