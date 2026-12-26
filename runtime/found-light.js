@@ -7,6 +7,11 @@ export const LIGHT_SECONDS = 1.4;
 const LEAD_SECONDS = 0.7;
 /** 見失っていたのがこの秒数より短ければ、見つけ直しても光らせない */
 const AGAIN_SECONDS = 3;
+/**
+ * 隠れた後に、この回数だけ続けて画像の位置が届いたら、画像が見えているとみなす。
+ * エンジンは 1 つ前のコマを調べるので、戻った直後の 1〜2 回は、隠れる前のコマの結果のことがある
+ */
+const SEEN_UPDATES = 5;
 /** 縁の光がにじむ、画像の外の幅 */
 const MARGIN = 0.16;
 /** 輪が、画像の角からさらに広がる幅 */
@@ -138,6 +143,7 @@ export function createFoundLight(THREE, { type, color, aspect, reduceMotion }) {
   let lostAt = Number.NEGATIVE_INFINITY;
   /** 見つけたままページが隠れた時刻。隠れた後に画像が見えたら null に戻す */
   let hiddenAt = null;
+  let seenUpdates = 0;
   return {
     object,
     found(now, at) {
@@ -156,13 +162,15 @@ export function createFoundLight(THREE, { type, color, aspect, reduceMotion }) {
       progress.value = (now - startedAt) / LIGHT_SECONDS;
       if (progress.value >= 1) object.visible = false;
     },
-    /** 見つけている画像が、いまも見えている */
+    /** 見つけている画像の位置が届いた */
     seen() {
-      hiddenAt = null;
+      seenUpdates += 1;
+      if (seenUpdates >= SEEN_UPDATES) hiddenAt = null;
     },
     /** 隠れている間に外れた画像は、戻ってエンジンが動き出すまで「見失った」と届かない */
     pageHidden(at) {
       hiddenAt ??= at;
+      seenUpdates = 0;
     },
   };
 }

@@ -131,14 +131,22 @@ describe('光らせる（R2〜R4・R6）', () => {
     expect(found(2.9, 66)).toBe(0);
   });
 
-  it('戻ってから画像が見えていれば、その後で見失った時から数える', () => {
-    const { found, lost, seen, pageHidden } = light('sweep');
-    found(0, 0);
-    pageHidden(1);
-    seen();
-    lost(61.5);
-    expect(found(3, 62)).toBe(0);
-  });
+  it.each([
+    [4, 0.7],
+    [5, 0],
+  ])(
+    '戻ってから画像の位置が %s 回届いて見失ったとき、5 回からは見失った時から数える',
+    (updates, lead) => {
+      const { found, lost, seen, pageHidden } = light('sweep');
+      found(0, 0);
+      // 隠れる前に届いた分は数えない
+      for (let i = 0; i < 20; i++) seen();
+      pageHidden(1);
+      for (let i = 0; i < updates; i++) seen();
+      lost(61.5);
+      expect(found(3, 62)).toBe(lead);
+    },
+  );
 
   it('見失ってから別のアプリへ移っても、見失った時から数える', () => {
     const { found, lost, pageHidden } = light('sweep');
