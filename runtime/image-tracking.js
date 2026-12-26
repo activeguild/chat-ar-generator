@@ -24,6 +24,7 @@ import { coverHud, keepStartInView, leaveLp } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
 import { appearPose, appearSeconds, layerOrder, motionPose, orbitHeading } from './part-appear.js';
 import { createPartInfo } from './part-info.js';
+import { createPartShadow } from './part-shadow.js';
 import { createPartHand, TOUCH_AROUND } from './pick-up.js';
 import { createPressSound } from './press-sound.js';
 import { createSceneSound } from './scene-sound.js';
@@ -262,6 +263,7 @@ export function startImageTracking(THREE, config) {
   const anchor = new THREE.Group();
   anchor.visible = false;
   scene.add(anchor);
+  const partShadow = createPartShadow(THREE, anchor);
 
   // ---------- 音・動画 ----------
   let soundOn = true;
@@ -495,6 +497,7 @@ export function startImageTracking(THREE, config) {
         });
         place.height = height;
         place.solid = solid;
+        partShadow.add(spec, place);
         layAgain();
       },
     };
@@ -958,6 +961,7 @@ void main() {
       material.side = THREE.DoubleSide;
       const mesh = board(material, c.height / c.width);
       mesh.scale.setScalar(0.9);
+      mesh.userData.noShadow = true;
       mesh.visible = false;
       return { mesh, aspect: (c.height / c.width) * 0.9 };
     });
@@ -1425,6 +1429,7 @@ void main() {
   }
 
   function draw() {
+    partShadow.update(renderer);
     renderer.render(scene, camera);
     hand?.render(renderer);
   }
