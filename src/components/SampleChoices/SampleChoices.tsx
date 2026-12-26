@@ -2,7 +2,7 @@ import { createComponentImplementation } from '@a2ui/react';
 import { Catalog } from '@a2ui/web_core';
 import { basicCatalog } from '@a2ui/web_core/catalogs/basic/v1';
 import { CommonSchemas } from '@a2ui/web_core/v1_0';
-import { Gift, Heart, Square, Star, Volume2, VolumeX } from 'lucide-react';
+import { Gift, Heart, Music2, Square, Star, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { LpSchema } from '../../lib/ar360/config';
@@ -129,6 +129,7 @@ export function Tap({ tap, falls }: { tap: string; falls: boolean }) {
           <span key={i} data-piece={tap}>
             {tap === 'hearts' && <Heart />}
             {tap === 'stars' && <Star />}
+            {tap === 'notes' && <Music2 />}
           </span>
         ))}
     </span>

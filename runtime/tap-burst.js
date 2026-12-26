@@ -12,7 +12,13 @@ const KINDS = {
   sparkle: { width: 0.24, height: 0.24, gravity: 0.5 },
   hearts: { width: 0.24, height: 0.24, gravity: 0.2 },
   stars: { width: 0.24, height: 0.24, gravity: 1.4 },
+  petals: { gravity: 1.1 },
+  notes: { width: 0.26, height: 0.26, gravity: 0.2 },
 };
+// 桜の花びらは、物の色に関わらずこの色にする（青や緑だと花びらに見えない）
+const PETAL_COLORS = [0xffb7c5, 0xff8fab, 0xffd9e2];
+// 向きのある薄い粒は回しながら落とす。回る速さ（ラジアン/秒の上限）
+const SPINS = { confetti: 7, petals: 4.5 };
 // この距離より遠い物は、離れた分だけ大きく弾けさせて、同じくらいの見かけにする
 const NEAR = 5;
 // 物の大きさ 1 あたりの、粒が出始める所（物の表面の近く）と、消えるまでに飛ぶ距離のおよその上限（m）
@@ -23,6 +29,17 @@ const SHRINK = 0.4;
 
 const between = (min, max) => min + Math.random() * (max - min);
 
+/** 桜の花びら。先に切れ込みがある（長さ 0.2 m） */
+function petalGeometry(THREE) {
+  const s = new THREE.Shape();
+  s.moveTo(0, -0.1);
+  s.bezierCurveTo(0.08, -0.05, 0.1, 0.04, 0.035, 0.1);
+  s.lineTo(0, 0.065);
+  s.lineTo(-0.035, 0.1);
+  s.bezierCurveTo(-0.1, 0.04, -0.08, -0.05, 0, -0.1);
+  return new THREE.ShapeGeometry(s, 6);
+}
+
 /**
  * 押したときの演出を作る。type が none（または設定が無い）ときは null を返す。sceneColors は置いた物の色。
  * 返したもの: object（シーンに足す）、burst(center, color, size, viewer)（弾けさせる。size は物の大きさの倍率、viewer は見る人の位置）、
@@ -31,9 +48,9 @@ const between = (min, max) => min + Math.random() * (max - min);
 export function createTapBurst(THREE, type, sceneColors) {
   const kind = KINDS[type];
   if (!kind) return null;
-  const confetti = type === 'confetti';
+  const spinning = SPINS[type];
   const count = PER_BURST * BURSTS;
-  const material = confetti
+  const material = spinning
     ? new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })
     : new THREE.MeshBasicMaterial({
         map: POINT_TEXTURES[type](THREE),
@@ -41,14 +58,14 @@ export function createTapBurst(THREE, type, sceneColors) {
         depthWrite: false,
       });
   const mesh = new THREE.InstancedMesh(
-    new THREE.PlaneGeometry(kind.width, kind.height),
+    type === 'petals' ? petalGeometry(THREE) : new THREE.PlaneGeometry(kind.width, kind.height),
     material,
     count,
   );
   // 粒は置いた所から広がるので、群の大きさで画面外と判断して消さない
   mesh.frustumCulled = false;
   // 奥行きを書かない粒は、周囲の演出のホタル（1）の後に描く。先だと、奥のホタルの光が粒の上に重なる
-  if (!confetti) mesh.renderOrder = 2;
+  if (!spinning) mesh.renderOrder = 2;
   const white = new THREE.Color(0xffffff);
   const pieces = Array.from({ length: count }, (_, i) => {
     mesh.setColorAt(i, white);
@@ -64,15 +81,19 @@ export function createTapBurst(THREE, type, sceneColors) {
       span: 1,
     };
   });
-  const scenePalette = [...sceneColors.map((hex) => new THREE.Color(hex)), white];
+  // 押した物の色を使わない種類の色
+  const fixedPalettes = {
+    confetti: [...sceneColors.map((hex) => new THREE.Color(hex)), white],
+    petals: PETAL_COLORS.map((hex) => new THREE.Color(hex)),
+  };
   const dummy = new THREE.Object3D();
   function place(piece, i, facing) {
     dummy.position.copy(piece.position);
     // 頭の上の物から落ちてきた粒が目の前を通っても、弾けている間に歩いて粒の中へ入っても、画面をふさがないように縮める
     const size = Math.min(piece.scale, piece.away);
     dummy.scale.setScalar(size * Math.min(1, piece.life / piece.span / SHRINK));
-    if (confetti) {
-      const spin = piece.life * 7;
+    if (spinning) {
+      const spin = piece.life * spinning;
       dummy.rotation.set(spin * piece.turn.x, spin * piece.turn.y, spin * piece.turn.z);
     } else dummy.quaternion.copy(facing);
     dummy.updateMatrix();
@@ -96,7 +117,7 @@ export function createTapBurst(THREE, type, sceneColors) {
       const forward = Math.min(1, (0.5 * distance) / (START * size + TRAVEL * reach));
       const scale = Math.min(reach, distance / 2.5);
       const base = new THREE.Color(color);
-      const palette = confetti ? scenePalette : [base, base.clone().lerp(white, 0.35)];
+      const palette = fixedPalettes[type] ?? [base, base.clone().lerp(white, 0.35)];
       for (let k = 0; k < PER_BURST; k++) {
         const piece = pieces[next];
         // どの向きにも均等に散らす

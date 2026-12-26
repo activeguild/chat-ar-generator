@@ -178,6 +178,8 @@ const TAP_BURST_NAMES: Record<(typeof TAP_BURSTS)[number], string> = {
   sparkle: 'きらめき',
   hearts: 'ハート',
   stars: '星',
+  petals: '桜の花びら',
+  notes: '音符',
 };
 
 const AMBIENT_SOUND_NAMES: Record<AmbientSound, string> = {

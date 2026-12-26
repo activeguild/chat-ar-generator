@@ -1,7 +1,7 @@
 import { SamplePicker } from '../SamplePicker/SamplePicker';
 
 const NOTES = {
-  burst: '見本の色と粒の量は例です。本物の粒の色は、置いた物の色から決まります',
+  burst: '見本の色と粒の量は例です。桜の花びらはいつも桜色、ほかの粒は置いた物の色から決まります',
   fall: '見本の色と粒の量は例です。別の演出を選ぶと、下のタップの色も、その演出に合う色に変わります',
 };
 
