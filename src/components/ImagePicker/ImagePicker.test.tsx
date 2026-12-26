@@ -109,7 +109,7 @@ describe('ImagePicker', () => {
     expect(iconOf(button)).toBe('upload');
     const input = screen.getByLabelText('ロゴをアップロード') as HTMLInputElement;
     expect(input).toHaveAttribute('type', 'file');
-    expect(input).toHaveAttribute('accept', 'image/jpeg,image/png');
+    expect(input).toHaveAttribute('accept', 'image/jpeg,image/png,image/webp,image/avif');
     const click = vi.spyOn(input, 'click');
     await userEvent.click(button);
     expect(click).toHaveBeenCalled();
@@ -141,7 +141,9 @@ describe('ImagePicker', () => {
     await userEvent.upload(input(), fileOf(100 * MB + 1));
     expect(screen.getByRole('alert')).toHaveTextContent('画像は 100 MB 以下にしてください');
     await userEvent.upload(input(), fileOf(10, 'image/gif', 'a.gif'), { applyAccept: false });
-    expect(screen.getByRole('alert')).toHaveTextContent('JPEG か PNG の画像を選んでください');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'JPEG・PNG・WebP・AVIF の画像を選んでください',
+    );
     expect(onUpload).not.toHaveBeenCalled();
     await userEvent.upload(input(), fileOf(10, 'image/jpeg', 'a.jpg'));
     expect(onUpload).toHaveBeenCalledTimes(1);
@@ -185,7 +187,9 @@ describe('ImagePicker', () => {
     fireEvent.change(input, { target: { files: [fileOf(100 * MB + 1)] } });
     expect(scroll).toHaveBeenCalledTimes(1);
     fireEvent.change(input, { target: { files: [fileOf(10, 'application/pdf')] } });
-    expect(screen.getByRole('alert')).toHaveTextContent('JPEG か PNG の画像を選んでください');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'JPEG・PNG・WebP・AVIF の画像を選んでください',
+    );
     expect(scroll).toHaveBeenCalledTimes(2);
     rerender(picker('image-2.png'));
     expect(screen.queryByRole('alert')).toBeNull();

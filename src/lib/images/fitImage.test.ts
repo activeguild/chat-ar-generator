@@ -391,3 +391,114 @@ describe('fitImage の軽くする指定（light-photos.md）', () => {
     expect(log).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('fitImage（image-formats.md）', () => {
+  const ascii = (text: string) => [...text].map((c) => c.charCodeAt(0));
+  const webp = (chunks: string) => [...ascii('RIFF'), 0, 0, 0, 0, ...ascii(`WEBP${chunks}`)];
+  /** 先頭の箱（長さ・ftyp・主な種類・版・互換の種類） */
+  const boxed = (major: string, others = '') => [
+    ...[0, 0, 0, 16 + others.length],
+    ...ascii(`ftyp${major}`),
+    ...[0, 0, 0, 0],
+    ...ascii(others),
+  ];
+  const KB = 1024;
+  const WEBP = webp('VP8 ');
+  const LOGO = webp('VP8L');
+  const background = { bytes: 10 * MB, width: 8192, height: 4096 };
+
+  it.each([
+    ['WebP', WEBP],
+    ['AVIF', boxed('avif', 'mif1miaf')],
+    ['AVIF（主な種類は mif1）', boxed('mif1', 'avifmiaf')],
+    ['HEIC', boxed('heic', 'mif1')],
+    ['HEIC（主な種類は mif1）', boxed('mif1', 'heic')],
+  ])('R1: %s は、上限に収まっていて軽くても、同じ大きさの JPEG に直す', async (_name, head) => {
+    const bitmap = stubBitmap(1200, 800);
+    // 直すと元より重くなっても、元のファイルは使えないので直したものを返す
+    bytes = [300 * KB];
+    const made1 = await fitImage(image(90 * KB, 'image/webp', head), limits);
+    expect(made).toEqual([[1200, 800, 'image/jpeg', 0.92]]);
+    expect(made1.type).toBe('image/jpeg');
+    expect(bitmap.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('R1: ブラウザの言う種類ではなく、中身で見分ける', async () => {
+    stubBitmap(1200, 800);
+    const named = await fitImage(image(90 * KB, 'image/jpeg', WEBP), limits);
+    expect(named.type).toBe('image/jpeg');
+    expect(made).toHaveLength(1);
+  });
+
+  it('R2: LP に使う写真は、軽くするときと同じ大きさ・画質にする', async () => {
+    stubBitmap(4032, 3024);
+    await fitImage(image(90 * KB, 'image/webp', WEBP), limits, true);
+    expect(made).toEqual([[2048, 1536, 'image/jpeg', 0.85]]);
+  });
+
+  it('R2: 上限のバイト数に収まるまで、画質と大きさを下げる', async () => {
+    stubBitmap(8192, 4096);
+    bytes = [11 * MB, 10 * MB];
+    await fitImage(image(9 * MB, 'image/webp', WEBP), background);
+    expect(made).toEqual([
+      [8192, 4096, 'image/jpeg', 0.92],
+      [8192, 4096, 'image/jpeg', 0.8],
+    ]);
+  });
+
+  it('R3: 透過のある画像は、透過の残る PNG にする', async () => {
+    stubBitmap(600, 600);
+    clearRow = 0;
+    const logo = await fitImage(image(20 * KB, 'image/webp', WEBP), limits, true);
+    expect(logo.type).toBe('image/png');
+  });
+
+  it('R3: 劣化の無い WebP のロゴ・図は、LP では縁をにじませないように PNG にする（横長でも同じ）', async () => {
+    stubBitmap(600, 600);
+    await fitImage(image(20 * KB, 'image/webp', LOGO), limits, true);
+    stubBitmap(1200, 300);
+    await fitImage(image(20 * KB, 'image/webp', LOGO), limits, true);
+    // PNG では上限に収まらない写真は JPEG にする
+    bytes = [MB, MB, 6 * MB, MB];
+    await fitImage(image(20 * KB, 'image/webp', LOGO), limits, true);
+    // 360 度背景・かざす画像では JPEG
+    await fitImage(image(20 * KB, 'image/webp', LOGO), background);
+    expect(made).toEqual([
+      [600, 600, 'image/png', undefined],
+      [1200, 300, 'image/png', undefined],
+      [1200, 300, 'image/png', undefined],
+      [1200, 300, 'image/jpeg', 0.92],
+      [1200, 300, 'image/jpeg', 0.92],
+    ]);
+  });
+
+  it.each([
+    ['HEIC', boxed('heic', 'mif1')],
+    ['WebP', WEBP],
+    ['AVIF', boxed('avif')],
+  ])(
+    'R4: このブラウザが %s を読めなければ、種類の名前と次にすることを伝えて断る',
+    async (name, head) => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.stubGlobal(
+        'createImageBitmap',
+        vi.fn(async () => {
+          throw new Error('decode');
+        }),
+      );
+      await expect(fitImage(image(MB, '', head), limits)).rejects.toThrow(
+        `${name} の画像を、このブラウザでは使える形に直せませんでした。JPEG か PNG で保存し直してから選んでください`,
+      );
+      expect(log).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('R5: 動画など、画像でない中身はそのまま返す（サーバーが断る）', async () => {
+    stubBitmap(100, 100);
+    for (const head of [boxed('isom', 'avc1mp41'), ascii('RIFF0000WAVE'), ascii('GIF89a')]) {
+      const file = image(MB, '', head);
+      await expect(fitImage(file, limits)).resolves.toBe(file);
+    }
+    expect(made).toEqual([]);
+  });
+});

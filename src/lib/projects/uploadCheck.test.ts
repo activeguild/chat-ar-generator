@@ -15,8 +15,20 @@ describe('clientUploadError', () => {
         '画像は 100 MB 以下にしてください',
       );
       expect(clientUploadError(file(1, 'image/gif'), purpose)).toBe(
-        'JPEG か PNG の画像を選んでください',
+        'JPEG・PNG・WebP・AVIF の画像を選んでください',
       );
+    }
+  });
+
+  it('画像: WebP・AVIF・HEIC も、送る前に JPEG・PNG に直すので通す（image-formats.md の R1・R4）', () => {
+    for (const type of ['webp', 'avif', 'heic', 'heif']) {
+      for (const purpose of ['lp', 'background', 'target'] as const) {
+        expect(clientUploadError(file(100 * MB, `image/${type}`), purpose)).toBeNull();
+        expect(clientUploadError(file(100 * MB + 1, `image/${type}`), purpose)).toBe(
+          '画像は 100 MB 以下にしてください',
+        );
+      }
+      expect(clientUploadError(file(1, `image/${type}`), 'video')).toBe(MEDIA_MESSAGES.videoCodec);
     }
   });
 
@@ -48,9 +60,9 @@ describe('clientUploadError', () => {
 describe('UPLOAD_ACCEPT', () => {
   it('用途ごとに選べるファイルの種類', () => {
     expect(UPLOAD_ACCEPT).toEqual({
-      lp: 'image/jpeg,image/png',
-      background: 'image/jpeg,image/png',
-      target: 'image/jpeg,image/png',
+      lp: 'image/jpeg,image/png,image/webp,image/avif',
+      background: 'image/jpeg,image/png,image/webp,image/avif',
+      target: 'image/jpeg,image/png,image/webp,image/avif',
       video: 'video/mp4',
       audio: 'audio/mpeg,audio/mp3',
     });

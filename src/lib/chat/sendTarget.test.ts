@@ -58,8 +58,8 @@ describe('sendProblem', () => {
   });
 
   it('種類が合わないものは、送り先に合う文を返す', () => {
-    expect(sendProblem([pdf], false, null)).toBe('JPEG か PNG の画像を選んでください');
-    expect(sendProblem([mp4], false, null)).toBe('JPEG か PNG の画像を選んでください');
+    expect(sendProblem([pdf], false, null)).toBe('JPEG・PNG・WebP・AVIF の画像を選んでください');
+    expect(sendProblem([mp4], false, null)).toBe('JPEG・PNG・WebP・AVIF の画像を選んでください');
     expect(sendProblem([pdf], false, card('video'))).toBe(
       '動画は映像が H.264 の MP4 にしてください',
     );
@@ -87,6 +87,8 @@ describe('pasteProblem', () => {
     );
     expect(pasteProblem([png, png], false, null)).toBe('ファイルは 1 つずつ送ってください');
     const gif = new File(['a'], 'a.gif', { type: 'image/gif' });
-    expect(pasteProblem([gif], false, card('video'))).toBe('JPEG か PNG の画像を選んでください');
+    expect(pasteProblem([gif], false, card('video'))).toBe(
+      'JPEG・PNG・WebP・AVIF の画像を選んでください',
+    );
   });
 });

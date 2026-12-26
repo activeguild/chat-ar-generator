@@ -44,7 +44,7 @@ import type {
   UploadedImage,
   UploadedMedia,
 } from '../../lib/projects/types';
-import { clientUploadError } from '../../lib/projects/uploadCheck';
+import { clientUploadError, UPLOAD_ACCEPT } from '../../lib/projects/uploadCheck';
 import { posterStyle } from '../../lib/publish/printPoster';
 import { ignoreHeldKey } from '../../lib/ui/heldKey';
 import { useWideScreen } from '../../lib/useWideScreen';
@@ -941,7 +941,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                       ref={fileRef}
                       className={styles.file}
                       type="file"
-                      accept="image/jpeg,image/png"
+                      accept={UPLOAD_ACCEPT.background}
                       aria-label="添付する画像"
                       onChange={(event) => onFile(event.target)}
                     />
