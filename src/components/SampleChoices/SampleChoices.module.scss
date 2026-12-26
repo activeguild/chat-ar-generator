@@ -3,7 +3,12 @@
 
 .list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(rem(120px), 1fr));
+  // スマホの幅の質問カードでも 2 列にする（1 列だと縦に長く、見比べられない）。
+  // 104px より狭くなるなら 1 列に戻す（見本の中の文字が切れる）
+  grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(#{rem(120px)}, max(#{rem(104px)}, calc(50% - #{rem($spacing-xs)}))), 1fr)
+    );
   gap: rem($spacing-sm);
   margin: 0;
   padding: 0;

@@ -118,6 +118,28 @@ function answerFields(
   return parts;
 }
 
+/** 値が置ける形を指す選択肢があるか。まとめた質問で見本を出すのは形だけ（docs/specs/first-card-shape-samples.md の R1・R2） */
+export const offersShapes = (options: QuestionOption[]) =>
+  options.some((o) => sampleShape(o.value) !== undefined);
+
+/** まとめた質問の、形の見本を見て選ぶ選択肢 */
+function shapeChoices(
+  { options, multiple }: QuestionPart,
+  suffix: string,
+  path: string,
+): Component {
+  return {
+    id: `choices${suffix}`,
+    component: 'SampleChoices',
+    options: options.map((o) => {
+      const shape = sampleShape(o.value);
+      return { ...o, ...(shape && { image: shapeSampleImage(shape) }) };
+    }),
+    multiple,
+    value: { '@path': `${path}/choices` },
+  };
+}
+
 /** 見本を見て選ぶ質問の選択肢。型・景色・形・周囲の演出・模様・写真の枠・並べ方・LP の部品の選択肢に見本の画像を、見た目のセットの選択肢にその見た目を、揺れ方・登場のしかた・LP の見出しの飾りと開始ボタンの動き・押したときの演出の選択肢に見本を描くための値を、環境音・押したときの音の選択肢に聞くための値を付ける（色はそのまま渡る） */
 function sampleChoices({ options, multiple }: Question): Component {
   return {
@@ -170,7 +192,12 @@ function bundleComponents(parts: QuestionPart[]): { ids: string[]; components: C
       ids.push(`divider${i}`);
       components.push({ id: `divider${i}`, component: 'Divider' });
     }
-    const fields = answerFields(part, `${i}`, `/parts/${i}`);
+    const path = `/parts/${i}`;
+    const fields = answerFields(part, `${i}`, path).map((field) =>
+      field.component === 'ChoicePicker' && offersShapes(part.options)
+        ? shapeChoices(part, `${i}`, path)
+        : field,
+    );
     ids.push(`part${i}`);
     components.push(
       {
@@ -194,7 +221,10 @@ export function buildQuestionMessages(question: Question, finishable = false) {
   const surfaceId = surfaceIdFor(question);
   const lead: Component = { id: 'text', component: 'Text', text: question.text };
   const { parts } = question;
-  const sampled = parts === undefined && offersSamples(question.options);
+  const sampled =
+    parts === undefined
+      ? offersSamples(question.options)
+      : parts.some((part) => offersShapes(part.options));
   let body: { ids: string[]; components: Component[] };
   let context: Record<string, unknown>;
   let data: Record<string, unknown>;
@@ -343,6 +373,28 @@ export function sampleAnswerNote(options: QuestionOption[], choices: string[]): 
     lookNote(choices) +
     colorNote(options, choices)
   );
+}
+
+/** 型が決まる前かもしれない答えに、形をいつ使い、型に合わないときにどうするかを添える。「残りはお任せ」（型を聞かずに書き出す）でもぶつからない文にする */
+const EARLY_SHAPE_NOTE =
+  '\n（この形は、次に書き出すときに使う。この後に型を選んでもらう質問をするなら、選んでもらってから書き出す。画像に重ねる AR で、かざす画像の見方ではその形が見本のように見えないときは、見える形に替えて、替えたことを伝える）';
+
+/**
+ * 選んだ見本を Claude に伝える文。まとめた質問では、質問ごとの答えから形だけを見る（docs/specs/first-card-shape-samples.md の R4）。
+ * まとめた質問は型を選ぶ前に出る（例から始めて作り直すときは、書き出し済みでも出る）。
+ * 作りたいものを書いて始めると、形だけを 1 問で聞くこともあるので、書き出す前（unpublished）の 1 問も同じに扱う
+ */
+export function answerNote(
+  question: Question,
+  answer: Pick<Answer, 'choices' | 'parts'>,
+  unpublished: boolean,
+): string {
+  const choices = question.parts
+    ? (answer.parts ?? []).flatMap((part) => part.choices)
+    : answer.choices;
+  const note = question.parts ? shapeNote(choices) : sampleAnswerNote(question.options, choices);
+  const early = question.parts !== undefined || unpublished;
+  return early && shapeNote(choices) !== '' ? note + EARLY_SHAPE_NOTE : note;
 }
 
 function colorNote(options: QuestionOption[], choices: string[]): string {

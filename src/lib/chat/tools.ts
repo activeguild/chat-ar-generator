@@ -9,7 +9,6 @@ import { sampleMotion } from '../ar/motionSamples';
 import { samplePattern } from '../ar/patternSamples';
 import { samplePhotoFrame } from '../ar/photoFrameSamples';
 import { samplePreset } from '../ar/presetSamples';
-import { sampleShape } from '../ar/shapeSamples';
 import { sampleSound, sampleTapSound } from '../ar/soundSamples';
 import { sampleTap, TAP_PREFIXES } from '../ar/tapSamples';
 import {
@@ -60,7 +59,7 @@ import {
 } from '../imageTracking/config';
 import { validLabels } from '../projects/questionLabels';
 import type { Question, QuestionOption, QuestionPart } from '../projects/types';
-import { skipOption } from './a2ui';
+import { offersShapes, skipOption } from './a2ui';
 
 const color = { type: 'string', description: '#RRGGBB' };
 
@@ -931,8 +930,14 @@ const showsColorCode = (text: string, options: QuestionOption[]) =>
 
 /** 形の見本が付く質問の文に、形の値があるか。色コードと同じ理由で断る（docs/specs/shape-choice-samples.md の R2） */
 const showsShapeValue = (text: string, options: QuestionOption[]) =>
-  options.some((o) => sampleShape(o.value) !== undefined) &&
-  [text, ...options.map((o) => o.label)].some((t) => t.includes('shape-'));
+  offersShapes(options) && [text, ...options.map((o) => o.label)].some((t) => t.includes('shape-'));
+
+/** 形の見本が付くまとめた質問の文（前置き・見出し・質問文・選択肢）に、形の値があるか。同じ理由で断る（docs/specs/first-card-shape-samples.md の R3） */
+const bundleShowsShapeValue = (text: string, parts: QuestionPart[]) =>
+  parts.some((p) => offersShapes(p.options)) &&
+  [text, ...parts.flatMap((p) => [p.label, p.text, ...p.options.map((o) => o.label)])].some((t) =>
+    t.includes('shape-'),
+  );
 
 /** 演出の見本が付く質問の文に、演出の値の前置きがあるか。同じ理由で断る（docs/specs/ambient-choice-samples.md の R2） */
 const showsAmbientValue = (text: string, options: QuestionOption[]) =>
@@ -1084,6 +1089,7 @@ export function parseQuestion(id: string, input: unknown): Question | null {
       multiple,
       allowText,
     }));
+    if (bundleShowsShapeValue(text, parts)) return null;
     return { id, text, options: [], multiple: false, allowText: false, image: false, parts };
   }
   if (image === true) {
