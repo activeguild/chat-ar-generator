@@ -937,7 +937,7 @@ export function AmbientFields({
         label="周囲の演出"
         value={ambient.type}
         options={AMBIENTS}
-        note="見本の景色・色・粒の量は例です。別の演出を選ぶと、下の色と量も、その演出に合うものに変わります。きらめき・ホタル・流れ星は、暗い背景で映えます"
+        note="見本の景色・色・粒の量は例です。別の演出を選ぶと、下の色と量も、その演出に合うものに変わります。きらめき・ホタル・流れ星は、暗い景色や画像の上で映えます"
         onChange={(type, separate) =>
           setAmbient(type === 'none' ? { type } : ambientOf(type), separate)
         }

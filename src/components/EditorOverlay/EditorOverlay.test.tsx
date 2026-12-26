@@ -1192,12 +1192,16 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     await userEvent.click(undo());
     expect(screen.getByLabelText('周囲の演出')).toHaveValue('snow');
 
-    // 直した量は、いまの演出の見本を押しても戻らない
+    // 直した色と量は、いまの演出の見本を押しても戻らない
+    fireEvent.change(screen.getByLabelText('色 1'), { target: { value: '#00FF00' } });
     await userEvent.selectOptions(screen.getByLabelText('量'), '多め');
     await userEvent.click(sample('雪'));
+    expect(screen.getByLabelText('色 1')).toHaveValue('#00FF00');
     expect(screen.getByLabelText('量')).toHaveValue('many');
     await userEvent.click(undo());
     expect(screen.getByLabelText('量')).toHaveValue('normal');
+    await userEvent.click(undo());
+    expect(screen.getByLabelText('色 1')).toHaveValue('#FFFFFF');
     await userEvent.click(undo());
     expect(screen.getByLabelText('周囲の演出')).toHaveValue('none');
     expect(undo()).toBeDisabled();

@@ -1905,6 +1905,7 @@ describe('SceneInspector', () => {
       render(<Harness start={section('features')} />);
       const toggle = () => picker().getByRole('button', { name: '見本から選ぶ', expanded: false });
       expect(image(toggle())).toBeNull();
+      expect(toggle().querySelector('.blank')).toBeInTheDocument();
       expect(features().queryByRole('list', { name: '周囲の演出の見本' })).toBeNull();
       await userEvent.selectOptions(features().getByLabelText('周囲の演出'), '蝶');
       expect(image(toggle())).toBe('/ambients/butterflies.jpg');
@@ -1921,7 +1922,7 @@ describe('SceneInspector', () => {
       expect(samples().getByRole('button', { pressed: true })).toHaveTextContent('蝶');
       expect(
         picker().getByText(
-          '見本の景色・色・粒の量は例です。別の演出を選ぶと、下の色と量も、その演出に合うものに変わります。きらめき・ホタル・流れ星は、暗い背景で映えます',
+          '見本の景色・色・粒の量は例です。別の演出を選ぶと、下の色と量も、その演出に合うものに変わります。きらめき・ホタル・流れ星は、暗い景色や画像の上で映えます',
         ),
       ).toBeInTheDocument();
       await userEvent.click(picker().getByRole('button', { name: '見本を閉じる', expanded: true }));
@@ -1951,6 +1952,26 @@ describe('SceneInspector', () => {
       expect(latest.features.ambient).toEqual({ type: 'none' });
       expect(features().queryByLabelText('色 1')).toBeNull();
       expect(features().queryByLabelText('量')).toBeNull();
+    });
+
+    it('色が打ちかけのときに別の見本を押すと、既定の色に替わって誤りが消える（R3）', async () => {
+      render(
+        <Harness
+          initial={{
+            ...editConfig,
+            features: {
+              ...editConfig.features,
+              ambient: { type: 'snow', colors: ['#GG'], amount: 'normal' },
+            },
+          }}
+          start={section('features')}
+        />,
+      );
+      expect(features().getByLabelText('色 1')).toBeInvalid();
+      await userEvent.click(picker().getByRole('button', { name: '見本から選ぶ' }));
+      await userEvent.click(samples().getByRole('button', { name: '雨' }));
+      expect(features().getByLabelText('色 1')).toHaveValue('#C8D8E8');
+      expect(features().getByLabelText('色 1')).toBeValid();
     });
   });
 
