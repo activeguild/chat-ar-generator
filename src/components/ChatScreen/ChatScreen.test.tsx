@@ -1184,18 +1184,52 @@ describe('ChatScreen', () => {
         expect(screen.queryByRole('button', { name: 'この変更を元に戻す' })).toBeNull();
       });
 
-      it('版が進んでいなければ、返答待ちで断られたときの文は一覧から戻したときと同じ', async () => {
-        vi.spyOn(console, 'error').mockImplementation(() => {});
-        await show(changed);
-        vi.mocked(restoreVersion).mockRejectedValueOnce(
-          new ApiError('前の返答を待っています', 409),
-        );
-        vi.mocked(fetchProject).mockResolvedValue({ ...changed, waiting: true });
-        await userEvent.click(undo());
-        expect(await screen.findByRole('alert')).toHaveTextContent(
-          '前の返答を待っているため、戻しませんでした。終わってから、もう一度押してください',
-        );
-      });
+      it.each([
+        ['断られた', new ApiError('前の返答を待っています', 409)],
+        ['応答が届かなかった', new ApiError(NETWORK_ERROR, null)],
+      ])(
+        '別のタブの依頼を待っていて%sら、押し直しではなく、終わってから版を選ぶよう伝える',
+        async (_, cause) => {
+          vi.spyOn(console, 'error').mockImplementation(() => {});
+          await show(changed);
+          vi.useFakeTimers();
+          vi.mocked(restoreVersion).mockRejectedValueOnce(cause);
+          vi.mocked(fetchProject).mockResolvedValue({ ...changed, waiting: true });
+          fireEvent.click(undo());
+          expect(await screen.findByRole('alert')).toHaveTextContent(
+            '前の返答を待っているため、戻しませんでした。終わってから、戻す版を選んでください',
+          );
+          vi.useRealTimers();
+        },
+      );
+
+      it.each([
+        ['断られた', new ApiError('前の返答を待っています', 409)],
+        ['応答が届かなかった', new ApiError(NETWORK_ERROR, null)],
+      ])(
+        '%s後に取り直して版が進んでいたら、待ちが終わっていても、内容が変わったと伝える',
+        async (_, cause) => {
+          vi.spyOn(console, 'error').mockImplementation(() => {});
+          await show(changed);
+          vi.useFakeTimers();
+          vi.mocked(restoreVersion).mockRejectedValueOnce(cause);
+          vi.mocked(fetchProject).mockResolvedValue({
+            ...changed,
+            publishedVersion: 3,
+            versions: [version(3), ...changed.versions],
+            timeline: [
+              ...changed.timeline,
+              { kind: 'user', text: '明るくして' },
+              { kind: 'assistant', text: '明るくしました', published: true, changes: ['物の色'] },
+            ],
+          });
+          fireEvent.click(undo());
+          expect(await screen.findByRole('alert')).toHaveTextContent(
+            'この後に内容が変わったため、戻しませんでした。戻す版を選んでください',
+          );
+          vi.useRealTimers();
+        },
+      );
 
       it('応答も取り直しも届かなかった後に押し直し、もう戻っていたら、エラーにしない', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -1229,7 +1263,9 @@ describe('ChatScreen', () => {
           ],
         });
         await userEvent.click(undo());
-        expect(await screen.findByRole('alert')).toHaveTextContent('変わりました');
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+          'この後に内容が変わったため、戻しませんでした',
+        );
       });
 
       it('別のタブの依頼を待っている間は押せない', async () => {

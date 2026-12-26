@@ -74,6 +74,8 @@ import { useTabTitle } from './useTabTitle';
 export const MAX_TEXT_LENGTH = MAX_ANSWER_TEXT;
 export const TEXT_TOO_LONG = ANSWER_MESSAGES.tooLong;
 export const RESTORE_FAILED = '戻せませんでした。もう一度お試しください';
+export const UNDO_REFUSED =
+  '前の返答を待っているため、戻しませんでした。終わってから、戻す版を選んでください';
 export const RESTORE_REFUSED =
   '前の返答を待っているため、戻しませんでした。終わってから、もう一度押してください';
 /** 返答を待っているプロジェクトを開いたとき、終わったかを確かめる間隔 */
@@ -107,6 +109,23 @@ type Sent = Pick<ProjectView, 'updatedAt' | 'publishedVersion'> & {
 
 /** 前の内容に戻す操作。baseVersion は「この変更を元に戻す」を出したときの版（一覧で版を選んだときは無い） */
 type Restoring = { version: number; baseVersion?: number };
+
+/**
+ * 戻せなかった理由。latest は取り直した内容（取り直せなければ null）。
+ * 「この変更を元に戻す」は、版が進むと別の変更を戻すボタンに替わるので、どの失敗でも押し直しを勧めない
+ */
+function restoreProblem(
+  cause: unknown,
+  { baseVersion }: Restoring,
+  latest: ProjectView | null,
+): string {
+  if (latest !== null && baseVersion !== undefined) {
+    if (latest.publishedVersion !== baseVersion) return STALE_UNDO;
+    if (latest.waiting) return UNDO_REFUSED;
+  }
+  const busy = latest?.waiting && cause instanceof ApiError && cause.status === 409;
+  return busy ? RESTORE_REFUSED : messageOf(cause);
+}
 
 type Place = 'chat' | 'history';
 
@@ -280,10 +299,11 @@ export function ChatScreen({ projectId }: { projectId: string }) {
             return null;
           });
         if (signal.aborted) return false;
+        let latest: ProjectView | null = null;
         if (notAnswered(cause)) {
           // サーバーは処理を続けて保存していることがある。送り直すと二重になりかねないので、取り直して確かめる。
           // 切れたのが送った直後だと、サーバーがまだ受け取り終えていないことがあるので、届いていなければ 1 回だけ待って確かめ直す
-          let latest = await refetch();
+          latest = await refetch();
           if (latest !== null && !accepted(latest, sent)) {
             setProject(latest);
             await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
@@ -298,7 +318,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
         } else if (cause instanceof ApiError && (cause.status === 409 || cause.status === 400)) {
           // 画面がサーバーの状態とずれている（前の依頼がまだ処理中・別のタブで質問に答えた）ので取り直す。
           // まだ処理中なら待ち状態に戻し、そうでなければ最新の会話の上に文言を出す
-          const latest = await refetch();
+          latest = await refetch();
           if (latest !== null) {
             setProject(latest);
             // 応答が切れた後に押し直した「この変更を元に戻す」は、前に押した分で版が進んで断られる
@@ -313,17 +333,13 @@ export function ChatScreen({ projectId }: { projectId: string }) {
               // 戻す操作では、待っているのが前に押した同じ操作なら、そのまま待つ。別の依頼なら、戻していないことを伝える
               // （待ち終わった後も残るので、その時に読んでも正しい文にする）
               if (restored !== null && latest.restoring !== restored.version) {
-                // 版が進んでいたら、待ってから押し直すと、別の変更を戻すことになる
-                const { baseVersion = latest.publishedVersion } = restored;
-                const refused =
-                  latest.publishedVersion === baseVersion ? RESTORE_REFUSED : STALE_UNDO;
-                setError(cause.status === 409 ? refused : messageOf(cause));
+                setError(restoreProblem(cause, restored, latest));
               }
               return false;
             }
           }
         }
-        setError(messageOf(cause));
+        setError(restored === null ? messageOf(cause) : restoreProblem(cause, restored, latest));
         return false;
       } finally {
         inFlight.current = false;
