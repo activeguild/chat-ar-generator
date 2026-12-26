@@ -29,7 +29,7 @@ describe('環境音の設定（image-tracking-ambient-sound.md の R1・R4・R9�
       const config = make(ambientSound);
       expect(parseImageTrackingConfig(config)).toEqual({ ok: true, config });
     }
-    const crowd = { ...make(), features: { ...make().features, ambientSound: 'crowd' } };
+    const crowd = { ...make(), features: { ...make().features, ambientSound: 'music' } };
     expect(parseImageTrackingConfig(crowd)).toMatchObject({
       ok: false,
       errors: [expect.stringMatching(/^features\.ambientSound: /)],

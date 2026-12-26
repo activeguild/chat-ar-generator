@@ -714,7 +714,7 @@ const SOUNDS = new Map([
     [() => bed(13, 0.1, 191, blow(260, 300, 0.9)), () => events(23, 0.16, 201, windchimes)],
   ],
   // 1 つ目は、余韻が消えたときに音が切れたように聞こえないための、ごく小さい空気の音
-  ['musicbox', [() => bed(13, 0.022, 211, air(600)), () => events(24, 0.26, 221, musicbox)]],
+  ['musicbox', [() => bed(13, 0.022, 211, air(600)), () => events(24, 0.21, 221, musicbox)]],
   ['matsuri', [() => bed(13, 0.03, 231, air(700)), () => events(16, 0.36, 241, matsuri)]],
   ['sleigh', [() => bed(13, 0.022, 251, air(600)), () => events(24, 0.24, 261, sleigh)]],
 ]);

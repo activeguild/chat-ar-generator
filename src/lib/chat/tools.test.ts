@@ -204,7 +204,9 @@ describe('TOOLS', () => {
       expect(section).toContain(text);
     }
     expect(section).toContain('付けるときは ui.sound も top か bottom にして');
-    expect(section).toContain('人のにぎわい・曲名のある曲・歌・店の曲・音声ファイルは流せない');
+    expect(section).toContain(
+      '人のにぎわい・曲名のある曲・歌・流行の曲・店の曲・音声ファイルは流せない',
+    );
     // find-game-clear-scene.md の R9
     expect(section).toContain('最後まで遊んだごほうびや結末を見せたい体験に向く');
     expect(section).toContain(
@@ -1790,7 +1792,7 @@ describe('TOOLS', () => {
                     'sleigh',
                   ],
                   description:
-                    '環境音。体験の間、景色に合う音を小さく流し続ける。none（流さない）/ waves（波。海辺・港）/ rain（雨）/ wind（風。雲の上・草原・雪景色・遺跡）/ birds（小鳥。昼の森・草原・庭・桜並木）/ insects（虫の声。夏や秋の夜・星空）/ underwater（水の中。泡の音）/ stream（川のせせらぎ。和の庭・竹林・山や渓流）/ fire（たき火。暖炉のある部屋・たいまつ・キャンプ）/ cicadas（セミの声。夏の昼）/ windchime（風鈴。和室・夏の涼しさ）。この製品のために作った短い曲（景色ではなく題材に合わせて選ぶ）は musicbox（オルゴール。誕生日・記念日・思い出・子ども向け）/ matsuri（お祭りの太鼓。夏祭り・縁日・和の催し）/ sleigh（冬の鈴。クリスマス・冬のセール）。流すときは ui.sound も top か bottom にして、体験する人が消せるようにする。省くと前の値が残る（消すときは none を書く）',
+                    '環境音。体験の間、景色に合う音を小さく流し続ける。none（流さない）/ waves（波。海辺・港）/ rain（雨）/ wind（風。雲の上・草原・雪景色・遺跡）/ birds（小鳥。昼の森・草原・庭・桜並木）/ insects（虫の声。夏や秋の夜・星空）/ underwater（水の中。泡の音）/ stream（川のせせらぎ。和の庭・竹林・山や渓流）/ fire（たき火。暖炉のある部屋・たいまつ・キャンプ）/ cicadas（セミの声。夏の昼）/ windchime（風鈴。和室・夏の涼しさ）。この製品のために作った短い曲（景色ではなく題材に合わせて選ぶ）は musicbox（オルゴール。誕生日・記念日・思い出・子ども向け）/ matsuri（お祭りの太鼓。夏祭り・縁日・和の催し）/ sleigh（冬の鈴。クリスマス・冬のセール）。曲名のある曲・歌・音声ファイルは流せない。流すときは ui.sound も top か bottom にして、体験する人が消せるようにする。省くと前の値が残る（消すときは none を書く）',
                 },
                 tapSound: {
                   type: 'string',
@@ -2125,12 +2127,15 @@ describe('画像トラッキングの新しい部品・演出（R21〜R25）', (
       '動画や声が無くて静かな作品に提案し、頼まれるか「はい」をもらってから付ける',
       '動画・声が流れている間は自動で小さくなる',
       '付けるときは ui.sound も top か bottom にして',
-      '2 つは重ねられず、人のにぎわい・曲名のある曲・歌・店の曲は流せない',
+      '2 つは重ねられず、人のにぎわい・曲名のある曲・歌・流行の曲・店の曲は流せない',
       'オルゴール（musicbox。誕生日・記念日・思い出・赤ちゃんや子ども向け）・お祭りの太鼓（matsuri。夏祭り・縁日・和の催し）・冬の鈴（sleigh。クリスマス・冬のセール）',
       '体験画面のプレビューでは画面を 1 回押すと鳴る',
     ]) {
       expect(line).toContain(text);
     }
+    // ambient-music.md の R7。曲を足したので、音楽を流せないとは言わない
+    expect(SYSTEM_PROMPT).not.toMatch(/音楽・BGM(・音声ファイル)?は流せない/);
+    expect(ambientSound.description).toContain('曲名のある曲・歌・音声ファイルは流せない');
   });
 
   it('見つけたときの光を、2 つの経路のどちらにも同じ説明で、プロンプトには勧めどきとできないことを伝える（image-tracking-found-light.md の R8）', () => {

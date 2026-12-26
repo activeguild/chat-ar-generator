@@ -182,6 +182,52 @@ describe('環境音の波形（ar360-ambient-sound.md の R2・R3）', () => {
     }
   });
 
+  it('曲は、いままでの環境音のいちばん小さい音といちばん大きい音の間の大きさ（ambient-music.md の R4）', () => {
+    const tunes = ['musicbox', 'matsuri', 'sleigh'];
+    /** 低い音は同じ振れ幅でも小さく聞こえるので、300 Hz より下を弱めてから、静かな間を除いて測る */
+    const audible = (samples: Float32Array) => {
+      const keep = 1 / (1 + (Math.PI * 2 * 300) / SOUND_RATE);
+      let last = 0;
+      let out = 0;
+      return samples.map((v) => {
+        out = keep * (out + v - last);
+        last = v;
+        return out;
+      });
+    };
+    const heard = (sound: string) =>
+      Math.hypot(
+        ...layersOf(sound).map(([left, right]) => {
+          const loud = loudness([audible(left), audible(right)]).sort((a, b) => b - a);
+          const half = loud.slice(0, loud.length / 2);
+          return Math.hypot(...half) / Math.sqrt(half.length);
+        }),
+      );
+    const known = SOUNDS.filter((sound) => !tunes.includes(sound)).map(heard);
+    for (const tune of tunes) {
+      expect(heard(tune)).toBeGreaterThan(Math.min(...known));
+      expect(heard(tune)).toBeLessThan(Math.max(...known));
+    }
+  });
+
+  it('オルゴールは、0.5 秒ごとの拍で鳴り始め、くり返しをまたいでも間隔が変わらない（ambient-music.md の R3）', () => {
+    const both = mix(layersOf('musicbox')[1]);
+    const around = (at: number) => {
+      const start = Math.round(at * SOUND_RATE) + both.length;
+      const count = Math.round(SOUND_RATE * 0.03);
+      return rms(
+        Float32Array.from({ length: count }, (_, i) => both[(start + i) % both.length] as number),
+      );
+    };
+    /** 前後の大きさの比。鳴り始めで大きくなる */
+    const attack = (at: number) => around(at + 0.015) / around(at - 0.03);
+    // 24 秒より先は、くり返しの 2 回目の始め
+    for (let beat = 0; beat <= 50; beat++) {
+      expect(attack(beat * 0.5)).toBeGreaterThan(1.15);
+      expect(attack(beat * 0.5 + 0.25)).toBeLessThan(1.15);
+    }
+  });
+
   it('オルゴールは、ヘ長調の澄んだ高い音が、途切れずに続く', () => {
     const [, tune] = layersOf('musicbox');
     const F_MAJOR = [5, 7, 9, 10, 0, 2, 4];
@@ -192,7 +238,11 @@ describe('環境音の波形（ar360-ambient-sound.md の R2・R3）', () => {
       heard.add(note);
     }
     expect(heard.size).toBeGreaterThan(6);
-    expect(crossings(tune[0])).toBeGreaterThan(500);
+    const energy = (from: number, to: number) =>
+      Array.from({ length: to - from }, (_, i) => strength(tune[0], 0, 24, midi(from + i)) ** 2);
+    const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+    // 72 は 523 Hz のド
+    expect(sum(energy(72, 97))).toBeGreaterThan(sum(energy(48, 72)));
     const loud = loudness(tune);
     expect(Math.min(...loud)).toBeGreaterThan(Math.max(...loud) * 0.02);
   });
@@ -213,15 +263,16 @@ describe('環境音の波形（ar360-ambient-sound.md の R2・R3）', () => {
   it('冬の鈴は、0.25 秒ごとの高い鈴の上で、ト長調のふしが鳴る', () => {
     const [, tune] = layersOf('sleigh');
     const both = mix(tune);
-    /** 隣との差を 2 回取って、低い音（ふし）を落とす */
-    const high = both.map((v, i) => v - 2 * (both[i - 1] ?? v) + (both[i - 2] ?? both[i - 1] ?? v));
-    const at = (seconds: number) => Math.round(seconds * SOUND_RATE);
+    /** 鈴の高さ（4000 Hz より上）の強さ */
+    const bells = (at: number, seconds: number) =>
+      Math.max(
+        ...[4650, 5480, 6310, 7240, 8150, 9120].map((freq) => strength(both, at, seconds, freq)),
+      );
     for (let i = 0; i < 96; i++) {
-      const hit = rms(high, at(i * 0.25), at(i * 0.25 + 0.06));
-      expect(hit).toBeGreaterThan(rms(high, at(i * 0.25 + 0.19), at(i * 0.25 + 0.24)) * 1.5);
+      expect(bells(i * 0.25, 0.06)).toBeGreaterThan(bells(i * 0.25 + 0.18, 0.06) * 3);
     }
     const G_MAJOR = [7, 9, 11, 0, 2, 4, 6];
-    for (let beat = 0; beat < 48; beat += 4) {
+    for (let beat = 0; beat < 48; beat++) {
       expect(G_MAJOR).toContain(loudestNote(both, beat * 0.5 + 0.02, 0.4) % 12);
     }
   });
