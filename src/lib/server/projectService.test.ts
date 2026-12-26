@@ -825,7 +825,7 @@ describe('projectService', () => {
           ok: false,
           status: 409,
           error:
-            '送る前に AR が変わり、「3 番目の物」のような指し方が別の物になっているかもしれません。入力欄を空にして、直したい物をもう一度押してください',
+            '送る前に AR が変わり、「3 番目」のような指し方が別の物になっているかもしれません。入力欄を空にして、直したい物をもう一度押してください',
         });
       }
       expect(createMessage).not.toHaveBeenCalled();

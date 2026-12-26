@@ -3019,6 +3019,25 @@ describe('ChatScreen', () => {
         expect(sendMessage).not.toHaveBeenCalled();
       });
 
+      it('画像トラッキングでは、押した部品の頼み方に替わる（chat-point-part.md の R1・R3）', async () => {
+        await open(done({ config: itConfig }));
+        touch(1);
+        expect(screen.getByRole('region', { name: '「新発売」を直す' })).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: '文を変える' }));
+        expect(composer()).toHaveValue(
+          '「新発売」（2 番目の部品）の見出しと文を変えたいです。新しい内容は、',
+        );
+        await userEvent.type(composer(), '本日発売');
+        vi.mocked(sendMessage).mockResolvedValue(done({ config: itConfig }));
+        await userEvent.click(screen.getByRole('button', { name: '送信' }));
+        // 順番で部品を指すので、押したときの版も送る（R3）
+        expect(vi.mocked(sendMessage).mock.calls[0]?.[1]).toEqual({
+          kind: 'text',
+          text: '「新発売」（2 番目の部品）の見出しと文を変えたいです。新しい内容は、本日発売',
+          baseVersion: 1,
+        });
+      });
+
       it('別の物を押すと、その物の最初の案に替わる。「閉じる」で次に頼めることに戻る（R5）', async () => {
         await open(done({ config }));
         touch(0);

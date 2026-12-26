@@ -319,6 +319,37 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       expect(at()).toBeNull();
     });
 
+    it('チャットで直す部品は、文字も数えたいちばん上の部品。無ければ、画像全体に重ねた動画にする（chat-point-part.md の R5）', () => {
+      const { infos, apple, star, video, mark, besideMark } = setup();
+      const text = plain({ type: 'text' });
+      const parts = [apple.part, star.part, video.part, text.part];
+      const at = (meshes: unknown[], [x, y]: readonly [number, number] = FAR) =>
+        infos.touchedPart({
+          hits: meshes.map((object, i) => ({ object, distance: 1 + i })),
+          parts,
+          x,
+          y,
+          margin: 22,
+        });
+      expect(at([text.mesh, star.mesh, video.mesh])).toBe(text.part);
+      expect(at([video.mesh, star.mesh])).toBe(star.part);
+      expect(at([video.mesh])).toBe(video.part);
+      // 画像に寝かせた文字と写真は、当たった順ではなく、上に描かれるほう（後の部品）が見える
+      const [photo, title] = [plain({ type: 'image' }), plain({ type: 'text' })];
+      parts.push(photo.part, title.part);
+      for (const { mesh } of [photo, title]) mesh.geometry.computeBoundingSphere();
+      const flat = [photo.mesh, title.mesh].map((object) => ({ object, distance: 1 }));
+      expect(infos.touchedPart({ hits: flat, parts, x: FAR[0], y: FAR[1], margin: 22 })).toBe(
+        title.part,
+      );
+      expect(at([new THREE.Mesh()])).toBeNull();
+      expect(at([])).toBeNull();
+      // 「＋」の印は、いつも手前に見える。まわりのゆとりは、ほかの部品が無い所だけで使う
+      expect(at([star.mesh], mark)).toBe(apple.part);
+      expect(at([star.mesh], besideMark)).toBe(star.part);
+      expect(at([video.mesh], besideMark)).toBe(apple.part);
+    });
+
     it('同じ面で重なる板は、上に描かれるほうを手前とみなす（part-pick-up.md の R6）', () => {
       const { infos } = setup();
       const board = (z: number) => {
@@ -406,6 +437,8 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
         { object: photo.mesh, distance: 2 },
       ];
       expect(infos.frontPart(hits, [clear.part, photo.part])).toBe(photo.part);
+      const touch = { hits, parts: [clear.part, photo.part], x: FAR[0], y: FAR[1], margin: 22 };
+      expect(infos.touchedPart(touch)).toBe(photo.part);
     });
 
     it('いちばん手前がボタンでも説明のある物でもない物かを伝える（開いている説明を閉じるだけにする）', () => {
