@@ -759,6 +759,28 @@ describe('PartsInspector', () => {
     expect(christmas).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('季節・行事: 押すと周囲の演出・環境音と、3D の形とタップの演出の色がまとめて変わる（editor-part-season-sets.md の R2）', async () => {
+    const shape = { type: 'shape', shape: 'box', color: '#000000', spin: true, ...at } as const;
+    const base = withParts(shape, shape);
+    const tap = { type: 'sparkle' as const, colors: ['#000000'] };
+    render(
+      <Harness
+        initial={{ ...base, features: { ...base.features, tap } }}
+        selection={{ kind: 'section', section: 'season' }}
+      />,
+    );
+    expect(screen.getByRole('group', { name: '季節・行事' })).toBeInTheDocument();
+    const festival = screen.getByRole('button', { name: '夏祭り' });
+    await userEvent.click(festival);
+    expect([part(0).color, part(1).color]).toEqual(['#FF5A3C', '#FFD23F']);
+    expect(latest.features).toMatchObject({
+      tap: { type: 'sparkle', colors: ['#FF5A3C'] },
+      ambient: { type: 'lanterns' },
+      ambientSound: 'insects',
+    });
+    expect(festival).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('かざす画像: PC の画面に出すかを変えられ、画像の名前は変わらない（lp-target-on-pc.md の R8）', async () => {
     render(<Harness initial={itConfig} selection={{ kind: 'section', section: 'target' }} />);
     const check = screen.getByLabelText('PC で開いた人に、かざす画像を画面に出す');

@@ -155,6 +155,7 @@
 | [firework-on-bright.md](./firework-on-bright.md) | 花火を、明るい背景の上でも色のまま見せる（360 度・画像トラッキング） | 確定 |
 | [part-orbit-heading.md](./part-orbit-heading.md) | 画像の周りを回る車・魚・鳥が、進む向きを向く（画像トラッキング） | 確定 |
 | [part-pick-up.md](./part-pick-up.md) | 画像トラッキングで、押した 3D の形・画像を手に取り、なぞって回しながら大きく見る | 確定 |
+| [part-pick-up-zoom.md](./part-pick-up-zoom.md) | 画像トラッキングで手に取った物・写真を、2 本の指で大きくして細部まで見る | 確定 |
 | [part-motion.md](./part-motion.md) | 画像トラッキングの部品を、出た後も浮く・弾む・揺れる・脈打つように動かす | 確定 |
 | [upload-auto-fit.md](./upload-auto-fit.md) | 大きすぎる画像を断らず、使える大きさに自動で縮めて送る | 確定 |
 | [image-cutout.md](./image-cutout.md) | 編集画面で、ロゴ・画像・キャラクターの 1 色の背景をボタン 1 回で透明にする | 確定 |
@@ -228,6 +229,7 @@
 | [ambient-rose-feather.md](./ambient-rose-feather.md) | 周囲の演出に、舞い落ちるバラの花びらと羽を足す（360 度・画像トラッキング） | 確定 |
 | [image-tracking-found-light.md](./image-tracking-found-light.md) | 画像トラッキングで、画像を見つけた瞬間に光が走ってから、中身が出るようにする | 確定 |
 | [editor-season-sets.md](./editor-season-sets.md) | 3D の編集画面で、季節・行事を選んで 360 度 AR の景色・演出・音・色をまとめて変える | 確定 |
+| [editor-part-season-sets.md](./editor-part-season-sets.md) | 画像トラッキングの 3D の編集画面で、季節・行事を選んで演出・音・色をまとめて変える | 確定 |
 | [ar360-link-line.md](./ar360-link-line.md) | 360 度の体験で、置いた物どうしを順に線でつなぐ | 確定 |
 | [info-photo.md](./info-photo.md) | 「押すと出る説明」に、写真を 1 枚付けられるようにする（360 度・画像トラッキング） | 確定 |
 | [scene-tour-auto.md](./scene-tour-auto.md) | 触らないでいる間、景色めぐりを自動で次の景色へ進める（360 度） | 確定 |

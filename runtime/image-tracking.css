@@ -409,6 +409,10 @@ body.it-error .dock {
     flex: 1;
   }
 }
+/* 2 つの文を、文の切れ目で分ける */
+.hand-hint {
+  white-space: pre-line;
+}
 /* 押すと出る説明（part-tap-info.md）の見た目は ar360.css にある */
 body.it-error .part-info,
 body.it-error .part-info-hint,

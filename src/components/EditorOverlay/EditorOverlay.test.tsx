@@ -724,6 +724,41 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(undo()).toBeDisabled();
   });
 
+  it('画像トラッキングでも、季節・行事は続けて押すと 1 回ずつ戻り、打ちかけの色の誤りも消える', async () => {
+    stubMatchMedia(true);
+    const at = { x: 0, y: 0, z: 0, size: 0.5, tilt: 90, appear: 'fade' } as const;
+    const parts = [{ type: 'shape', shape: 'box', spin: true, color: '#FF', ...at } as const];
+    setup({ target: 'scene', config: { ...itConfig, parts, ui: { sound: 'none' } } });
+    const button = (name: string) => screen.getByRole('button', { name });
+    expect(screen.getByText('確定する前に直してください')).toBeInTheDocument();
+    await userEvent.click(button('季節・行事'));
+    await userEvent.click(button('お正月'));
+    expect(screen.queryByText('確定する前に直してください')).toBeNull();
+    await userEvent.click(button('お正月'));
+    await userEvent.click(button('紅葉'));
+    await userEvent.click(undo());
+    expect(button('お正月')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(undo());
+    expect(button('お正月')).toHaveAttribute('aria-pressed', 'false');
+    expect(undo()).toBeDisabled();
+  });
+
+  it('画像トラッキングで、変わるのが周囲の演出だけのセットを続けて押しても、1 回ずつ戻る', async () => {
+    stubMatchMedia(true);
+    setup({ target: 'scene', config: { ...itConfig, parts: [], ui: { sound: 'none' } } });
+    const button = (name: string) => screen.getByRole('button', { name });
+    await userEvent.click(button('季節・行事'));
+    // この 3 つは環境音が同じ
+    for (const name of ['お正月', 'バレンタイン', 'さくら']) await userEvent.click(button(name));
+    await userEvent.click(undo());
+    expect(button('バレンタイン')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(undo());
+    expect(button('お正月')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(undo());
+    expect(button('お正月')).toHaveAttribute('aria-pressed', 'false');
+    expect(undo()).toBeDisabled();
+  });
+
   it('画像トラッキングでも、配色は続けて押すと 1 回ずつ戻り、打ちかけの色の誤りも消える', async () => {
     stubMatchMedia(true);
     const at = { x: 0, y: 0, z: 0, size: 0.5, tilt: 90, appear: 'fade' } as const;
