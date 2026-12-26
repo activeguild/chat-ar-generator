@@ -881,6 +881,34 @@ describe('runTurn', () => {
     );
   });
 
+  it('AR の種類と違う季節・行事の見本を出そうとしたら、断って作り直させる（season-choice-samples.md の R2）', async () => {
+    const season = (value: string) => ({
+      text: 'どの季節に合わせますか？',
+      options: [{ label: 'クリスマス', value }],
+      multiple: false,
+      allowText: true,
+    });
+    const { deps: d, calls } = deps([
+      message([tool('t1', 'ask_user', season('season-christmas'))], 'tool_use'),
+      message([tool('t2', 'ask_user', season('partseason-christmas'))], 'tool_use'),
+    ]);
+    const result = await runTurn(
+      project({ config: itConfig }),
+      { kind: 'text', text: '季節に合わせたい' },
+      d,
+    );
+    expect(calls[1]?.messages.at(-1)?.content).toEqual([
+      {
+        type: 'tool_result',
+        tool_use_id: 't1',
+        is_error: true,
+        content:
+          'いまの AR は画像トラッキングです。季節・行事の選択肢の value は partseason- で始めてください。',
+      },
+    ]);
+    expect(result.pendingQuestion?.id).toBe('t2');
+  });
+
   it('手で置いた物の並べ方を選ぶ質問には、位置が変わることを足して出す（layout-choice-samples.md の R5）', async () => {
     const { deps: d } = deps([
       message([

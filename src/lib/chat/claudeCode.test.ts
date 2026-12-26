@@ -1093,6 +1093,32 @@ describe('runClaudeCodeTurn', () => {
     );
   });
 
+  it('AR の種類と違う季節・行事の見本を出そうとしたら、断って作り直させる（season-choice-samples.md の R2）', async () => {
+    const season = (value: string) => ({
+      text: 'どの季節に合わせますか？',
+      options: [{ label: 'クリスマス', value }],
+      multiple: false,
+      allowText: true,
+    });
+    const results: object[] = [];
+    const { sdk } = fakeSdk(async function* ({ callTool }) {
+      results.push(await callTool('ask_user', season('season-christmas')));
+      await callTool('ask_user', season('partseason-christmas'));
+      yield success;
+    });
+    const result = await runClaudeCodeTurn(
+      { ...project(), config: itConfig },
+      { kind: 'text', text: '季節に合わせたい' },
+      deps(sdk),
+    );
+    expect(results[0]).toEqual({
+      text: 'いまの AR は画像トラッキングです。季節・行事の選択肢の value は partseason- で始めてください。',
+      isError: true,
+      stop: false,
+    });
+    expect(result.pendingQuestion?.options[0]?.value).toBe('partseason-christmas');
+  });
+
   it('手で置いた物の並べ方を選ぶ質問には、位置が変わることを足して出す（layout-choice-samples.md の R5）', async () => {
     const { sdk } = fakeSdk(async function* ({ callTool }) {
       await callTool('ask_user', {

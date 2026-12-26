@@ -27,7 +27,7 @@ import { tellLayoutMove } from './layoutMove';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished, publishedChanges } from './published';
 import { readFirst } from './readFirst';
-import { tellSeason } from './seasonNotice';
+import { refuseSeason, tellSeason } from './seasonNotice';
 import { setConfig } from './setConfig';
 import { isStartMessage, makesFromIdea, missedStart, REFUSAL_MESSAGE, startTexts } from './start';
 import {
@@ -560,6 +560,11 @@ export async function runTurn(
         }
         if (parsed === null) {
           refuse(questionId === null ? BAD_QUESTION : '1 回の返答で出せる質問は 1 つだけです。');
+          continue;
+        }
+        const mismatch = refuseSeason(parsed, record.config);
+        if (mismatch !== null) {
+          refuse(mismatch);
           continue;
         }
         const question = tellSeason(tellLayoutMove(parsed, record.config), record.config);

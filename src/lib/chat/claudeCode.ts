@@ -32,7 +32,7 @@ import { tellLayoutMove } from './layoutMove';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished, publishedChanges } from './published';
 import { readFirst } from './readFirst';
-import { tellSeason } from './seasonNotice';
+import { refuseSeason, tellSeason } from './seasonNotice';
 import { type ConfigTool, setConfig } from './setConfig';
 import { fromIdea, heardStart, missedStart, startTexts } from './start';
 import {
@@ -289,6 +289,8 @@ export async function runClaudeCodeTurn(
         return error(unread);
       }
       if (parsed === null) return error(BAD_QUESTION);
+      const mismatch = refuseSeason(parsed, record.config);
+      if (mismatch !== null) return error(mismatch);
       const question = tellSeason(tellLayoutMove(parsed, record.config), record.config);
       asked = true;
       declined = false;

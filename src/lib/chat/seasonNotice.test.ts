@@ -3,7 +3,7 @@ import { editConfig } from '../../../test/editConfig';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import type { Ar360Config } from '../ar360/config';
 import type { Question } from '../projects/types';
-import { tellSeason } from './seasonNotice';
+import { refuseSeason, tellSeason } from './seasonNotice';
 
 const ask = (value: string): Question => ({
   id: 'q1',
@@ -55,5 +55,23 @@ describe('季節・行事を選ぶ質問に、サーバーが足す文（season-
       const question = ask(value);
       expect(tellSeason(question, plain)).toBe(question);
     }
+  });
+});
+
+describe('AR の種類と合わない季節・行事の見本（season-choice-samples.md の R2）', () => {
+  it('種類が合わなければ、正しい前置きを Claude に伝えて断る', () => {
+    expect(refuseSeason(ask('season-christmas'), itConfig)).toBe(
+      'いまの AR は画像トラッキングです。季節・行事の選択肢の value は partseason- で始めてください。',
+    );
+    expect(refuseSeason(ask('partseason-christmas'), plain)).toBe(
+      'いまの AR は 360 度です。季節・行事の選択肢の value は season- で始めてください。',
+    );
+  });
+
+  it('種類が合う質問・ほかの質問・まだ書き出していない間は断らない', () => {
+    expect(refuseSeason(ask('season-christmas'), plain)).toBeNull();
+    expect(refuseSeason(ask('partseason-christmas'), itConfig)).toBeNull();
+    expect(refuseSeason(ask('season-moon'), itConfig)).toBeNull();
+    expect(refuseSeason(ask('partseason-christmas'), null)).toBeNull();
   });
 });

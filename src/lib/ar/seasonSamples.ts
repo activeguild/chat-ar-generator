@@ -4,8 +4,8 @@ import { SEASONS, type Season } from '../ar360/seasons';
  * 季節・行事の見本を付ける選択肢の前置き。360 度と画像トラッキングでは変わる物も見本の絵も違うので、
  * 前置きを分ける（docs/specs/season-choice-samples.md の決定 2）
  */
-const SCENE_PREFIX = 'season-';
-const PART_PREFIX = 'partseason-';
+export const SCENE_PREFIX = 'season-';
+export const PART_PREFIX = 'partseason-';
 
 /** parts は、画像トラッキングの部品に当てるか */
 export type SeasonSample = { season: Season; parts: boolean };
