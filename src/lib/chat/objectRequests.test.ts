@@ -338,7 +338,7 @@ describe('objectRequests の画像トラッキングの部品（chat-point-part.
     [2, false, true],
     [1.95, true, true],
     [0.05, true, false],
-    [0.1, true, true],
+    [0.06, true, true],
   ])('大きさ %s では、上限・下限を超える案を出さない（R4）', (size, bigger, smaller) => {
     const shown = labels({ ...image, size });
     expect(shown?.includes('大きくする')).toBe(bigger);

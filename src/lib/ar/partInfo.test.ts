@@ -334,6 +334,14 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       expect(at([text.mesh, star.mesh, video.mesh])).toBe(text.part);
       expect(at([video.mesh, star.mesh])).toBe(star.part);
       expect(at([video.mesh])).toBe(video.part);
+      // 画像に寝かせた文字と写真は、当たった順ではなく、上に描かれるほう（後の部品）が見える
+      const [photo, title] = [plain({ type: 'image' }), plain({ type: 'text' })];
+      parts.push(photo.part, title.part);
+      for (const { mesh } of [photo, title]) mesh.geometry.computeBoundingSphere();
+      const flat = [photo.mesh, title.mesh].map((object) => ({ object, distance: 1 }));
+      expect(infos.touchedPart({ hits: flat, parts, x: FAR[0], y: FAR[1], margin: 22 })).toBe(
+        title.part,
+      );
       expect(at([new THREE.Mesh()])).toBeNull();
       expect(at([])).toBeNull();
       // 「＋」の印は、いつも手前に見える。まわりのゆとりは、ほかの部品が無い所だけで使う
@@ -429,6 +437,8 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
         { object: photo.mesh, distance: 2 },
       ];
       expect(infos.frontPart(hits, [clear.part, photo.part])).toBe(photo.part);
+      const touch = { hits, parts: [clear.part, photo.part], x: FAR[0], y: FAR[1], margin: 22 };
+      expect(infos.touchedPart(touch)).toBe(photo.part);
     });
 
     it('いちばん手前がボタンでも説明のある物でもない物かを伝える（開いている説明を閉じるだけにする）', () => {

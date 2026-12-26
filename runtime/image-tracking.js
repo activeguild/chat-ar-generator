@@ -1493,7 +1493,7 @@ void main() {
     const at = { parts, x, y, margin: INFO_TOUCH_MARGIN };
     // 古い iPhone は版の付いた名前を読めず、手元に残った前の part-info.js と組み合わさることがある（そのときは知らせない）
     const touched = infos.touchedPart?.({ hits: all, ...at });
-    if (touched) tellTouch(config.parts.indexOf(touched.spec));
+    const tell = (part) => part && tellTouch(config.parts.indexOf(part.spec));
     const looksAtAll = hand !== null || parts.some((part) => part.spec.info);
     const hits = looksAtAll ? all : hitsAt(x, y, clickable);
     const pressed = looksAtAll
@@ -1504,12 +1504,17 @@ void main() {
         })
       : { part: null, button: hits[0], plain: false };
     // 説明を開いている間に別の物を押したら、閉じるだけにする（その後ろのボタンは押さない）
-    if (pressed.plain && infos.close()) return;
+    if (pressed.plain && infos.close()) {
+      tell(touched);
+      return;
+    }
     const button = pressed.button && buttonAt(pressed.button);
     // 手前がボタン・説明のある物でなければ、手に取る。後ろのボタンより手前の物を優先する（part-pick-up.md の R6）
     const reaches = hand !== null && !pressed.part && !infos.isOpen();
     const around = pressed.plain ? null : (dx, dy) => hitsAt(x + dx, y + dy);
     const taken = reaches && (pressed.plain || !pressed.button) ? takeableAt(hits, around) : null;
+    // 部品の少し外を押して手に取ったときは、後ろの動画ではなく、手に取った部品を知らせる
+    tell(touched && !touched.spec.fitImage ? touched : (taken ?? touched));
     // ボタン・説明のある物・手に取る物を押したときは、その動きだけにする（タップの演出は降らせない。R25・part-tap-info.md の R7）
     if (pressed.part) {
       infos.open(pressed.part);
