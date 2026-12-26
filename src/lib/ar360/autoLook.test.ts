@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createAutoLook } from '../../../runtime/auto-look.js';
 import { editConfig } from '../../../test/editConfig';
 import { type Ar360Config, keepOmitted, keptNotice, parseAr360Config } from './config';
@@ -222,5 +222,44 @@ describe('createAutoLook（R2・R3・R4）', () => {
     expect(wait(look, from, 30, true)).toEqual(from);
     expect(wait(look, from, 5.9)).toEqual(from);
     expect(wait(look, from, 1).yaw).toBeGreaterThan(from.yaw);
+  });
+});
+
+describe('回っている間の合図（scene-tour-auto.md の R1・R2）', () => {
+  const FRAME = 1 / 50;
+  const view = { yaw: 0, pitch: 0 };
+  function start() {
+    const target = new EventTarget();
+    const onEvery = vi.fn();
+    const look = createAutoLook(target, onEvery);
+    const wait = (seconds: number, busy = false) => {
+      for (let i = 0; i < Math.round(seconds / FRAME); i++) look.step(FRAME, view, busy);
+    };
+    return { target, onEvery, wait };
+  }
+
+  it('回り始めてから 20 秒ごとに知らせる', () => {
+    const { onEvery, wait } = start();
+    wait(25.9);
+    expect(onEvery).not.toHaveBeenCalled();
+    wait(0.2);
+    expect(onEvery).toHaveBeenCalledTimes(1);
+    wait(19.7);
+    expect(onEvery).toHaveBeenCalledTimes(1);
+    wait(0.3);
+    expect(onEvery).toHaveBeenCalledTimes(2);
+  });
+
+  it('触る・ほかのことをしている（busy）と、数えていた秒を 0 に戻す', () => {
+    const { target, onEvery, wait } = start();
+    wait(21);
+    target.dispatchEvent(new Event('pointermove'));
+    wait(25.9);
+    expect(onEvery).not.toHaveBeenCalled();
+    wait(0.02, true);
+    wait(25.9);
+    expect(onEvery).not.toHaveBeenCalled();
+    wait(0.2);
+    expect(onEvery).toHaveBeenCalledTimes(1);
   });
 });

@@ -820,6 +820,14 @@ function ClearSceneField({
   );
 }
 
+/** 触らないでいる間に自動で進むことの添え書き（docs/specs/scene-tour-auto.md の R6） */
+function tourAutoNote({ features: { findGame, autoLook = false } }: Ar360Config): string {
+  if (findGame) return '';
+  return autoLook
+    ? '。「触らないと自動で見回す」も ON なので、触らないでいる間は、回り始めてから 20 秒ごとに次の景色へ自動で進みます'
+    : '。「触らないと自動で見回す」も ON にすると、触らないでいる間に、次の景色へ自動で進みます';
+}
+
 /**
  * 景色めぐり（docs/specs/scene-tour.md の R9）。選んだ数の次の 1 つまで欄を出す。
  * 後から背景を同じ景色にしたときは、選んであるものとして残す
@@ -879,7 +887,7 @@ function SceneTourFields({
       )}
       <p className={styles.note}>
         {tour.length > 0
-          ? '体験する人が、画面の下の「‹」「›」で順に移れます。置いた物は、どの景色でも同じ場所にあります'
+          ? `体験する人が、画面の下の「‹」「›」で順に移れます。置いた物は、どの景色でも同じ場所にあります${tourAutoNote(config)}`
           : '選ぶと、体験する人がほかの景色へ順に移れます'}
       </p>
     </>

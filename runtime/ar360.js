@@ -800,6 +800,8 @@ export function startAr360(THREE, config) {
           const settle = (ok, next) => {
             next();
             if (first && kind === 'fine') settleBase(ok);
+            // 見えていない間に読み直せた。戻ったときに、読めなかった文を出さない
+            else if (i === 0 && kind === 'fine' && ok) tourGuide.settleBase(true);
             if (first && kind === 'rough' && !ok) showLpPanorama();
           };
           if (!file) {
@@ -818,7 +820,9 @@ export function startAr360(THREE, config) {
             },
           );
         },
-        tell(i, noPicture) {
+        tell(i, noPicture, auto) {
+          // だれも触っていない間の切り替えは、読み上げない（20 秒ごとに声が割り込む）
+          $('sceneName').setAttribute('aria-live', auto ? 'off' : 'polite');
           const [name, count] = $('sceneName').children;
           name.textContent = config.tour[i].name;
           count.textContent = `${i + 1} / ${config.tour.length}`;
@@ -1860,7 +1864,8 @@ export function startAr360(THREE, config) {
   // しばらく触らないと、景色がゆっくり回る（docs/specs/ar360-auto-look.md）
   const autoLook =
     features.autoLook === true && !features.findGame && !reduceMotion && !editor
-      ? createAutoLook(window)
+      ? // 前に開いた端末では、advance の無い古い scenery-tour.js と混ざることがある（ar-page-file-versions.md の R5）
+        createAutoLook(window, () => sceneTour?.advance?.())
       : null;
   /** 操作の途中・読んでいる・撮っている間。カメラの映像の上では、物だけが流れて見えるので回さない */
   const holdsLook = () =>

@@ -837,6 +837,38 @@ describe('SceneInspector', () => {
     expect(latest.features).toEqual({ ...editConfig.features, autoLook: false });
   });
 
+  it.each([
+    [
+      '自動で見回す ON',
+      { autoLook: true },
+      '。「触らないと自動で見回す」も ON なので、触らないでいる間は、回り始めてから 20 秒ごとに次の景色へ自動で進みます',
+    ],
+    [
+      '自動で見回す OFF',
+      {},
+      '。「触らないと自動で見回す」も ON にすると、触らないでいる間に、次の景色へ自動で進みます',
+    ],
+    ['見つけるゲーム ON', { autoLook: true, findGame: true }, ''],
+  ])(
+    '景色めぐりの欄の下に、自動で進むことを添える（%s。scene-tour-auto.md の R6）',
+    (_, features, text) => {
+      render(
+        <Harness
+          initial={{
+            ...editConfig,
+            features: { ...editConfig.features, sceneTour: ['beach-day'], ...features },
+          }}
+          start={section('features')}
+        />,
+      );
+      expect(
+        screen.getByText(
+          `体験する人が、画面の下の「‹」「›」で順に移れます。置いた物は、どの景色でも同じ場所にあります${text}`,
+        ),
+      ).toBeInTheDocument();
+    },
+  );
+
   it('見つけるゲームが ON なら自動で見回す欄は出さず、ON にしてあるときだけ、効かないことを添えて残す（ar360-auto-look.md の R6）', async () => {
     const { unmount } = render(<Harness initial={gameConfig} start={section('features')} />);
     const field = () => screen.queryByRole('checkbox', { name: '触らないと自動で見回す' });
