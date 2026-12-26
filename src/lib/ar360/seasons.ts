@@ -1,5 +1,5 @@
 import { type AmbientSound, type Ar360Config, showsPhoto } from './config';
-import { stableJson, withoutImplicitNone } from './editing';
+import { stableJson } from './editing';
 import { applyPalette } from './palettes';
 import { ambientOf } from './presets';
 import type { SceneId } from './scenes';
@@ -10,7 +10,8 @@ export type Season = {
   name: string;
   scene: SceneId;
   ambient: NonNullable<Ar360Config['features']['ambient']>;
-  sound: AmbientSound;
+  /** 「なし」は持たせない。鳴る音が環境音だけの AR で、音のボタン（ui.sound）が誤りになる */
+  sound: Exclude<AmbientSound, 'none'>;
   /** 置いた物の色。景色の上で見分けやすい色にする */
   colors: readonly string[];
   frame: NonNullable<Ar360Config['ui']['photoFrame']>;
@@ -32,7 +33,7 @@ export const SEASONS: readonly Season[] = [
     name: 'バレンタイン',
     scene: 'sweets-shop',
     ambient: ambientOf('hearts'),
-    sound: 'none',
+    sound: 'birds',
     colors: ['#E0245E', '#5A2A1E', '#FFD6E0', '#FF8FA8'],
     frame: 'hearts',
   },
@@ -132,8 +133,8 @@ function withSeason(config: Ar360Config, season: Season): Ar360Config {
   };
 }
 
-/** 比べるための文字列。色の大文字・小文字と、書いていない「なし」は区別しない */
-const lookKey = (config: Ar360Config) => stableJson(withoutImplicitNone(config)).toUpperCase();
+/** 比べるための文字列。色の大文字・小文字は区別しない */
+const lookKey = (config: Ar360Config) => stableJson(config).toUpperCase();
 
 const usesSeason = (config: Ar360Config, season: Season) =>
   lookKey(config) === lookKey(withSeason(config, season));

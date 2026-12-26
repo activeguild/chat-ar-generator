@@ -1,5 +1,11 @@
 @use "../../styles/variables" as *;
 
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-sm);
+}
+
 .note {
   margin: 0;
   color: $color-gray-600;

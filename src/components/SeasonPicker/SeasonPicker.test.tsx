@@ -81,13 +81,27 @@ describe('SeasonPicker', () => {
     expect(screen.queryByText(SOUND)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: '雪' }));
     for (const text of [LP, SAME_SCENE, SOUND]) expect(screen.getByText(text)).toBeInTheDocument();
-    // 環境音の無いセットなら、音のボタンは要らない
-    await userEvent.click(screen.getByRole('button', { name: 'バレンタイン' }));
-    expect(screen.queryByText(SOUND)).toBeNull();
     unmount();
     render(<Harness start={{ ...editConfig, ui: { ...editConfig.ui, sound: 'top' } }} />);
     await userEvent.click(screen.getByRole('button', { name: '雪' }));
     for (const text of [LP, SAME_SCENE, SOUND]) expect(screen.queryByText(text)).toBeNull();
+  });
+
+  it('断りの文が消えても、見本の位置がずれないように高さを残す', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(60);
+    render(
+      <Harness
+        start={{
+          ...editConfig,
+          features: { ...editConfig.features, sceneTour: ['autumn-garden-day'] },
+          ui: { ...editConfig.ui, sound: 'top' },
+        }}
+      />,
+    );
+    const box = screen.getByText(SAME_SCENE).parentElement?.parentElement;
+    await userEvent.click(screen.getByRole('button', { name: '紅葉' }));
+    expect(screen.queryByText(SAME_SCENE)).toBeNull();
+    expect(box).toHaveStyle({ minHeight: '60px' });
   });
 
   it('全部見つけたときの景色があるときも、同じ景色が外れることを出す', () => {

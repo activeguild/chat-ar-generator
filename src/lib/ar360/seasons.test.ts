@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { editConfig } from '../../../test/editConfig';
 import { type Ar360Config, HEX_COLOR, parseAr360Config } from './config';
-import { withoutImplicitNone } from './editing';
 import { LP_SEASON_THEMES } from './lpThemes';
 import { applySeason, SEASONS, type Season, seasonOf } from './seasons';
 
@@ -38,7 +37,7 @@ describe('SEASONS', () => {
         'バレンタイン',
         'sweets-shop',
         'hearts',
-        'none',
+        'birds',
         '#E0245E・#5A2A1E・#FFD6E0・#FF8FA8',
         'hearts',
       ],
@@ -157,6 +156,18 @@ describe('applySeason', () => {
     }
   });
 
+  it('鳴る音が環境音だけで音のボタンを出していても、どのセットも検証を通る', () => {
+    const before: Ar360Config = {
+      ...start,
+      features: { ...start.features, ambientSound: 'waves' },
+      ui: { ...start.ui, sound: 'top' },
+    };
+    expect(parseAr360Config(before)).toMatchObject({ ok: true });
+    for (const s of SEASONS) {
+      expect(parseAr360Config(applySeason(before, s))).toMatchObject({ ok: true });
+    }
+  });
+
   it.each([undefined, 'none'] as const)('撮影ボタンが %s なら、写真の枠は変えない', (photo) => {
     const before = { ...start, ui: { ...start.ui, photo, photoFrame: undefined } };
     const next = applySeason(before, season('christmas'));
@@ -219,9 +230,8 @@ describe('applySeason', () => {
     expect(parseAr360Config(applySeason(typing, season('hydrangea')))).toMatchObject({ ok: true });
   });
 
-  it('もう当ててあるセットなら、同じ設定をそのまま返す（小文字の色・書いていない「なし」も同じとみる）', () => {
-    const valentine = withoutImplicitNone(applySeason(start, season('valentine'))) as Ar360Config;
-    expect(valentine.features.ambientSound).toBeUndefined();
+  it('もう当ててあるセットなら、同じ設定をそのまま返す（小文字の色も同じとみる）', () => {
+    const valentine = applySeason(start, season('valentine'));
     const lower: Ar360Config = {
       ...valentine,
       objects: valentine.objects.map((o) => ({ ...o, color: o.color.toLowerCase() })),
