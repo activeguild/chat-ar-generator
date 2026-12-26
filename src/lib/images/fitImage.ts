@@ -71,7 +71,7 @@ export async function fitImage(file: File, limits: ImageLimits, light = false): 
       const size = lighten ? lightSize(bitmap) : limits;
       // 劣化の無い WebP はロゴ・図が多い
       const lossless = format === 'WebP' && latin1(head).includes('VP8L');
-      const photo = jpeg || (format !== null && !lossless) || file.size > LP_IMAGE_LIMITS.bytes;
+      const photo = jpeg || (format === null ? file.size > LP_IMAGE_LIMITS.bytes : !lossless);
       const lightTries = photo ? LIGHT_JPEG_TRIES : LIGHT_PNG_TRIES;
       const plainTries = light && lossless ? [...PNG_TRIES, ...JPEG_TRIES] : JPEG_TRIES;
       const opaqueTries = lighten ? lightTries : plainTries;

@@ -43,6 +43,22 @@ describe('sendTarget', () => {
   );
 });
 
+describe('種類が空で届く HEIC（Windows など、OS に登録の無いとき。image-formats.md の R4）', () => {
+  it.each(['a.heic', 'IMG_1.HEIF'])('%s は画像として扱う', (name) => {
+    const heic = new File(['a'], name);
+    expect(sendTarget(heic, card('video'))).toBeNull();
+    expect(pasteProblem([heic], false, null)).toBeNull();
+  });
+
+  it.each(['a.mp4', 'heic', 'a.heic.zip'])('%s は、種類が空でも画像とみなさない', (name) => {
+    const file = new File(['a'], name);
+    expect(sendTarget(file, card('video'))).toEqual(card('video'));
+    expect(pasteProblem([file], false, null)).toBe(
+      '貼り付けて送れるのは画像だけです。ほかのファイルは、画面に落とすか、ボタンから選んでください',
+    );
+  });
+});
+
 describe('sendProblem', () => {
   it('送ってよければ null', () => {
     expect(sendProblem([png], false, null)).toBeNull();

@@ -458,14 +458,19 @@ describe('fitImage（image-formats.md）', () => {
     await fitImage(image(20 * KB, 'image/webp', LOGO), limits, true);
     stubBitmap(1200, 300);
     await fitImage(image(20 * KB, 'image/webp', LOGO), limits, true);
+    // 元が 5 MB を超えていても、縮めた PNG が収まれば PNG のまま
+    stubBitmap(4000, 4000);
+    await fitImage(image(6 * MB, 'image/webp', LOGO), limits, true);
+    stubBitmap(1200, 300);
     // PNG では上限に収まらない写真は JPEG にする
-    bytes = [MB, MB, 6 * MB, MB];
+    bytes = [MB, MB, MB, 6 * MB, MB];
     await fitImage(image(20 * KB, 'image/webp', LOGO), limits, true);
     // 360 度背景・かざす画像では JPEG
     await fitImage(image(20 * KB, 'image/webp', LOGO), background);
     expect(made).toEqual([
       [600, 600, 'image/png', undefined],
       [1200, 300, 'image/png', undefined],
+      [2048, 2048, 'image/png', undefined],
       [1200, 300, 'image/png', undefined],
       [1200, 300, 'image/jpeg', 0.92],
       [1200, 300, 'image/jpeg', 0.92],
