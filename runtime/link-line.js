@@ -36,6 +36,11 @@ export function linkPath(a, b) {
 
 const apart = (p, q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
 const away = (p) => Math.hypot(p.x, p.y, p.z);
+/** 始めの位置から見た向き（長さ 1） */
+const toward = (p) => {
+  const d = Math.max(1e-6, away(p));
+  return { x: p.x / d, y: p.y / d, z: p.z / d };
+};
 
 /**
  * a から b への点。a・b は { x, y, z, size }（size は物の大きさの倍率）。
@@ -48,9 +53,9 @@ export function linkDots(a, b, flow = 0, grown = 1) {
   let seen = 0;
   let length = 0;
   for (let i = 0; i < SAMPLES; i++) {
-    const d = apart(points[i], points[i + 1]);
-    length += d;
-    seen += d / Math.max(0.5, away(points[i]));
+    length += apart(points[i], points[i + 1]);
+    // 奥行きの向きに進む分は、見た目の長さに入れない（入れると、点が詰まってくっつく）
+    seen += 2 * Math.asin(apart(toward(points[i]), toward(points[i + 1])) / 2);
   }
   if (length === 0) return [];
   const [before, after] = [0.6 * a.size + 0.12, 0.6 * b.size + 0.12];

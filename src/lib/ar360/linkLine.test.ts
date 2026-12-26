@@ -211,6 +211,23 @@ describe('linkDots（R3・R4・R5）', () => {
     expect(middle).toBeGreaterThan(0.52);
   });
 
+  it.each([
+    [10, 3, 12],
+    [30, 3, 8],
+    [40, 12, 3],
+    [72, 5, 5],
+    [0, 3, 8],
+  ])(
+    '距離が違う 2 つの間でも、点の白い縁がくっつかない（%d 度・%d m → %d m）',
+    (turn, near, far) => {
+      const dots = linkDots(spot(0, near), spot(turn, far));
+      const looks = dots.map((p) => new THREE.Vector3(p.x, p.y, p.z));
+      const gaps = looks.slice(1).map((p, i) => p.angleTo(looks[i] as typeof p));
+      expect(Math.min(1, ...gaps)).toBeGreaterThan(0.024);
+      if (turn >= 30) expect(dots.length).toBeGreaterThanOrEqual(3);
+    },
+  );
+
   it('遠い所の点ほど大きくし、始めの位置からは同じ大きさに見せる', () => {
     const middle = (distance: number) => {
       const dots = linkDots(spot(0, distance), spot(72, distance));
