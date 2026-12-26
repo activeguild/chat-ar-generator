@@ -7,13 +7,9 @@ const JST_OFFSET_MS = 9 * 3_600_000;
 const WEEKDAYS = '日月火水木金土';
 /** 過ぎてから、終わったばかりの催しとも読む日数（docs/specs/publish-date-check.md の決定 3） */
 const RECENT_DAYS = 120;
-const YEAR_DAYS = 366;
-/** 1 年後の同じ日を含まない長さ。含めると、曜日が 1 つずれた書き間違いが、1 年後の正しい日付に読める */
-const WITHIN_YEAR_DAYS = 364;
-const HALF_YEAR_DAYS = 183;
 const LEAP_YEAR = 2028;
-/** うるう日が次に来るまでの最大の日数（2096 年の次は 2104 年） */
-const LEAP_GAP_DAYS = 8 * YEAR_DAYS;
+/** うるう日が次に来るまでの最大の年数（2096 年の次は 2104 年） */
+const LEAP_GAP_YEARS = 8;
 
 /** 1970-01-01 からの日数。時刻を持たせず、日付だけを比べる */
 type Day = number;
@@ -45,11 +41,11 @@ const ERAS: Record<string, number> = { 明治: 1867, 大正: 1911, 昭和: 1925,
  */
 const DATE = new RegExp(
   [
-    `(?:(?:(?<year>\\d{4})|(?<era>${Object.keys(ERAS).join('|')}) ?(?<eraYear>元|\\d{1,2})) ?年 ?|(?<!\\d|年 ?))(?<month>\\d{1,2}) ?月 ?(?<date>\\d{1,2}) ?日(?![間目前後])`,
+    `(?:(?:(?<year>\\d{4})|(?<era>${Object.keys(ERAS).join('|')}) ?(?<eraYear>元|\\d{1,2})) ?年 ?|(?<!\\d|年 ?|\\d{4} ))(?<month>\\d{1,2}) ?月 ?(?<date>\\d{1,2}) ?日(?![間目前後以])`,
     '(?<![\\d/.])(?<numYear>\\d{4})(?<mark>[/.])(?<numMonth>\\d{1,2})\\k<mark>(?<numDate>\\d{1,2})(?!\\d|[/.]\\d)',
     '(?<![\\d-])(?<isoYear>\\d{4})-(?<isoMonth>\\d{1,2})-(?<isoDate>\\d{1,2})(?![\\d-])',
     '(?<![\\d/.])(?<slashMonth>\\d{1,2})/(?<slashDate>\\d{1,2})(?!\\d|[/.]\\d)',
-    '(?<!\\d)(?<onlyDate>\\d{1,2}) ?日(?![間目前後])',
+    '(?<!\\d)(?<onlyDate>\\d{1,2}) ?日(?![間目前後以])',
   ].join('|'),
   'g',
 );
@@ -57,16 +53,15 @@ const DATE = new RegExp(
 const WEEKDAY =
   /^(?: ?\( ?([日月火水木金土])(?:曜日?)?(?:[ ・/,、]?(?:祝日?|休日?|振休))? ?\)|([日月火水木金土])曜日?)/;
 const TIME = '(?:午前|午後|AM|PM)? ?\\d{1,2}(?::\\d{2}|時(?:\\d{1,2}分|半)?) ?(?:AM|PM)?';
-/** 期間の始まり。日付のすぐ後（時刻の後も含む）の「〜」など */
-const FROM = `^ ?(?:${TIME})? ?(?:[〜~\\-–—]|から|より|以降)`;
-/** 前の日付との間がこれだけなら、期間の終わり */
-const RANGE = new RegExp(`${FROM}[\\s、]*$`, 'i');
+/** 前の日付との間がこれだけなら、期間の終わり。「から、」「〜（改行）」の先は、別の日付（休み・締切）のことが多い */
+const RANGE = new RegExp(`^ ?(?:${TIME})? ?(?:(?<mark>[〜~\\-–—])|から|より) ?$`, 'i');
 /** 前の日付との間がこれだけなら、並べて書いた日付 */
-const LIST = new RegExp(`^ ?(?:${TIME}(?: ?[〜~\\-–—] ?${TIME})?)? ?[・、]\\s*$`, 'i');
+const LIST = new RegExp(`^ ?(?:${TIME}(?: ?[〜~\\-–—] ?${TIME})?)? ?[・、] ?$`, 'i');
 /** 終わりの日を読めない期間。「10:00〜17:00」は時間の幅なので、読めている */
-const OPEN_ENDED = new RegExp(`${FROM}(?! ?${TIME})`, 'i');
-/** 読めなかった日付（「翌年1月10日」「次は27日」など） */
-const UNREAD = /\d ?月|\d ?日(?![間目前後])|\d\/\d/;
+const OPEN_ENDED = new RegExp(`^ ?(?:${TIME})? ?(?:[〜~\\-–—]|から|より|以降)(?! ?${TIME})`, 'i');
+const TIMES = new RegExp(TIME, 'gi');
+/** 読めなかった日付（「翌年1月10日」「次は27日」など）。「月曜休館」「日本橋」「1日2回」は日付ではない */
+const UNREAD = /\d ?月(?!曜)|(?<!\d)(?!1 ?日 ?\d)\d{1,2} ?日(?![間目前後以本曜])|\d\/\d/;
 /** 過ぎていて当たり前の日付の項目 */
 const PAST_BY_NATURE = /開始|発売|設立|創業|創立|竣工|オープン|開店|公開日|誕生/;
 
@@ -118,10 +113,15 @@ function readWritten(text: string): Written[] {
     const at = { weekday, ranged, start, end: bare + (after?.[0].length ?? 0) };
 
     if (g.onlyDate !== undefined) {
+      if (before === undefined || gap === null) continue;
+      const { year, month } = before;
       const date = Number(g.onlyDate);
+      const range = RANGE.exec(gap);
       // 続きの日は、前の日付と同じ月。前の日より小さい数は、どの月か決められない
-      if (before !== undefined && gap !== null && (ranged || LIST.test(gap)) && date > before.date)
-        all.push({ ...at, year: before.year, month: before.month, date });
+      if ((range === null && !LIST.test(gap)) || date <= before.date) continue;
+      // 「2月10日から30日返品保証」のような日数と見分けられないので、暦に無い日は「〜」の後だけ
+      if (range?.groups?.mark === undefined && !exists(year ?? LEAP_YEAR, month, date)) continue;
+      all.push({ ...at, year, month, date });
       continue;
     }
     const year = yearOf(g);
@@ -135,85 +135,91 @@ function readWritten(text: string): Written[] {
   return all;
 }
 
-const exactDay = (year: number, month: number, date: number): Day | null =>
-  exists(year, month, date) ? dayOf(year, month, date) : null;
+const daysIn = (years: number[], { month, date }: Written): Day[] =>
+  years.filter((year) => exists(year, month, date)).map((year) => dayOf(year, month, date));
 
-/** 月と日が合う日のうち、from から to まで（両端を含む） */
-function daysBetween(from: Day, to: Day, { month, date }: Written): Day[] {
-  const first = partsOf(from).year;
-  return Array.from({ length: partsOf(to).year - first + 1 }, (_, i) =>
-    exactDay(first + i, month, date),
-  ).filter((day) => day !== null && day >= from && day <= to) as Day[];
-}
-
-const fits = (day: Day, { weekday }: Written) =>
-  weekday === undefined || weekdayOf(day) === weekday;
+const fits = (day: Day | undefined, { weekday }: Written) =>
+  weekday === undefined || (day !== undefined && weekdayOf(day) === weekday);
 
 /**
- * 隣に書いてある日付（base）から、年の無い日付を読む。step は、base の後ろ（1）か前（-1）に書いてあるか。
- * 曜日の合う日のうち base に近い日。どれも合わなければ、base に近い日
+ * 年の無い日付の候補。いつの日か分かっている日付（base）の前後 1 年にある日（多くて 2 日）で、近い順。
+ * 1 年離れた同じ日は含めない（含めると、曜日が 1 つずれた書き間違いが、1 年後の正しい日付に読める）
  */
-function besideDay(base: Day, written: Written, step: 1 | -1, ranged: boolean): Day | null {
-  if (written.year !== null) return exactDay(written.year, written.month, written.date);
-  const onward = WITHIN_YEAR_DAYS;
-  const back = ranged ? 0 : HALF_YEAR_DAYS;
-  const [before, after] = step === 1 ? [back, onward] : [onward, back];
-  const near = daysBetween(base - before, base + after, written).sort(
-    (a, b) => Math.abs(a - base) - Math.abs(b - base),
-  );
-  return near.find((day) => fits(day, written)) ?? near[0] ?? null;
-}
-
-/** at 番目の日付を base と決めて、残りを前と後ろへ順に読む。暦に無い日付は null */
-function readFrom(all: Written[], at: number, base: Day): (Day | null)[] {
-  const days: (Day | null)[] = all.map(() => null);
-  days[at] = base;
-  for (const step of [1, -1] as const) {
-    let beside = base;
-    for (let i = at + step; i >= 0 && i < all.length; i += step) {
-      const ranged = (all[step === 1 ? i : i + 1] as Written).ranged;
-      const day = besideDay(beside, all[i] as Written, step, ranged);
-      days[i] = day;
-      beside = day ?? beside;
-    }
-  }
-  return days;
+function around(base: Day, written: Written): Day[] {
+  const { year, month, date } = partsOf(base);
+  const later = written.month * 100 + written.date - (month * 100 + date);
+  const years = later === 0 ? [year] : later > 0 ? [year - 1, year] : [year, year + 1];
+  return daysIn(years, written).sort((a, b) => Math.abs(a - base) - Math.abs(b - base));
 }
 
 /**
- * いつの日付か（決め方は docs/specs/publish-date-check.md の「日付の読み方」）。暦に無い日付は null。
+ * それぞれの日付が、いつの日とあり得るか。暦に無い日付は空。曜日の合う日があればそれだけにし、
+ * 無ければいちばん近い日だけにする。known は、いつの日か分かっている日付
+ */
+function readFrom(all: Written[], known: Map<number, Day>): Day[][] {
+  const indexes = [...known.keys()];
+  const read: Day[][] = [];
+  all.forEach((written, i) => {
+    const exact = known.get(i);
+    if (exact !== undefined || written.year !== null) {
+      read.push(exact === undefined ? [] : [exact]);
+      return;
+    }
+    const at = indexes.findLast((k) => k < i) ?? (indexes[0] as number);
+    const base = known.get(at) as Day;
+    const starts = written.ranged ? (read[i - 1] as Day[]) : [];
+    // 期間の終わりは、始まりのあり得る日のそれぞれから 1 年以内
+    const days =
+      starts.length > 0
+        ? starts.flatMap((start) => around(start, written).filter((day) => day >= start))
+        : around(base, written).filter(
+            (day) => at !== i + 1 || !(all[at] as Written).ranged || day <= base,
+          );
+    const fitting = days.filter((day) => fits(day, written));
+    read.push(fitting.length > 0 ? fitting : days.slice(0, 1));
+  });
+  return read;
+}
+
+/**
+ * それぞれの日付が、いつの日とあり得るか（決め方は docs/specs/publish-date-check.md の「日付の読み方」）。
  * 迷うときは、おかしくないほうに読む（正しい日付に印を付けると、作る人が正しい日付を直してしまう）
  */
-function resolve(all: Written[], today: Day): (Day | null)[] {
-  const anchor = all.findIndex((w) => w.year !== null && exists(w.year, w.month, w.date));
-  if (anchor !== -1) {
-    const { year, month, date } = all[anchor] as Written & { year: number };
-    return readFrom(all, anchor, dayOf(year, month, date));
-  }
+function resolve(all: Written[], today: Day): Day[][] {
+  const known = new Map(
+    all.flatMap((written, i) =>
+      written.year === null ? [] : daysIn([written.year], written).map((day) => [i, day] as const),
+    ),
+  );
+  if (known.size > 0) return readFrom(all, known);
   // どの年でも暦に無い日付は、起点にしない
   const at = all.findIndex((w) => w.year === null && exists(LEAP_YEAR, w.month, w.date));
-  if (at === -1) return all.map(() => null);
-  const first = all[at] as Written;
-  const next = daysBetween(today, today + LEAP_GAP_DAYS, first)[0] as Day;
-  const readings = [...daysBetween(today - 2 * YEAR_DAYS, today - 1, first), next]
-    .map((base) => ({ base, days: readFrom(all, at, base) }))
+  if (at === -1) return all.map(() => []);
+
+  const { year } = partsOf(today);
+  const years = Array.from({ length: LEAP_GAP_YEARS + 3 }, (_, i) => year - 2 + i);
+  const bases = daysIn(years, all[at] as Written);
+  const next = bases.findIndex((day) => day >= today);
+  const readings = bases
+    .slice(0, next + 1)
+    .map((base) => ({ base, days: readFrom(all, new Map([[at, base]])) }))
     // 終わってから長く経った読み方は、前の年の曜日を書き写した間違いと見分けられない
-    .filter(({ days }) => Math.max(...days.map((d) => d ?? 0)) >= today - RECENT_DAYS)
+    .filter(({ days }) => Math.max(...days.flat()) >= today - RECENT_DAYS)
     .map(({ base, days }) => ({
       days,
-      misfits: days.filter((day, i) => day === null || !fits(day, all[i] as Written)).length,
+      misfits: days.filter(([day], i) => !fits(day, all[i] as Written)).length,
       distance: Math.abs(base - today),
     }))
     .sort((a, b) => a.misfits - b.misfits || a.distance - b.distance);
-  return (readings[0] as { days: (Day | null)[] }).days;
+  return (readings[0] as { days: Day[][] }).days;
 }
 
 /** 日付と曜日の食い違いと、暦に無い日付 */
 export function dateNotes(source: string, now: number): string[] {
   const all = readWritten(evened(source));
-  const notes = resolve(all, todayOf(now)).flatMap((day, i) => {
+  const notes = resolve(all, todayOf(now)).flatMap(([day], i) => {
     const written = all[i] as Written;
-    if (day === null) {
+    if (day === undefined) {
       const year = written.year === null ? '' : `${written.year}年`;
       return [`${year}${written.month}月${written.date}日という日付はありません`];
     }
@@ -233,8 +239,8 @@ function isOver(label: string, value: string, today: Day): boolean {
     ({ end }, i) => all[i + 1]?.ranged !== true && OPEN_ENDED.test(text.slice(end)),
   );
   const rest = all.reduceRight((left, w) => `${left.slice(0, w.start)} ${left.slice(w.end)}`, text);
-  const days = resolve(all, today).filter((day) => day !== null);
-  if (days.length === 0 || open || UNREAD.test(rest)) return false;
+  const days = resolve(all, today).flat();
+  if (days.length === 0 || open || UNREAD.test(rest.replace(TIMES, ' '))) return false;
   const last = Math.max(...days);
   const { year, month, date } = partsOf(today);
   return last < today && last >= dayOf(year - 2, month, date);
