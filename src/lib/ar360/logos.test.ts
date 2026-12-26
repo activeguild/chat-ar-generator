@@ -118,6 +118,7 @@ describe('ロゴの並びのページ（lp-logos.md の R2〜R4）', () => {
     const list = [logo(), logo('image-5.png', ''), logo('image-6.png', ' ')];
     for (const figure of figures(logos({ logos: list }))) {
       expect(figure.className).toBe('lp-logos lp-logos-plate');
+      expect(figure.getAttribute('aria-label')).toBe('協賛');
       expect(figure.innerHTML).toBe(
         '<figcaption>協賛</figcaption><ul role="list" aria-label="ロゴ">' +
           '<li><img src="./image-4.png" alt="山田商店" loading="lazy"></li>' +
@@ -157,6 +158,7 @@ describe('ロゴの並びのページ（lp-logos.md の R2〜R4）', () => {
     )) {
       expect(figure.querySelector('b')).toBeNull();
       expect(figure.querySelector('figcaption')?.textContent).toBe(tag);
+      expect(figure.getAttribute('aria-label')).toBe(tag);
       expect(figure.querySelector('img')?.alt).toBe(tag);
     }
   });
