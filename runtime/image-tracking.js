@@ -145,6 +145,23 @@ function imageFrame(props) {
   return { width, height, aspect: height / width };
 }
 
+/** プレビューと編集画面の視点の遠さ。はじめと、手で引ける限り */
+const VIEW_DISTANCE = 2.3;
+const MAX_VIEW_DISTANCE = 4;
+const FOV = 60;
+
+/**
+ * 編集画面を開いたときの視点の遠さ。中央のビューが縦に細い窓（768px 前後）では、机に置いた画像の手前の辺まで
+ * 横に収まる所へ引く（指では引けないので、はじめから収めておく）
+ */
+export function editorDistance(viewAspect, imageAspect, elevation) {
+  // 画像の横幅 1 に、左右の余白を足した長さの半分
+  const half = 0.55;
+  const near = (imageAspect / 2) * Math.cos(elevation);
+  const fit = half / (Math.tan((FOV / 2) * DEG) * viewAspect) + near;
+  return Math.min(MAX_VIEW_DISTANCE, Math.max(VIEW_DISTANCE, fit));
+}
+
 /**
  * 押した部品をチャットの画面のプレビューへ知らせる（docs/specs/chat-point-part.md）。受け口は ar360.js と同じ。
  * ほかのファイルと分け合わないのは、前からあるファイルに export を足すと、前のファイルが残った端末で始まらなくなるため
@@ -233,7 +250,7 @@ export function startImageTracking(THREE, config) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(0x000000, 0);
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(60, 1, 0.01, 1000);
+  const camera = new THREE.PerspectiveCamera(FOV, 1, 0.01, 1000);
   scene.add(new THREE.HemisphereLight(0xfff6e6, 0x2a3a5a, 2.2));
   const sun = new THREE.DirectionalLight(0xffffff, 1.6);
   sun.position.set(1, 3, 2);
@@ -1655,7 +1672,14 @@ void main() {
     const orbit = editor?.orbit ?? null;
     let azimuth = orbit?.azimuth ?? 0;
     let elevation = orbit?.elevation ?? 50 * DEG;
-    let distance = orbit?.distance ?? 2.3;
+    let distance = orbit?.distance ?? VIEW_DISTANCE;
+    // 遠さを自分で決めた後は、窓の大きさが変わっても動かさない
+    let ownDistance = orbit !== null;
+    function fitDistance() {
+      if (!partsEditor || ownDistance) return;
+      distance = editorDistance(camera.aspect, frame.aspect, elevation);
+    }
+    fitDistance();
     function place() {
       camera.position.set(
         distance * Math.cos(elevation) * Math.sin(azimuth),
@@ -1668,6 +1692,10 @@ void main() {
       if (partsEditor) partsHost?.orbit({ azimuth, elevation, distance });
     }
     place();
+    window.addEventListener('resize', () => {
+      fitDistance();
+      place();
+    });
     const gl = $('gl');
     let drag = null;
     let downAt = null;
@@ -1711,7 +1739,8 @@ void main() {
       'wheel',
       (e) => {
         e.preventDefault();
-        distance = Math.min(4, Math.max(0.8, distance * (1 + e.deltaY * 0.001)));
+        ownDistance = true;
+        distance = Math.min(MAX_VIEW_DISTANCE, Math.max(0.8, distance * (1 + e.deltaY * 0.001)));
         place();
         tellOrbit();
       },
