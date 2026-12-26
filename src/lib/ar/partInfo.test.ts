@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createPartInfo, INFO_HINT, tellTouch } from '../../../runtime/part-info.js';
+import { createPartInfo, INFO_HINT } from '../../../runtime/part-info.js';
 
 // three には型定義を入れていないので、文字列で読み込む
 const THREE_MODULE: string = 'three';
@@ -979,12 +979,4 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       expect(pointAt).toHaveBeenLastCalledWith(null, 0);
     });
   });
-});
-
-it('押した物の番号を、このページの window にだけ知らせる（chat-point-object.md の R8）', () => {
-  const heard = vi.fn();
-  window.addEventListener('ar-touch-object', heard, { once: true });
-  tellTouch(2);
-  expect(heard).toHaveBeenCalledOnce();
-  expect(heard.mock.calls[0]?.[0].detail).toBe(2);
 });

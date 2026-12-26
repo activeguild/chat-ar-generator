@@ -28,7 +28,7 @@ import { revealOnScroll } from './lp-scroll-in.js';
 import { startLpShare } from './lp-share.js';
 import { coverHud, keepStartInView, leaveLp, lpHasFocus } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
-import { createPartInfo, tellTouch } from './part-info.js';
+import { createPartInfo } from './part-info.js';
 import { drawPhotoPaper } from './photo-paper.js';
 import { loadPhotoQr } from './photo-qr-load.js';
 import { bindPhotoButtons, bindPhotoTimer } from './photo-timer.js';
@@ -648,6 +648,14 @@ export function startDoneNotes(resized) {
     clearCopyNote();
     clearShareNote();
   };
+}
+
+/**
+ * 押した物をチャットの画面のプレビューへ知らせる（docs/specs/chat-point-object.md）。
+ * プレビューの側がこのページの window で待つので、公開したページや埋め込み先へは何も届かない
+ */
+function tellTouch(index) {
+  window.dispatchEvent(new CustomEvent('ar-touch-object', { detail: index }));
 }
 
 export function startAr360(THREE, config) {

@@ -22,7 +22,7 @@ import { startLpShare } from './lp-share.js';
 import { coverHud, keepStartInView, leaveLp } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
 import { appearPose, appearSeconds, layerOrder, motionPose, orbitHeading } from './part-appear.js';
-import { createPartInfo, tellTouch } from './part-info.js';
+import { createPartInfo } from './part-info.js';
 import { createPartHand, TOUCH_AROUND } from './pick-up.js';
 import { createPressSound } from './press-sound.js';
 import { createSceneSound } from './scene-sound.js';
@@ -143,6 +143,14 @@ function imageFrame(props) {
   const width = props.isRotated ? props.originalHeight : props.originalWidth;
   const height = props.isRotated ? props.originalWidth : props.originalHeight;
   return { width, height, aspect: height / width };
+}
+
+/**
+ * 押した部品をチャットの画面のプレビューへ知らせる（docs/specs/chat-point-part.md）。受け口は ar360.js と同じ。
+ * ほかのファイルと分け合わないのは、前からあるファイルに export を足すと、前のファイルが残った端末で始まらなくなるため
+ */
+function tellTouch(index) {
+  window.dispatchEvent(new CustomEvent('ar-touch-object', { detail: index }));
 }
 
 export function startImageTracking(THREE, config) {
@@ -1483,7 +1491,8 @@ void main() {
     };
     const all = hitsAt(x, y);
     const at = { parts, x, y, margin: INFO_TOUCH_MARGIN };
-    const touched = infos.touchedPart({ hits: all, ...at });
+    // 古い iPhone は版の付いた名前を読めず、手元に残った前の part-info.js と組み合わさることがある（そのときは知らせない）
+    const touched = infos.touchedPart?.({ hits: all, ...at });
     if (touched) tellTouch(config.parts.indexOf(touched.spec));
     const looksAtAll = hand !== null || parts.some((part) => part.spec.info);
     const hits = looksAtAll ? all : hitsAt(x, y, clickable);

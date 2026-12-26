@@ -378,5 +378,8 @@ describe('objectRequests の画像トラッキングの部品（chat-point-part.
     );
     expect(rule).toContain('「「新発売」（3 番目の部品）」');
     expect(rule).toContain('parts に書いた順の 3 番目');
+    // 差し替えた画像は前の画像と組にできず、省いた説明が消えるので、書かせる
+    expect(rule).toContain('ほかの項目は、いまの値を省かずに書く');
+    expect(rule).toContain('説明（info）のある画像なら');
   });
 });

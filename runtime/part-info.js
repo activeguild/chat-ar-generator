@@ -5,14 +5,6 @@
 /** 物が見えていて、まだ 1 度も開いていない間に出す案内 */
 export const INFO_HINT = '「＋」の付いた物を押すと、説明が出ます';
 
-/**
- * 押した物・部品（設定に書いた順の番号）を、チャットの画面のプレビューへ知らせる（docs/specs/chat-point-object.md・
- * chat-point-part.md）。プレビューの側がこのページの window で待つので、公開したページや埋め込み先へは何も届かない
- */
-export function tellTouch(index) {
-  window.dispatchEvent(new CustomEvent('ar-touch-object', { detail: index }));
-}
-
 /** 印の大きさ（画像の幅に対する割合）と、画面での下限・上限（px） */
 const MARK_SIZE = 0.1;
 const MARK_PX = [26, 52];
