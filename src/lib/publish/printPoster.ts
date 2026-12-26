@@ -176,16 +176,17 @@ export function fitText(
 ): { size: number; lines: string[] } {
   const characters = splitCharacters(text);
   const { max, min, last = min } = box;
+  // 最後の手段では、上下の行間を除いた、文字のある高さだけで見る（入る大きさがあるのに、さらに小さくしない）
   const tries = [
-    { units: splitWords(text), sizes: sizesDown(max, min) },
-    { units: characters, sizes: sizesDown(max, min) },
-    { units: characters, sizes: sizesDown(min, last) },
+    { units: splitWords(text), sizes: sizesDown(max, min), outside: 0 },
+    { units: characters, sizes: sizesDown(max, min), outside: 0 },
+    { units: characters, sizes: sizesDown(min, last), outside: LINE_HEIGHT - 1 },
   ];
-  for (const { units, sizes } of tries) {
+  for (const { units, sizes, outside } of tries) {
     for (const size of sizes) {
       const fits = (line: string) => measure(line.trim(), size) <= box.width;
       const lines = wrap(units, fits);
-      if (lines.every(fits) && lines.length * size * LINE_HEIGHT <= box.height) {
+      if (lines.every(fits) && (lines.length * LINE_HEIGHT - outside) * size <= box.height) {
         return { size, lines };
       }
     }

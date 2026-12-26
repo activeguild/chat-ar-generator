@@ -24,7 +24,7 @@ describe('readableUrl（R1・R2）', () => {
     'https://example.com/秋祭り/',
     'https://example.com/ar/',
     'https://example.com/カフェ/だがし屋/?店=渋谷#地図',
-    'https://example.com/🎪/',
+    'https://example.com/スーパー・ヶ丘/佐々木/𠮷野家/',
   ])('入れた文字のまま書く（%s）', (input) => {
     expect(readableUrl(published(input))).toBe(input);
   });
@@ -39,8 +39,20 @@ describe('readableUrl（R1・R2）', () => {
     ['先頭の BOM', '%EF%BB%BF%E7%A7%8B/', '%EF%BB%BF%E7%A7%8B/'],
     ['文字の向きを変える制御文字', '%E2%80%AE%E7%A7%8B/', '%E2%80%AE%E7%A7%8B/'],
     ['分かれた濁点', '%E3%81%8B%E3%82%99/', '%E3%81%8B%E3%82%99/'],
-    ['前の半角の文字に付く、分かれた記号', 'cafe%CC%81/caf%C3%A9/', 'cafe%CC%81/café/'],
-  ])('打てる・見える文字だけを元に戻す（%s）', (_, path, expected) => {
+    ['前の半角の文字に付く、分かれた記号', 'cafe%CC%81/', 'cafe%CC%81/'],
+    [
+      '全角の英数字と記号',
+      '%EF%BC%A1%EF%BC%B2%E4%BD%93%E9%A8%93/',
+      '%EF%BC%A1%EF%BC%B2%E4%BD%93%E9%A8%93/',
+    ],
+    ['半角のカタカナ', '%EF%BD%B1%EF%BD%B0/', '%EF%BD%B1%EF%BD%B0/'],
+    ['半角と似た記号', '2026%E2%80%9327/', '2026%E2%80%9327/'],
+    ['合わさらない濁点', '%E3%81%82%E3%82%99/', '%E3%81%82%E3%82%99/'],
+    ['点字の空白', '%E7%A7%8B%E2%A0%80%E5%86%AC/', '%E7%A7%8B%E2%A0%80%E5%86%AC/'],
+    ['右から左に書く文字', '%D9%85%D8%B1/2026/', '%D9%85%D8%B1/2026/'],
+    ['漢字に見える部首', '%E2%BC%80/', '%E2%BC%80/'],
+    ['絵文字', '%F0%9F%8E%AA/', '%F0%9F%8E%AA/'],
+  ])('かな・カタカナ・漢字だけを元に戻す（%s）', (_, path, expected) => {
     expect(readableUrl(`https://example.com/${path}`)).toBe(`https://example.com/${expected}`);
   });
 
@@ -142,4 +154,14 @@ it.each([
   const written = texts().filter((t) => /^(https:|a)/.test(t.text));
   expect(written.map((t) => t.text).join('')).toBe(long('a'));
   expect(written.map((t) => fontSize(t.font))).toEqual([16, 16, 16, 16, 16]);
+});
+
+it('長い語の続く URL が、下限より大きな文字で収まるなら、小さくしない（R4）', () => {
+  const { g, texts } = stubCanvas();
+  g.measureText = (text: string) => ({ width: square(text, fontSize(g.font)) * 0.55 });
+  const url = `${START}${'mztqcbiatunrejnhzyhdkvwyal/'.repeat(8)}`;
+  createSnsPost({ ...poster, url }, scene);
+  const written = texts().slice(-4);
+  expect(written.map((t) => t.text).join('')).toBe(url);
+  expect(written.map((t) => fontSize(t.font))).toEqual([18, 18, 18, 18]);
 });
