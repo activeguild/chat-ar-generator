@@ -131,6 +131,7 @@ describe('SceneHierarchy', () => {
       layout: '並べ方',
       background: '背景',
       colors: '配色',
+      season: '季節・行事',
       features: '機能',
       ui: '体験中の UI',
     });
@@ -141,6 +142,7 @@ describe('SceneHierarchy', () => {
       'layout-grid',
       'mountain',
       'palette',
+      'calendar-days',
       'sparkles',
       'smartphone',
     ]);
@@ -148,6 +150,7 @@ describe('SceneHierarchy', () => {
       '並べ方',
       '背景',
       '配色',
+      '季節・行事',
       '機能',
       '体験中の UI',
     ]);
