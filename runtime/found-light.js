@@ -17,17 +17,19 @@ const ORDER = -4.5;
 const GOLD = '#F2A541';
 const HEX = /^#[0-9a-f]{6}$/i;
 
-/** 色の明るさ（0〜1。WCAG の相対輝度） */
-function luminance(hex) {
-  const [r, g, b] = [1, 3, 5].map((at) => {
-    const v = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
-    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
+/** 白・黒から、いちばん離れた成分（赤・緑・青）の差（0〜1）がこれより小さければ、白・黒に近いとみなす */
+const FROM_WHITE = 0.25;
+const FROM_BLACK = 0.35;
 
-/** 芯の白との違いが分かり、黒い影にも見えない色か */
-const looksLit = (hex) => HEX.test(hex) && luminance(hex) >= 0.05 && luminance(hex) <= 0.72;
+/**
+ * 芯の白との違いが分かり、黒い影にも見えない色か。明るさ（輝度）では比べない。
+ * 鮮やかな黄・水色は白と、濃い青は黒と、ほとんど同じ明るさになる
+ */
+function looksLit(hex) {
+  if (!HEX.test(hex)) return false;
+  const parts = [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16) / 255);
+  return 1 - Math.min(...parts) >= FROM_WHITE && Math.max(...parts) >= FROM_BLACK;
+}
 
 export function foundLightColor({ buttonColor, textColor }) {
   return [buttonColor, textColor].find(looksLit) ?? GOLD;
