@@ -1164,10 +1164,12 @@ describe('バラの花びらと羽（docs/specs/ambient-rose-feather.md）', () 
       let low = 0;
       let high = 0;
       let far = 0;
+      let near = Number.POSITIVE_INFINITY;
       for (let i = 0; i < 4000; i++) {
         ambient.update(0.05, undefined);
         if (i % 10 !== 0) continue;
         for (const { x, y, z } of sheets(ambient)) {
+          near = Math.min(near, Math.hypot(x, z));
           low = Math.min(low, y);
           high = Math.max(high, y);
           far = Math.max(far, Math.hypot(x, z));
@@ -1177,6 +1179,9 @@ describe('バラの花びらと羽（docs/specs/ambient-rose-feather.md）', () 
       expect(high).toBeLessThanOrEqual(8.001);
       expect(high).toBeGreaterThan(7);
       expect(far).toBeLessThan(13.5);
+      // 目の前に来て、景色や物をふさがない
+      expect(near).toBeGreaterThan(2);
+      expect(near).toBeLessThan(2.6);
     },
   );
 

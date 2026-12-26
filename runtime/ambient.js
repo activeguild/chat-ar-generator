@@ -49,6 +49,8 @@ const MOTION = {
   // 羽は回さず、横の揺れに合わせて傾ける（回すと落ち葉に見える）
   feathers: { fall: [0.2, 0.35], sway: 0.8, spin: 0 },
 };
+// 大きいので、東西と南北の揺れが重なって内側へ寄っても、体験する人から 2 m より近づかない所に置く
+const WIDE_SHEET_INNER = { rosePetals: 2.75, feathers: 3.2 };
 const FEATHER_ROCK = (35 * Math.PI) / 180;
 
 // 画面に正対する点で描く種類と、点の大きさ（m）。それ以外は向きのある板を回しながら動かす
@@ -842,7 +844,7 @@ export function createAmbient(THREE, ambient, { reduceMotion = false, place = 's
   const { type } = ambient;
   const count = COUNTS[type][ambient.amount] ?? COUNTS[type].normal;
   const motion = MOTION[type];
-  const inner = type === 'lanterns' ? LANTERN_INNER : INNER;
+  const inner = type === 'lanterns' ? LANTERN_INNER : (WIDE_SHEET_INNER[type] ?? INNER);
   // 色は粒ごとに順に割り当てる（3 色ならおよそ 3 分の 1 ずつ）
   const palette = ambient.colors.map((hex) => new THREE.Color(hex));
   if (type === 'butterflies') return createButterflies(THREE, palette, count, reduceMotion);
