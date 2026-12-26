@@ -33,6 +33,8 @@ type Props = {
     tap?: string;
     /** 弾ける代わりに、上から降るか（画像トラッキング） */
     tapFalls?: boolean;
+    /** 画像を見つけたときの光の値（画像トラッキング） */
+    foundLight?: string;
     /** 環境音の値 */
     sound?: string;
     /** 押したときの音の値 */
@@ -136,6 +138,30 @@ export function Tap({ tap, falls }: { tap: string; falls: boolean }) {
   );
 }
 
+const LIGHT_EDGES = ['top', 'right', 'bottom', 'left'];
+const LIGHT_RINGS = [0, 1, 2];
+
+/** 画像を見つけたときの光の見本。かざす画像の面を光が走り、中身の印が出るのをくり返す */
+function FoundLight({ light }: { light: string }) {
+  return (
+    <span className={styles.foundLight} data-light={light} aria-hidden="true">
+      <span className={styles.lightTarget}>
+        {light === 'frame' && (
+          <span className={styles.lightFrame}>
+            {LIGHT_EDGES.map((edge) => (
+              <span key={edge} className={styles.lightEdge} data-edge={edge} />
+            ))}
+          </span>
+        )}
+        {light === 'sweep' && <span className={styles.lightRay} />}
+        {light === 'ripple' &&
+          LIGHT_RINGS.map((i) => <span key={i} className={styles.lightRing} />)}
+      </span>
+      <Gift />
+    </span>
+  );
+}
+
 type ListenProps = {
   /** 鳴らし始める。止まったら onStop を呼び、鳴らせなければ false を返す */
   play: (onStop: () => void) => boolean;
@@ -193,7 +219,7 @@ function Sound({
 }
 
 /**
- * 型・景色・形・周囲の演出・LP の部品の画像（docs/specs/preset-choice-samples.md など）や色の帯（docs/specs/color-choice-samples.md）・LP の見た目（docs/specs/look-choice-samples.md）の見本・物の揺れ方の動く見本（docs/specs/motion-choice-samples.md）・登場のしかたの動く見本（docs/specs/entrance-choice-samples.md）・LP の見出しの飾りと開始ボタンの動きの見本（docs/specs/lp-accent-choice-samples.md）・物を押したときの演出の動く見本（docs/specs/tap-choice-samples.md）を見て、環境音・押したときの音は聞いて（docs/specs/sound-choice-samples.md・tap-sound-choice-samples.md）選ぶ選択肢。
+ * 型・景色・形・周囲の演出・LP の部品の画像（docs/specs/preset-choice-samples.md など）や色の帯（docs/specs/color-choice-samples.md）・LP の見た目（docs/specs/look-choice-samples.md）の見本・物の揺れ方の動く見本（docs/specs/motion-choice-samples.md）・登場のしかたの動く見本（docs/specs/entrance-choice-samples.md）・LP の見出しの飾りと開始ボタンの動きの見本（docs/specs/lp-accent-choice-samples.md）・物を押したときの演出の動く見本（docs/specs/tap-choice-samples.md）・画像を見つけたときの光の動く見本（docs/specs/found-light-choice-samples.md）を見て、環境音・押したときの音は聞いて（docs/specs/sound-choice-samples.md・tap-sound-choice-samples.md）選ぶ選択肢。
  * 選び方は A2UI のチップと同じ。編集画面の形・並べ方・揺れ方・登場のしかた・押したときの演出・周囲の演出・LP の背景の模様・見出しの飾り・ボタンの動きの見本（SamplePicker）と環境音（docs/specs/editor-sound-samples.md）・押したときの音（docs/specs/ar360-tap-sound.md）・クリアの音（docs/specs/find-game-clear-sound.md）でも使う
  */
 export function SampleChoices({
@@ -226,6 +252,7 @@ export function SampleChoices({
             {option.entrance !== undefined && <Entrance entrance={option.entrance} />}
             {option.accent !== undefined && <LpAccent accent={option.accent} />}
             {option.tap !== undefined && <Tap tap={option.tap} falls={option.tapFalls === true} />}
+            {option.foundLight !== undefined && <FoundLight light={option.foundLight} />}
             {(option.sound ?? option.tapSound ?? option.clearSound) !== undefined && (
               <span className={styles.sound} aria-hidden="true" />
             )}
@@ -262,6 +289,7 @@ const SampleChoicesApi = {
         accent: z.string().optional(),
         tap: z.string().optional(),
         tapFalls: z.boolean().optional(),
+        foundLight: z.string().optional(),
         sound: z.string().optional(),
         tapSound: z.string().optional(),
       }),

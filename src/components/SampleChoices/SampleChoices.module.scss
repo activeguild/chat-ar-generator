@@ -380,6 +380,274 @@
   }
 }
 
+// 画像を見つけたときの光の見本（docs/specs/found-light-choice-samples.md）。濃い四角がかざす画像。形と速さは
+// runtime/found-light.js にそろえる。書いてある姿は、動かないとき（同 R3）にこのまま見せる
+.foundLight {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  overflow: hidden;
+  border-radius: rem($radius-button);
+  background: $color-tint;
+  color: $color-white;
+  container-type: inline-size;
+
+  > svg {
+    position: relative;
+    width: 22cqw;
+    height: 22cqw;
+  }
+}
+
+.lightTarget {
+  position: absolute;
+  inset: 6cqw 22cqw;
+  background: $color-tint-text;
+}
+
+// にじみは 4 辺をまとめて付ける。辺ごとに付けると、角で隣の辺の芯にかぶる
+.lightFrame {
+  position: absolute;
+  inset: 0;
+  filter: drop-shadow(0 0 0.8cqw $color-primary) drop-shadow(0 0 0.8cqw $color-primary)
+    drop-shadow(0 0 0.8cqw $color-primary);
+}
+
+// 向かい合う 2 つの角（左上・右下）から出た光が、それぞれ縁を半周する
+.lightEdge {
+  position: absolute;
+  background: $color-white;
+
+  &[data-edge="top"],
+  &[data-edge="bottom"] {
+    inset-inline: -0.9cqw;
+    height: 1.8cqw;
+  }
+
+  &[data-edge="left"],
+  &[data-edge="right"] {
+    inset-block: -0.9cqw;
+    width: 1.8cqw;
+  }
+
+  &[data-edge="top"] {
+    top: -0.9cqw;
+    transform-origin: 0 50%;
+  }
+
+  &[data-edge="right"] {
+    right: -0.9cqw;
+    transform-origin: 50% 0;
+  }
+
+  &[data-edge="bottom"] {
+    bottom: -0.9cqw;
+    transform-origin: 100% 50%;
+  }
+
+  &[data-edge="left"] {
+    left: -0.9cqw;
+    transform-origin: 50% 100%;
+  }
+}
+
+.lightRay {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 calc(50% - 13cqw);
+    width: 26cqw;
+    // 中身の印と重ならない所で止める
+    transform: translateX(-16cqw) skewX(26deg);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      $color-primary 30%,
+      $color-white 45% 55%,
+      $color-primary 70%,
+      transparent
+    );
+  }
+}
+
+.lightRing {
+  position: absolute;
+  inset: calc(50% - 42cqw) auto auto calc(50% - 42cqw);
+  width: 84cqw;
+  height: 84cqw;
+  border: 1.6cqw solid $color-white;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1.8cqw rgb($color-primary, 80%),
+    inset 0 0 0 1.8cqw rgb($color-primary, 80%);
+
+  &:nth-child(1) {
+    transform: scale(0.95);
+    opacity: 0.5;
+  }
+
+  &:nth-child(2) {
+    transform: scale(0.68);
+    opacity: 0.75;
+  }
+
+  &:nth-child(3) {
+    transform: scale(0.42);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .foundLight:not([inert] *) {
+    > svg {
+      animation: light-content 3s ease-out infinite;
+    }
+
+    &[data-light="none"] > svg {
+      animation-name: light-content-now;
+    }
+
+    .lightEdge {
+      animation: light-run-x 3s linear infinite;
+
+      &[data-edge="left"],
+      &[data-edge="right"] {
+        animation-name: light-run-y;
+      }
+    }
+
+    .lightRay::before {
+      animation: light-sweep 3s linear infinite;
+    }
+
+    .lightRing {
+      animation: light-ring 3s ease-out infinite backwards;
+
+      &:nth-child(2) {
+        animation-delay: 0.22s;
+      }
+
+      &:nth-child(3) {
+        animation-delay: 0.45s;
+      }
+    }
+  }
+
+  // 本物と同じく、光り始めて 0.7 秒で中身が出始める
+  @keyframes light-content {
+    0%,
+    23% {
+      opacity: 0;
+      transform: scale(0.3);
+    }
+
+    32% {
+      opacity: 1;
+      transform: none;
+    }
+
+    93% {
+      opacity: 1;
+    }
+
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes light-content-now {
+    0% {
+      opacity: 0;
+      transform: scale(0.3);
+    }
+
+    9% {
+      opacity: 1;
+      transform: none;
+    }
+
+    93% {
+      opacity: 1;
+    }
+
+    100% {
+      opacity: 0;
+    }
+  }
+
+  // 横の辺を走り終えてから、縦の辺を走る。縁全体が光った後に消える
+  @keyframes light-run-x {
+    0% {
+      transform: scaleX(0);
+    }
+
+    14%,
+    33% {
+      opacity: 1;
+      transform: none;
+    }
+
+    47%,
+    100% {
+      opacity: 0;
+      transform: none;
+    }
+  }
+
+  @keyframes light-run-y {
+    0%,
+    14% {
+      transform: scaleY(0);
+    }
+
+    28%,
+    33% {
+      opacity: 1;
+      transform: none;
+    }
+
+    47%,
+    100% {
+      opacity: 0;
+      transform: none;
+    }
+  }
+
+  @keyframes light-sweep {
+    0% {
+      transform: translateX(-52cqw) skewX(26deg);
+    }
+
+    47%,
+    100% {
+      transform: translateX(52cqw) skewX(26deg);
+    }
+  }
+
+  @keyframes light-ring {
+    0% {
+      opacity: 0;
+      transform: scale(0);
+    }
+
+    3% {
+      opacity: 1;
+    }
+
+    32%,
+    100% {
+      opacity: 0;
+      transform: scale(1);
+    }
+  }
+}
+
 // 物を押したときの演出の見本（docs/specs/tap-choice-samples.md）。粒の場所は見本の幅に対する割合。
 // 書いてある姿は粒の広がった途中で、動かないとき（同 R3）はこのまま見せる
 .tapBurst,

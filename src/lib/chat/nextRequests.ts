@@ -55,7 +55,7 @@ const PART_AMBIENT_SOUND = {
 const FIREWORKS = { label: '花火を上げる', text: '花火が上がるようにしてください。' };
 const FOUND_LIGHT = {
   label: '見つけた瞬間に光らせる',
-  text: 'かざす画像を見つけた瞬間に、光が走る演出を付けたいです。雰囲気に合うものを提案してください。',
+  text: 'かざす画像を見つけた瞬間に、光が走る演出を付けたいです。光の候補を見せてください。',
 };
 const TAP = {
   label: '押すと弾ける演出を付ける',

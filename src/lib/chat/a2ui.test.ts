@@ -515,6 +515,46 @@ describe('buildQuestionMessages', () => {
     });
   });
 
+  describe('見つけたときの光を選ぶ質問（found-light-choice-samples.md）', () => {
+    const any = { label: 'おまかせ', value: 'any' };
+    const frame = { label: '縁を走る光：額のように', value: 'foundlight-frame' };
+
+    it('光の選択肢にだけ見本の値を付けて、見本つきのカタログで出す（R1）', () => {
+      const none = { label: '光なし', value: 'foundlight-none' };
+      const [create, update] = buildQuestionMessages({ ...question, options: [frame, none, any] });
+      expect(create).toMatchObject({ createSurface: { catalogId: SAMPLE_CHOICES_CATALOG_ID } });
+      const { components } = (update as { updateComponents: { components: { id: string }[] } })
+        .updateComponents;
+      const choices = components.find((c) => c.id === 'choices');
+      expect(choices).toMatchObject({ component: 'SampleChoices' });
+      // 写真の枠の見本（image）と取り違えない
+      expect((choices as unknown as { options: unknown[] }).options).toEqual([
+        { ...frame, foundLight: 'frame' },
+        { ...none, foundLight: 'none' },
+        any,
+      ]);
+    });
+
+    it('前置きの無い値・無い光の値だけの質問と、まとめた質問は、いままでどおりのチップ（R5）', () => {
+      const part = {
+        label: '光',
+        text: 'どれ',
+        options: [frame],
+        multiple: false,
+        allowText: true,
+      };
+      for (const q of [
+        { ...question, options: [{ ...frame, value: 'sweep' }] },
+        { ...question, options: [any, { ...frame, value: 'foundlight-flash' }] },
+        { ...question, options: [], allowText: false, parts: [part, { ...part, label: '色' }] },
+      ]) {
+        const text = JSON.stringify(buildQuestionMessages(q));
+        expect(text).toContain('"component":"ChoicePicker"');
+        expect(text).not.toContain('"foundLight"');
+      }
+    });
+  });
+
   describe('物を押したときの演出を選ぶ質問（tap-choice-samples.md）', () => {
     const any = { label: 'おまかせ', value: 'any' };
 
@@ -1111,6 +1151,14 @@ describe('sampleAnswerNote', () => {
     expect(sampleAnswerNote([], ['lpgo-none'])).toContain('lp.buttonMotion: none。');
     expect(sampleAnswerNote([], ['any'])).toBe('');
     expect(sampleAnswerNote([], ['marker', 'lphead-ribbon', 'any'])).toBe('');
+  });
+
+  it('選んだ見つけたときの光の値を、Claude にだけ伝える文にする（found-light-choice-samples.md の R6）', () => {
+    expect(sampleAnswerNote([], ['foundlight-sweep', 'any'])).toBe(
+      '\n（選んだ見本の features.foundLight: sweep。ユーザーはこの見本が動くのを見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵と色は例なので、かざす画像・部品・LP の色は変えない。features.foundLight の値はユーザーに見せない）',
+    );
+    expect(sampleAnswerNote([], ['foundlight-none'])).toContain('features.foundLight: none。');
+    expect(sampleAnswerNote([], ['sweep', 'foundlight-flash', 'any'])).toBe('');
   });
 
   it('選んだ押したときの演出の項目と値を、Claude にだけ伝える文にする（tap-choice-samples.md の R6）', () => {
