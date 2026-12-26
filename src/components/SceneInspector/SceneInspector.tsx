@@ -1,4 +1,4 @@
-import { type ComponentProps, Fragment, useState } from 'react';
+import { type ComponentProps, Fragment, useRef, useState } from 'react';
 import { ambientSampleImage } from '../../lib/ar/ambientSamples';
 import {
   AMBIENT_SOUNDS,
@@ -28,6 +28,7 @@ import {
   transformObject,
   type Vector3,
 } from '../../lib/ar360/editing';
+import { changeFeatures, type HiddenUi } from '../../lib/ar360/featureUi';
 import { withTurn } from '../../lib/ar360/front';
 import { decoratesPhoto } from '../../lib/ar360/photoSample';
 import { AMBIENT_DEFAULT_COLORS, ambientOf } from '../../lib/ar360/presets';
@@ -282,6 +283,20 @@ export function SceneInspector({
 
   const setLayout = (patch: Partial<Layout>) =>
     onChange({ ...config, layout: { ...layout, ...patch } as Layout });
+  // 機能を OFF にしたときに出さなくした UI。同じ編集の間に ON に戻したら元に戻す
+  const hiddenUi = useRef<HiddenUi>({});
+  const setFeatures = (patch: Partial<Ar360Config['features']>, separate?: boolean) => {
+    const changed = changeFeatures(config, patch, hiddenUi.current);
+    hiddenUi.current = changed.hidden;
+    onChange(changed.config, separate);
+  };
+  const setUi = (patch: Partial<Ar360Config['ui']>) => {
+    // 自分で選び直した物は、機能を ON に戻しても前の場所に戻さない
+    hiddenUi.current = Object.fromEntries(
+      Object.entries(hiddenUi.current).filter(([key]) => !(key in patch)),
+    );
+    onChange({ ...config, ui: { ...config.ui, ...patch } });
+  };
   const setBackgroundType = (type: Background['type']) => {
     const next = switchBackground(config, type, uploads, originalBackground);
     setWantImageFor(next === null ? background : null);
@@ -422,17 +437,13 @@ export function SceneInspector({
                   features={config.features}
                   note="3D ビューでは上がりません。書き出したページで空を押すと上がります"
                   errorsAt={errorsAt}
-                  onChange={(patch) =>
-                    onChange({ ...config, features: { ...config.features, ...patch } })
-                  }
+                  onChange={(patch) => setFeatures(patch)}
                 />
               ) : (
                 <CheckField
                   label={f.label}
                   checked={config.features[f.key]}
-                  onChange={(on) =>
-                    onChange({ ...config, features: { ...config.features, [f.key]: on } })
-                  }
+                  onChange={(on) => setFeatures({ [f.key]: on })}
                 />
               )}
               {/* 見つけるゲームのすぐ下に置く（決定 171） */}
@@ -441,62 +452,38 @@ export function SceneInspector({
                   <FindOrderField
                     config={config}
                     errors={errorsAt('features.findOrder')}
-                    onChange={(findOrder) =>
-                      onChange({ ...config, features: { ...config.features, findOrder } })
-                    }
+                    onChange={(findOrder) => setFeatures({ findOrder })}
                   />
                   <HideNamesField
                     config={config}
-                    onChange={(hideNames) =>
-                      onChange({ ...config, features: { ...config.features, hideNames } })
-                    }
+                    onChange={(hideNames) => setFeatures({ hideNames })}
                   />
                   <FindHintField
                     config={config}
-                    onChange={(findHint) =>
-                      onChange({ ...config, features: { ...config.features, findHint } })
-                    }
+                    onChange={(findHint) => setFeatures({ findHint })}
                   />
-                  <PickUpField
-                    config={config}
-                    onChange={(pickUp) =>
-                      onChange({ ...config, features: { ...config.features, pickUp } })
-                    }
-                  />
+                  <PickUpField config={config} onChange={(pickUp) => setFeatures({ pickUp })} />
                   <AutoLookField
                     config={config}
-                    onChange={(autoLook) =>
-                      onChange({ ...config, features: { ...config.features, autoLook } })
-                    }
+                    onChange={(autoLook) => setFeatures({ autoLook })}
                   />
                   <LinkLineField
                     config={config}
-                    onChange={(linkLine) =>
-                      onChange({ ...config, features: { ...config.features, linkLine } })
-                    }
+                    onChange={(linkLine) => setFeatures({ linkLine })}
                   />
                   <ClearSceneField
                     config={config}
                     errors={errorsAt('features.clearScene')}
-                    onChange={(clearScene) =>
-                      onChange({ ...config, features: { ...config.features, clearScene } })
-                    }
+                    onChange={(clearScene) => setFeatures({ clearScene })}
                   />
                   <ClearSoundFields
                     config={config}
-                    onChange={(clearSound, separate) =>
-                      onChange(
-                        { ...config, features: { ...config.features, clearSound } },
-                        separate,
-                      )
-                    }
+                    onChange={(clearSound, separate) => setFeatures({ clearSound }, separate)}
                   />
                   <CompletionFields
                     config={config}
                     errors={errors}
-                    onChange={(completion) =>
-                      onChange({ ...config, features: { ...config.features, completion } })
-                    }
+                    onChange={(completion) => setFeatures({ completion })}
                   />
                 </>
               )}
@@ -505,18 +492,14 @@ export function SceneInspector({
           <AmbientFields
             ambient={config.features.ambient ?? { type: 'none' }}
             errorsAt={errorsAt}
-            onChange={(ambient, separate) =>
-              onChange({ ...config, features: { ...config.features, ambient } }, separate)
-            }
+            onChange={(ambient, separate) => setFeatures({ ambient }, separate)}
           />
           <TapPicker
             label="押したときの演出"
             kind="burst"
             value={config.features.tap ?? 'none'}
             options={TAP_BURSTS.map((value) => ({ value, label: TAP_BURST_NAMES[value] }))}
-            onChange={(tap, separate) =>
-              onChange({ ...config, features: { ...config.features, tap } }, separate)
-            }
+            onChange={(tap, separate) => setFeatures({ tap }, separate)}
           />
           <KeepHeight resetKey="tap">
             {(config.features.tap ?? 'none') === 'none' ? null : (
@@ -528,18 +511,14 @@ export function SceneInspector({
           <TapSoundFields
             value={config.features.tapSound ?? 'none'}
             note="3D ビューでは鳴りません。書き出したページで物を押すと鳴ります"
-            onChange={(tapSound, separate) =>
-              onChange({ ...config, features: { ...config.features, tapSound } }, separate)
-            }
+            onChange={(tapSound, separate) => setFeatures({ tapSound }, separate)}
           />
           <EntrancePicker
             label="登場のしかた"
             kind="entrance"
             value={config.features.entrance ?? 'pop'}
             options={ENTRANCES.map((value) => ({ value, label: ENTRANCE_NAMES[value] }))}
-            onChange={(entrance, separate) =>
-              onChange({ ...config, features: { ...config.features, entrance } }, separate)
-            }
+            onChange={(entrance, separate) => setFeatures({ entrance }, separate)}
           />
           <KeepHeight resetKey="entrance">
             {['pop', 'none'].includes(config.features.entrance ?? 'pop') ? null : (
@@ -552,16 +531,12 @@ export function SceneInspector({
             value={config.features.ambientSound ?? 'none'}
             note="3D ビューでは鳴りません。書き出したページで体験を始めると流れます"
             canMute={config.ui.sound !== 'none'}
-            onChange={(ambientSound, separate) =>
-              onChange({ ...config, features: { ...config.features, ambientSound } }, separate)
-            }
+            onChange={(ambientSound, separate) => setFeatures({ ambientSound }, separate)}
           />
           <SceneTourFields
             config={config}
             errors={errorsFor(errors, 'features.sceneTour')}
-            onChange={(sceneTour) =>
-              onChange({ ...config, features: { ...config.features, sceneTour } })
-            }
+            onChange={(sceneTour) => setFeatures({ sceneTour })}
           />
         </FieldGroup>
       )}
@@ -575,9 +550,7 @@ export function SceneInspector({
               value={config.ui[u.key] ?? 'none'}
               options={POSITIONS}
               errors={errorsFor(errors, `ui.${u.key}`)}
-              onChange={(position) =>
-                onChange({ ...config, ui: { ...config.ui, [u.key]: position } })
-              }
+              onChange={(position) => setUi({ [u.key]: position })}
             />
           ))}
           {/* 撮影ボタンを出さなくしても、書いた文字は消さずに欄と理由を出したままにする（photo-caption.md の決定 7） */}
@@ -622,7 +595,7 @@ export function SceneInspector({
           <CheckField
             label="照準を出す"
             checked={config.ui.reticle}
-            onChange={(reticle) => onChange({ ...config, ui: { ...config.ui, reticle } })}
+            onChange={(reticle) => setUi({ reticle })}
           />
           {errorsFor(errors, 'ui', true).map((e) => (
             <p key={e} className={styles.error}>

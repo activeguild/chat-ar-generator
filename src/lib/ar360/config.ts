@@ -835,14 +835,7 @@ function crossCheck(config: Ar360Config, previous: Ar360Config | null): string[]
   const ambientSound = features.ambientSound ?? previous?.features.ambientSound ?? 'none';
   const tapSound = features.tapSound ?? previous?.features.tapSound ?? 'none';
   const clearSound = features.clearSound ?? previous?.features.clearSound ?? 'none';
-  if (
-    ui.sound !== 'none' &&
-    !features.spatialAudio &&
-    !features.fireworks &&
-    ambientSound === 'none' &&
-    tapSound === 'none' &&
-    (clearSound === 'none' || !features.findGame)
-  ) {
+  if (ui.sound !== 'none' && !makesSound({ ...features, ambientSound, tapSound, clearSound })) {
     errors.push(
       'ui.sound: 音のボタンは立体音響・花火・環境音・押したときの音・クリアの音のどれかを ON にしたときだけ出せます',
     );
@@ -926,18 +919,30 @@ export function explainsObjects({ objects }: Ar360Config): boolean {
 }
 
 /** 環境音を流すか（設定に無いのは「なし」と同じ） */
-export function playsAmbientSound({ features }: Ar360Config): boolean {
+export function playsAmbientSound({ features }: Pick<Ar360Config, 'features'>): boolean {
   return features.ambientSound !== undefined && features.ambientSound !== 'none';
 }
 
 /** 物を押すと音が鳴るか（設定に無いのは「なし」と同じ） */
-export function playsTapSound({ features }: Ar360Config): boolean {
+export function playsTapSound({ features }: Pick<Ar360Config, 'features'>): boolean {
   return features.tapSound !== undefined && features.tapSound !== 'none';
 }
 
 /** 全部見つけると音が鳴るか（見つけるゲームが OFF なら鳴らない） */
-export function playsClearSound({ features }: Ar360Config): boolean {
+export function playsClearSound({ features }: Pick<Ar360Config, 'features'>): boolean {
   return features.findGame && (features.clearSound ?? 'none') !== 'none';
+}
+
+/** 体験中に鳴る音が 1 つでもあるか（音のボタンを出せるか） */
+export function makesSound(features: Ar360Config['features']): boolean {
+  const played = { features };
+  return (
+    features.spatialAudio ||
+    features.fireworks ||
+    playsAmbientSound(played) ||
+    playsTapSound(played) ||
+    playsClearSound(played)
+  );
 }
 
 /** 全部見つけたときに替わる景色。変えない・見つけるゲームが OFF なら null */
