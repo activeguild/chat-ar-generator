@@ -84,7 +84,7 @@ describe('光らせる（R2〜R4・R6）', () => {
     for (const type of ['frame', 'sweep', 'ripple'] as const) {
       const { object, found, update } = light(type);
       expect(object.visible).toBe(false);
-      expect(found(10)).toBe(0.7);
+      expect(found(10, 500)).toBe(0.7);
       expect(object.visible).toBe(true);
       update(10.7);
       expect(object.visible).toBe(true);
@@ -97,22 +97,32 @@ describe('光らせる（R2〜R4・R6）', () => {
 
   it('見失って 3 秒たたないうちに見つけ直しても光らず、待たせない。3 秒ちょうどなら光る', () => {
     const { object, found, lost, update } = light('ripple');
-    found(0);
+    found(0, 0);
     update(5);
     lost(5);
-    expect(found(7.9)).toBe(0);
+    expect(found(7.9, 7.9)).toBe(0);
     expect(object.visible).toBe(false);
     lost(8);
-    expect(found(11)).toBe(0.7);
+    expect(found(11, 11)).toBe(0.7);
+    expect(object.visible).toBe(true);
+  });
+
+  it('見失っていた長さは、描画の止まっていた間も入れて数える', () => {
+    const { object, found, lost, update } = light('sweep');
+    found(0, 0);
+    lost(2);
+    // 別のアプリへ 60 秒移っていた。描画の時計は 0.5 秒しか進まない
+    expect(found(2.5, 62)).toBe(0.7);
+    update(2.6);
     expect(object.visible).toBe(true);
   });
 
   it('光っている途中で見失ったら消し、すぐ見つけ直しても続きを出さない', () => {
     const { object, found, lost } = light('frame');
-    found(0);
+    found(0, 0);
     lost(0.3);
     expect(object.visible).toBe(false);
-    expect(found(0.5)).toBe(0);
+    expect(found(0.5, 0.5)).toBe(0);
     expect(object.visible).toBe(false);
   });
 
@@ -123,10 +133,10 @@ describe('光らせる（R2〜R4・R6）', () => {
       light('frame', true),
     ]) {
       expect(object).toBeNull();
-      expect(found(0)).toBe(0);
+      expect(found(0, 0)).toBe(0);
       update(1);
       lost(2);
-      expect(found(9)).toBe(0);
+      expect(found(9, 9)).toBe(0);
     }
   });
 

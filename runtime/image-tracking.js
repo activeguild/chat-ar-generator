@@ -1239,7 +1239,7 @@ void main() {
     found = true;
     anchor.visible = true;
     aim.hide();
-    const lead = foundLight?.found(clock) ?? 0;
+    const lead = foundLight?.found(clock, performance.now() / 1000) ?? 0;
     for (const part of parts) {
       part.place.holder.visible = false;
       if (!part.waiting) schedule(part, lead);
@@ -1251,7 +1251,7 @@ void main() {
     if (!found) return;
     found = false;
     anchor.visible = false;
-    foundLight?.lost(clock);
+    foundLight?.lost(performance.now() / 1000);
     aim.show();
     // 待っている部品は待ちをやめ、見つけ直したときに待ち直す（決定 75）
     for (const part of parts) {

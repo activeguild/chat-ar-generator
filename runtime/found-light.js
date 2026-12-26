@@ -101,7 +101,8 @@ void main() {
 const NO_LIGHT = { object: null, found: () => 0, lost: () => {}, update: () => {} };
 
 /**
- * object を画像の面に置いて使う。found(now) は光らせて、部品を待たせる秒数を返す。時刻は秒
+ * object を画像の面に置いて使う。found(now, at) は光らせて、部品を待たせる秒数を返す。
+ * now は描画に合わせて進む時計（秒）、at は実際の時刻（秒）。別のアプリへ移っている間は描画が止まり、now は進まない
  */
 export function createFoundLight(THREE, { type, color, aspect, reduceMotion }) {
   const fragmentShader = FRAGMENTS[type];
@@ -130,15 +131,15 @@ export function createFoundLight(THREE, { type, color, aspect, reduceMotion }) {
   let lostAt = Number.NEGATIVE_INFINITY;
   return {
     object,
-    found(now) {
-      if (now - lostAt < AGAIN_SECONDS) return 0;
+    found(now, at) {
+      if (at - lostAt < AGAIN_SECONDS) return 0;
       startedAt = now;
       progress.value = 0;
       object.visible = true;
       return LEAD_SECONDS;
     },
-    lost(now) {
-      lostAt = now;
+    lost(at) {
+      lostAt = at;
       object.visible = false;
     },
     update(now) {

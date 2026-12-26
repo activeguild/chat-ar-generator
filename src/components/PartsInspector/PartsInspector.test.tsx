@@ -1266,6 +1266,8 @@ describe('PartsInspector', () => {
     const field = screen.getByLabelText('見つけたときの光');
     expect(field).toHaveValue('none');
     expect(within(field).getAllByRole('option')).toHaveLength(4);
+    const fireworks = screen.getByLabelText('花火');
+    expect(field.compareDocumentPosition(fireworks)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(
       screen.getByText(
         '光の後に、中身が出ます。中央の「再生」で確かめられます。色は開始ボタンの色です',
