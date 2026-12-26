@@ -397,6 +397,25 @@ describe('LpLayers', () => {
     expect(blockSummary({ ...made, title: ' ' } as LpBlock)).toBe('ロゴの並び: 2 個');
   });
 
+  it('LP に使える画像が無いとき、ロゴの並びはアップロードした画像を 2 回置いて始める（lp-logos.md の R5）', async () => {
+    const onUpload = vi.fn(async () => ({ file: 'image-3.png', width: 9, height: 9, bytes: 1 }));
+    render(<Harness uploads={[editUploads[0] as UploadedImage]} onUpload={onUpload} />);
+    await userEvent.selectOptions(screen.getByLabelText('足す部品'), 'logos');
+    await userEvent.upload(
+      screen.getByLabelText('足す画像をアップロード'),
+      new File(['x'], 'a.png', { type: 'image/png' }),
+    );
+    const logo = { file: 'image-3.png', name: '' };
+    await vi.waitFor(() =>
+      expect(latest.lp.blocks[2]).toEqual({
+        type: 'logos',
+        title: '協賛',
+        logos: [logo, logo],
+        plate: true,
+      }),
+    );
+  });
+
   it('写真の並びを足すと、開始ボタンの前に出て、一覧に枚数を添える（lp-photos.md の R4）', async () => {
     render(<Harness />);
     await userEvent.selectOptions(screen.getByLabelText('足す部品'), 'photos');

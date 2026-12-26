@@ -268,6 +268,10 @@ describe('changePlace（続けて直した分をまとめる目印）', () => {
     );
     expect(changePlace(base, logos('協賛', one, two, one))).toBeNull();
     expect(changePlace(base, logos('協賛', two))).toBeNull();
+    expect(changePlace(base, logos('協賛', two, one))).toBeNull();
+    const [head, ...rest] = base.lp.blocks;
+    const bare = lp({ blocks: [{ ...head, plate: false } as LpBlock, ...rest] });
+    expect(changePlace(base, bare)).toBeNull();
   });
 
   it('お客様の声は、声ごと・欄ごとに別の欄。声を足す・消すはまとめない（lp-voices.md の R3）', () => {

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { editConfig } from '../../../test/editConfig';
 import { itConfig } from '../../../test/imageTrackingConfig';
+import { nextRequests } from '../chat/nextRequests';
 import { SYSTEM_PROMPT } from '../chat/prompt';
 import { TOOLS } from '../chat/tools';
+import { imageTrackingFiles, partAssetErrors } from '../imageTracking/assets';
 import { parseImageTrackingConfig } from '../imageTracking/config';
 import { renderImageTrackingPage } from '../imageTracking/page';
 import type { UploadedImage } from '../projects/types';
@@ -71,6 +73,32 @@ describe('ロゴの並びの設定（lp-logos.md の R1）', () => {
         'LP の画像 image-9.png は 5 MB 以下・4096×4096 画素以下にしてください（この画像は 4097×10・0.0 MB）',
       ]),
     );
+  });
+
+  it('画像トラッキングでも、書き出すフォルダに入れ、アップロードされていない画像は断る', () => {
+    const config = withBlocks(
+      itConfig,
+      logos({ logos: [logo('image-8.png'), logo('image-9.png'), logo('image-8.png')] }),
+      start,
+    );
+    const files = imageTrackingFiles(config);
+    expect(files.filter((f) => f === 'image-8.png' || f === 'image-9.png')).toEqual([
+      'image-8.png',
+      'image-9.png',
+    ]);
+    const nine = { file: 'image-9.png', width: 512, height: 512, bytes: 1000 };
+    const errors = partAssetErrors(config, [nine], []).join('\n');
+    expect(errors).toContain('image-8.png はアップロードされていません');
+    expect(errors).not.toContain('image-9.png');
+  });
+
+  it('LP にあれば、「開始画面に載せるものを足す」は勧めない（R8）', () => {
+    for (const config of [editConfig, itConfig]) {
+      const shown = (...blocks: LpBlock[]) =>
+        nextRequests(withBlocks(config, start, ...blocks) as typeof editConfig).map((r) => r.label);
+      expect(shown()).toContain('開始画面に載せるものを足す');
+      expect(shown(logos())).not.toContain('開始画面に載せるものを足す');
+    }
   });
 });
 
@@ -179,6 +207,13 @@ describe('ロゴの並びの編集と、文の確かめ（lp-logos.md の R5・R
       ['ロゴ 1 の読み上げの文', '山田商店', false],
       ['ロゴ 3 の読み上げの文', '〇〇社', true],
     ]);
+    for (const title of ['', '  ']) {
+      const names = pageTexts(withBlocks(editConfig, logos({ title }), start))
+        .flatMap((g) => g.items)
+        .map(({ name }) => name);
+      expect(names).toContain('ロゴ 1 の読み上げの文');
+      expect(names).not.toContain('ロゴの並びの見出し');
+    }
   });
 });
 
