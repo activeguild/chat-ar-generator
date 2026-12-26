@@ -47,15 +47,26 @@ export function imageSendRule(
   return purpose === 'target' ? TARGET_SEND : null;
 }
 
-/** message は大きさを超えたとき、typeMessage は種類が違うとき（無ければ message）の文 */
-type Rule = { bytes: number; types: string[]; message: string; typeMessage?: string };
+/**
+ * message は大きさを超えたとき、typeMessage は種類が違うとき（無ければ message）の文。
+ * unlisted は、落とされれば受け付けるが、選ぶ欄には並べない種類
+ */
+type Rule = {
+  bytes: number;
+  types: string[];
+  unlisted?: string[];
+  message: string;
+  typeMessage?: string;
+};
 
 // 使い道の上限には送る前に縮めて収める（imageSendRule）。ここではブラウザが読めずに固まるほど大きいものだけを断る
 const IMAGE_RULE: Rule = {
   bytes: 100 * MB,
-  types: ['image/jpeg', 'image/png'],
+  types: ['image/jpeg', 'image/png', 'image/webp', 'image/avif'],
+  // 選ぶ欄に並べると、iPhone の Safari が HEIC を JPEG に直さずに渡すようになる（docs/specs/image-formats.md の決定 3）
+  unlisted: ['image/heic', 'image/heif'],
   message: '画像は 100 MB 以下にしてください',
-  typeMessage: 'JPEG か PNG の画像を選んでください',
+  typeMessage: 'JPEG・PNG・WebP・AVIF の画像を選んでください',
 };
 
 const RULES: Record<UploadPurpose, Rule> = {
@@ -90,6 +101,7 @@ export function clientUploadError(
   purpose: UploadPurpose,
 ): string | null {
   const rule = RULES[purpose];
-  if (file.type !== '' && !rule.types.includes(file.type)) return rule.typeMessage ?? rule.message;
+  const types = ['', ...rule.types, ...(rule.unlisted ?? [])];
+  if (!types.includes(file.type)) return rule.typeMessage ?? rule.message;
   return file.size > rule.bytes ? rule.message : null;
 }

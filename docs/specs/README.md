@@ -205,6 +205,7 @@
 | [lp-stats.md](./lp-stats.md) | LP（開始画面）に、実績などの数字を大きく見せる「数字」を置く（360 度・画像トラッキング） | 確定 |
 | [lp-compare.md](./lp-compare.md) | LP（開始画面）に、境目を動かして 2 枚の写真を見比べる「見比べる写真」を置く（360 度・画像トラッキング） | 確定 |
 | [ar360-tap-sound.md](./ar360-tap-sound.md) | 360 度の体験で、物を押すと音が鳴るようにする | 確定 |
+| [image-formats.md](./image-formats.md) | WebP・AVIF・HEIC の画像も、選ぶ・落とすだけで使えるようにする（360 度・画像トラッキング） | 確定 |
 | [light-photos.md](./light-photos.md) | LP・部品に使う写真を送るとき、自動で軽くする（360 度・画像トラッキング） | 確定 |
 | [chat-wait-note.md](./chat-wait-note.md) | チャットで返答を待つ間に、かかる時間の目安と、離れていてよいことを伝える | 確定 |
 | [ar360-auto-look.md](./ar360-auto-look.md) | 360 度の体験で、しばらく触らないと、景色がゆっくり回って周りを見せる | 確定 |

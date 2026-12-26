@@ -39,7 +39,7 @@ vi.mock('../../lib/api/projects', async (importOriginal) => ({
   addMedia: vi.fn(),
 }));
 
-const NOT_IMAGE = 'JPEG か PNG の画像を選んでください';
+const NOT_IMAGE = 'JPEG・PNG・WebP・AVIF の画像を選んでください';
 const MAX_IMAGE_BYTES = 100 * 1024 * 1024;
 
 // A2UI の描画は QuestionCard のテストで見る。ここでは回答を渡す口だけにする
@@ -2077,6 +2077,7 @@ describe('ChatScreen', () => {
     vi.mocked(fetchProject).mockResolvedValue(started);
     render(<ChatScreen projectId="p1" />);
     const input = await screen.findByLabelText('添付する画像');
+    expect(input).toHaveAttribute('accept', 'image/jpeg,image/png,image/webp,image/avif');
     await userEvent.upload(input, new File(['a'], 'a.gif', { type: 'image/gif' }), {
       applyAccept: false,
     });
