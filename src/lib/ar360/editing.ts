@@ -744,7 +744,9 @@ export function nudgeObject(
   for (const step of [NUDGE, NUDGE * 1.25, NUDGE * 1.5]) {
     const to = { ...from, [axis]: from[axis] + sign * step };
     const distance = Math.hypot(to.x, to.z);
-    if (distance > Math.max(MAX_DISTANCE, reach) || distance < Math.min(MIN_DISTANCE, reach)) break;
+    // 丸めて比べる。端の正面・真横では、横へ動いても距離はほとんど変わらない
+    if (round1(distance) > MAX_DISTANCE && distance > reach) break;
+    if (round1(distance) < MIN_DISTANCE && distance < reach) break;
     const next = placeObjectAt(manual, index, to);
     if ((objectPosition(next, index)[axis] - from[axis]) * sign >= NUDGE / 2) return next;
   }

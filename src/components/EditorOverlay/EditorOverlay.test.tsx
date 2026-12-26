@@ -2357,10 +2357,31 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
         post({ type: 'facing', turn: 0 });
         pick(null);
         expect(pressInFrame(RIGHT).defaultPrevented).toBe(false);
+        await userEvent.click(screen.getByRole('button', { name: '背景' }));
+        expect(pressInFrame(RIGHT).defaultPrevented).toBe(false);
         await userEvent.click(screen.getByRole('button', { name: '体験の視点' }));
         pick(1);
         expect(pressInFrame(RIGHT).defaultPrevented).toBe(false);
         expectUntouched();
+      });
+
+      it('画像トラッキングの 3D・LP では働かない（R5）', () => {
+        for (const options of [{ config: itConfig }, { target: 'lp' as const }]) {
+          stubMatchMedia(true);
+          const { unmount } = setup({ target: 'scene', config: front, ...options });
+          pick(1);
+          expect(pressInFrame(RIGHT).defaultPrevented).toBe(false);
+          expectUntouched();
+          unmount();
+        }
+      });
+
+      it('並べ方が型でも、続けて動かした分は 1 回で型に戻る（R4・R7）', () => {
+        open({ config: { ...editConfig, layout: { type: 'ring', distance: 4 } } });
+        for (let i = 0; i < 3; i += 1) pressInFrame(RIGHT);
+        pressInFrame(CTRL_Z);
+        expectUntouched();
+        expect(screen.getByRole('button', { name: 'やり直す' })).toBeEnabled();
       });
 
       it('捨てるかを確かめている間は動かさない（R5）', async () => {

@@ -184,7 +184,7 @@ describe('矢印キー（editor-arrow-keys.md）', () => {
       null,
     ]);
     const shift = { shiftKey: true };
-    expect(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'a'].map((k) => key(k, shift))).toEqual([
+    expect(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].map((k) => key(k, shift))).toEqual([
       'raise',
       'lower',
       null,

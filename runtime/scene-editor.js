@@ -356,6 +356,16 @@ window.addEventListener('pointerup', (e) => {
   }
 });
 
+// タッチやペンの操作を OS に取り消されると pointerup が来ない。掴んだままにせず、いまの場所で離したことにする
+window.addEventListener('pointercancel', () => {
+  if (gizmo.dragging) gizmo.pointerUp(null);
+  if (press === null) return;
+  const { index, moved } = press;
+  press = null;
+  orbit.enabled = true;
+  if (index !== null && moved) sendTransform(index);
+});
+
 function highlight() {
   items.forEach((o, i) => {
     o.mat.emissiveIntensity = emissiveOf(i);
@@ -366,7 +376,8 @@ function highlight() {
 const KEYS = { w: 'translate', e: 'rotate', r: 'scale' };
 window.addEventListener('keydown', (e) => {
   const mode = KEYS[e.key.toLowerCase()];
-  if (mode === undefined || e.metaKey || e.ctrlKey || e.altKey) return;
+  // ギズモで掴んでいる間に替えると、掴んだときの値を別の操作の始まりとみなして、向きや大きさが崩れる
+  if (mode === undefined || gizmo.dragging || e.metaKey || e.ctrlKey || e.altKey) return;
   state.mode = mode;
   attachGizmo();
   tell({ type: 'mode', mode });

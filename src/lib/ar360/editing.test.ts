@@ -891,6 +891,23 @@ describe('nudgeObject（editor-arrow-keys.md の R1・R3・R4）', () => {
     expect(nudgeObject(corner, 0, 'x', 1)).toBe(corner);
     expect(nudgeObject(corner, 0, 'z', -1)).toBe(corner);
     expect(position(nudgeObject(corner, 0, 'x', -1))).toEqual({ x: 6.6, y: 0, z: -18.9 });
+    // 正面の端では、横へは動ける
+    expect(position(nudgeObject(at(0, 0, -20), 0, 'x', 1))).toEqual({ x: 0.1, y: 0, z: -20 });
+  });
+
+  it('端の近くで押し続けても、円に沿って滑り続けない（R4）', () => {
+    const slides: number[] = [];
+    for (let degree = 0; degree < 360; degree += 3) {
+      const rad = (degree * Math.PI) / 180;
+      for (const axis of ['x', 'z'] as const) {
+        const other = axis === 'x' ? 'z' : 'x';
+        let config = at(Math.sin(rad) * 20, 0, Math.cos(rad) * 20);
+        const start = position(config);
+        for (let i = 0; i < 40; i += 1) config = nudgeObject(config, 0, axis, 1);
+        slides.push(Math.abs(position(config)[other] - start[other]));
+      }
+    }
+    expect(Math.max(...slides)).toBeLessThan(0.25);
   });
 
   it('高さだけを動かすときは、方角と距離を変えない（R3）', () => {
@@ -909,22 +926,29 @@ describe('nudgeObject（editor-arrow-keys.md の R1・R3・R4）', () => {
     let drift = 0;
     for (let x = -13; x <= 13; x += 2.6) {
       for (let z = -13; z <= 13; z += 2.6) {
-        for (const sign of [1, -1]) {
+        for (const [axis, sign] of [
+          ['x', 1],
+          ['x', -1],
+          ['z', 1],
+          ['z', -1],
+        ] as const) {
+          const other = axis === 'x' ? 'z' : 'x';
           let config = at(x, 0, z);
           const start = position(config);
           for (let i = 0; i < 12; i += 1) {
             const before = position(config);
-            config = nudgeObject(config, 0, 'x', sign);
+            config = nudgeObject(config, 0, axis, sign);
             const after = position(config);
-            const near = Math.hypot(before.x + sign * 0.2, before.z) <= 1.2;
-            if (!near && (after.x - before.x) * sign < 0.05) stops.push(JSON.stringify(before));
-            if (!near) drift = Math.max(drift, Math.abs(after.z - start.z));
+            const near = Math.hypot(before[axis] + sign * 0.2, before[other]) <= 1.2;
+            if (!near && (after[axis] - before[axis]) * sign < 0.05)
+              stops.push(JSON.stringify(before));
+            if (!near) drift = Math.max(drift, Math.abs(after[other] - start[other]));
           }
         }
       }
     }
     expect(stops).toEqual([]);
-    expect(drift).toBeLessThan(0.25);
+    expect(drift).toBeLessThan(0.15);
   });
 
   it('並べ方が型なら「個別に指定」になり、ほかの物は動かない', () => {
