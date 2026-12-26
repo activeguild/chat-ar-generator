@@ -361,7 +361,40 @@ describe('画像トラッキング（editor-part-season-sets.md）', () => {
         },
       }),
     ).toBeNull();
+    expect(
+      seasonOf({
+        ...sakura,
+        features: {
+          ...features,
+          ambient: { type: 'petals', colors: ['#000000'], amount: 'normal' },
+        },
+      }),
+    ).toBeNull();
+    expect(
+      seasonOf({
+        ...sakura,
+        features: {
+          ...features,
+          ambient: { type: 'petals', colors: ['#FFB7C5', '#FFD9E2'], amount: 'many' },
+        },
+      }),
+    ).toBeNull();
     // 季節で変わらない物を直しても外れない
     expect(seasonOf({ ...sakura, features: { ...features, fireworks: false } })).toBe('sakura');
+  });
+
+  it('周囲の演出・タップの演出の打ちかけの色も、どのセットでも誤りの無い色になる', () => {
+    const typing = {
+      ...before,
+      features: {
+        ...before.features,
+        ambient: { type: 'snow', colors: ['#FF'], amount: 'normal' },
+        tap: { type: 'confetti', colors: ['#FF'] },
+      },
+    } satisfies ImageTrackingConfig;
+    expect(parseImageTrackingConfig(typing)).toMatchObject({ ok: false });
+    for (const s of SEASONS) {
+      expect(parseImageTrackingConfig(applySeason(typing, s))).toMatchObject({ ok: true });
+    }
   });
 });

@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { editConfig } from '../../../test/editConfig';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import type { ArConfig } from '../../lib/ar/config';
+import { SEASONS } from '../../lib/ar360/seasons';
 import { SeasonPicker } from './SeasonPicker';
 
 const onChange = vi.fn();
@@ -143,8 +144,15 @@ describe('SeasonPicker（画像トラッキング。editor-part-season-sets.md�
       'rgb(255, 126, 182)',
     ]);
     expect(
-      screen.getByText(/部品の場所・文字・文字の色と、かざす画像は変わりません/),
+      screen.getByText(
+        '周囲の演出・環境音と、3D の形・タップの演出の色が、まとめて変わります。部品の場所・文字、文字・カード・リンクのボタンの色、花火と、かざす画像は変わりません。見本の絵は、周囲の演出の例です。ハロウィンのきらめきは、暗い画像の上で映えます。LP の見た目は、「LP を編集」の「見た目のセット」で同じ季節を選べます',
+      ),
     ).toBeInTheDocument();
+    // 光を足して描く演出は明るい画像の上で見えない。セットが増えたら、上の文に名前を足す
+    const glowing = SEASONS.filter(({ ambient }) =>
+      ['sparkle', 'fireflies', 'shootingStars'].includes(ambient.type),
+    );
+    expect(glowing.map((s) => s.name)).toEqual(['ハロウィン']);
     expect(screen.queryByText(/景色・周囲の演出/)).toBeNull();
   });
 
