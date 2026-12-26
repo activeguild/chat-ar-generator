@@ -63,7 +63,7 @@ describe('LP の動きのページ（R1・R2・R3・R5）', () => {
     }
   });
 
-  it('どの種類の部品にも順番を付け、元の属性は残す。よくある質問・開催概要・流れ・写真の並び・紹介の一覧・数字・見比べる写真・お客様の声の中の組には付けない', () => {
+  it('どの種類の部品にも順番を付け、元の属性は残す。よくある質問・開催概要・流れ・写真の並び・紹介の一覧・数字・見比べる写真・お客様の声・ロゴの並びの中の組には付けない', () => {
     const all: Lp['blocks'] = [
       { type: 'logo', file: 'image-2.png', alt: 'ロゴ' },
       { type: 'heading', text: '夜の森', size: 'large' },
@@ -105,6 +105,12 @@ describe('LP の動きのページ（R1・R2・R3・R5）', () => {
         caption: '駅前',
       },
       { type: 'voices', voices: [{ text: '楽しい', by: '来場者' }] },
+      {
+        type: 'logos',
+        title: '協賛',
+        logos: ['image-1.jpg', 'image-2.png'].map((file) => ({ file, name: '' })),
+        plate: true,
+      },
     ];
     const render = (entrance: Lp['entrance']) =>
       new DOMParser().parseFromString(
@@ -133,8 +139,9 @@ describe('LP の動きのページ（R1・R2・R3・R5）', () => {
       '15',
       '16',
       '17',
+      '18',
     ]);
-    expect(doc.querySelectorAll('[data-lp-enter]')).toHaveLength(18);
+    expect(doc.querySelectorAll('[data-lp-enter]')).toHaveLength(19);
     for (const el of parts(doc)) {
       el.removeAttribute('data-lp-enter');
       el.removeAttribute('style');
