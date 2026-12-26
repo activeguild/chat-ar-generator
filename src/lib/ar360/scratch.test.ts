@@ -53,10 +53,9 @@ beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as never);
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(() => size.width);
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => size.height);
-  vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue({
-    left: 30,
-    top: 200,
-  } as DOMRect);
+  vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockImplementation(
+    () => ({ left: 30, top: 200, ...size }) as DOMRect,
+  );
   // jsdom には無い
   HTMLCanvasElement.prototype.setPointerCapture = vi.fn();
   vi.stubGlobal('devicePixelRatio', 2);
@@ -179,6 +178,49 @@ describe('startScratch（コードを隠す銀色の面。同）', () => {
     point('pointercancel', 10, 10);
     point('pointermove', 90, 10);
     expect(context.stroke).toHaveBeenCalledTimes(1);
+  });
+
+  it('こすっている途中に 2 本目の指が触れて離れても、1 本目の続きが消える（R3）', () => {
+    startScratch(resized).fit();
+    point('pointerdown', 10, 10);
+    for (const type of ['pointerdown', 'pointerup', 'pointercancel']) {
+      point(type, 200, 60, { isPrimary: false, pointerId: 2 });
+    }
+    point('pointermove', 90, 10);
+    expect(context.moveTo).toHaveBeenLastCalledWith(10, 10);
+    expect(context.lineTo).toHaveBeenLastCalledWith(90, 10);
+  });
+
+  it('カードが広がる動きの途中でも、指の下を消す（R3）', () => {
+    startScratch(resized).fit();
+    vi.mocked(HTMLCanvasElement.prototype.getBoundingClientRect).mockReturnValue({
+      left: 30,
+      top: 200,
+      width: 130,
+      height: 36,
+    } as DOMRect);
+    point('pointerdown', 65, 18);
+    expect(context.lineTo).toHaveBeenLastCalledWith(130, 36);
+  });
+
+  it('こすっている途中で大きさが変わったら、新しい面に前の位置からの線を引かない（R8）', () => {
+    startScratch(resized).fit();
+    point('pointerdown', 10, 10);
+    size = { width: 300, height: 72 };
+    observed?.();
+    const strokes = context.stroke.mock.calls.length;
+    point('pointermove', 200, 60);
+    expect(context.stroke).toHaveBeenCalledTimes(strokes);
+  });
+
+  it('ちょうど半分で全部出し、その手前では残す（R4）', () => {
+    // 高さ 48 は 8px ずつの 6 段。y=12 の帯は上の 3 段
+    size = { width: 80, height: 48 };
+    startScratch(resized).fit();
+    swipe(12, 0, 60);
+    expect(isCovered()).toBe(true);
+    swipe(12, 60, 80);
+    expect(isCovered()).toBe(false);
   });
 
   it('「こすらずに見る」で全部見え、そのボタンのフォーカスは「コピー」へ移る（R5）', () => {

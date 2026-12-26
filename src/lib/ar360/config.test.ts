@@ -1159,7 +1159,6 @@ describe('クリアのカードのコード（find-game-clear-code.md）', () =>
     } as Ar360Config;
     for (const [previous, next] of [
       [withScratch(true), withScratch(false)],
-      [withScratch(true), withScratch(undefined, '')],
       [withScratch(true), none],
       [none, withScratch()],
       [withScratch(), withScratch()],
@@ -1168,6 +1167,16 @@ describe('クリアのカードのコード（find-game-clear-code.md）', () =>
       expect(keptNotice(previous, next)).toBe('');
     }
     expect(keptNotice(withScratch(false), withScratch())).toBe('');
+  });
+
+  it('コードが空のままでも前の値を残し、効かない間は伝えない（同 R10）', () => {
+    const early = withScratch(true, '');
+    expect(keepOmitted(early, withCode())).toEqual(early);
+    expect(keptNotice(early, withCode())).toBe('');
+    // コードを消したとき。後でコードを書けば、また面が出る
+    expect(keepOmitted(withScratch(true), withCode(''))).toEqual(early);
+    expect(keptNotice(withScratch(true), withCode(''))).toBe('');
+    expect(keptNotice(early, withCode('HARU'))).toBe(SCRATCH_KEPT);
   });
 
   it('こすって出さない設定は、無いのと同じとみなす（同 R10）', () => {

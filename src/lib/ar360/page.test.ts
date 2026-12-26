@@ -933,9 +933,11 @@ describe('renderAr360Page のクリアのメッセージ（R27）', () => {
     expect(cover?.getAttribute('aria-hidden')).toBe('true');
     expect(cover?.previousElementSibling?.className).toBe('done-code');
     expect(cover?.previousElementSibling?.querySelector('#doneCopy')).not.toBeNull();
-    const reveal = doc.querySelector('.done-body > .done-scratch + #doneReveal');
+    const reveal = doc.querySelector('.done-body > .done-scratch > .done-cover-area + #doneReveal');
     expect(reveal?.textContent).toBe('こすらずに見る');
     expect(reveal?.getAttribute('type')).toBe('button');
+    // 横向きの並びでは最後の子の下に余りを置くので、消えるボタンを最後の子にしない
+    expect(doc.querySelector('.done-body')?.lastElementChild?.className).toBe('done-scratch');
   });
 
   it.each([

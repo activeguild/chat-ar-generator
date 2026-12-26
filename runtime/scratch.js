@@ -105,9 +105,10 @@ export function startScratch(resized) {
     rub = createScratchGrid(width, height);
   }
   function rubTo(e) {
-    const { left, top } = canvas.getBoundingClientRect();
-    const x = e.clientX - left;
-    const y = e.clientY - top;
+    // カードは小さい所から広がって出るので、その途中は見えている大きさが違う
+    const { left, top, width, height } = canvas.getBoundingClientRect();
+    const x = ((e.clientX - left) * canvas.offsetWidth) / width;
+    const y = ((e.clientY - top) * canvas.offsetHeight) / height;
     const from = finger ?? { x, y };
     finger = { id: e.pointerId, x, y };
     ctx.beginPath();
@@ -125,14 +126,15 @@ export function startScratch(resized) {
     if (!covered || !e.isPrimary || e.button !== 0) return;
     // マウスでなぞったときに、カードの文を選ばせない
     e.preventDefault();
+    finger = null;
     canvas.setPointerCapture(e.pointerId);
     rubTo(e);
   });
   canvas.addEventListener('pointermove', (e) => {
     if (finger?.id === e.pointerId) rubTo(e);
   });
-  const release = () => {
-    finger = null;
+  const release = (e) => {
+    if (finger?.id === e.pointerId) finger = null;
   };
   canvas.addEventListener('pointerup', release);
   canvas.addEventListener('pointercancel', release);

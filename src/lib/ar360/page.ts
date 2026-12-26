@@ -266,7 +266,7 @@ function doneView(config: Ar360Config): string {
   // こすって出すときは、枠の全体に面を重ねる（runtime/scratch.js が敷く）
   const code =
     codeBox && completion.codeScratch
-      ? `\n  <div class="done-scratch">${codeBox}<canvas id="doneCover" aria-hidden="true"></canvas></div>\n  <button class="btn btn-text" id="doneReveal" type="button">こすらずに見る</button>`
+      ? `\n  <div class="done-scratch"><div class="done-cover-area">${codeBox}<canvas id="doneCover" aria-hidden="true"></canvas></div><button class="btn btn-text" id="doneReveal" type="button">こすらずに見る</button></div>`
       : codeBox && `\n  ${codeBox}`;
   const photo = showsPhoto(config.ui.photo)
     ? '\n  <button class="btn btn-main" id="donePhoto" type="button"><i class="icon icon-shoot" aria-hidden="true"></i><span>記念写真を撮る</span></button>'
