@@ -1704,6 +1704,59 @@ body:not(.by-pointer) .lp-share button:focus-visible {
 .lp-voices span::before {
   content: "— ";
 }
+/* ロゴの並び（docs/specs/lp-logos.md）。切らずに、同じ大きさの枠に全体を収める */
+.lp-logos {
+  align-self: stretch;
+  margin: 0 0 0.9em;
+  color: var(--lp-text);
+}
+.intro #go + .lp-logos {
+  margin-top: 0.9em;
+}
+.lp-logos figcaption {
+  margin-bottom: 8px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.lp-logos ul {
+  --lp-logo-width: calc((100% - 10px) / 2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* 最後の行が埋まらないときは、文字の揃えに合わせて寄せる */
+.lp-align-center .lp-logos ul {
+  justify-content: center;
+}
+.lp-logos li {
+  position: relative;
+  box-sizing: border-box;
+  /* 割り切れない幅の丸めで、次の行へ落とさない */
+  width: calc(var(--lp-logo-width) - 0.1px);
+  aspect-ratio: 2;
+}
+.lp-logos-plate li {
+  border-radius: 12px;
+  background: #fff;
+}
+.lp-logos img {
+  position: absolute;
+  top: 10px;
+  left: 14px;
+  width: calc(100% - 28px);
+  height: calc(100% - 20px);
+  object-fit: contain;
+}
+@media (min-width: 480px) {
+  .lp-logos:not(.lp-logos-pairs) ul {
+    --lp-logo-width: calc((100% - 20px) / 3);
+  }
+}
 /* 流れ（docs/specs/lp-steps.md）。揃えが中央でも、番号と文を縦にそろえて読めるよう左に揃える */
 .lp-steps {
   align-self: stretch;

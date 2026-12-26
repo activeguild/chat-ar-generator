@@ -56,6 +56,7 @@ export const BLOCK_NAMES: Record<LpBlock['type'], string> = {
   stats: '数字',
   compare: '見比べる写真',
   voices: 'お客様の声',
+  logos: 'ロゴの並び',
 };
 
 const PARTS = LP_PART_TYPES.map((value) => ({
@@ -82,6 +83,9 @@ export function blockSummary(block: LpBlock): string {
   if (block.type === 'voices') return `${name}: ${(block.voices[0] as { text: string }).text}`;
   if (block.type === 'countdown') return `${name}: ${block.label}`;
   if (block.type === 'photos') return `${name}: ${block.photos.length} 枚`;
+  if (block.type === 'logos') {
+    return `${name}: ${block.title.trim() === '' ? `${block.logos.length} 個` : block.title}`;
+  }
   if (block.type === 'compare') {
     const labels = [block.beforeLabel, block.afterLabel].filter((label) => label.trim() !== '');
     return labels.length === 0 ? name : `${name}: ${labels.join('・')}`;
@@ -108,7 +112,7 @@ export function LpLayers({
     onChange(next);
     onSelect(next.lp.blocks.indexOf(made));
   };
-  // 画像・ロゴ・写真の並び・見比べる写真は LP に使える画像が無いと作れない（その場でアップロードして足す）
+  // 画像・ロゴ・写真の並び・見比べる写真・ロゴの並びは LP に使える画像が無いと作れない（その場でアップロードして足す）
   const addable = newBlock(newType, uploads);
 
   const move = (from: number, to: number) => {

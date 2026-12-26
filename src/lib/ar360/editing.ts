@@ -6,6 +6,7 @@ import {
   HEX_COLOR,
   type Lp,
   type LpBlock,
+  MIN_LOGOS,
   MIN_PHOTOS,
   OBJECT_SCALE,
 } from './config';
@@ -204,6 +205,15 @@ export function photosBlock(files: string[]): LpBlock {
   return { type: 'photos', photos };
 }
 
+/** ロゴの並びの始まりの形。足りない分は、最後の画像をもう一度置く（後で選び直せる） */
+export function logosBlock(files: string[]): LpBlock {
+  const logos = Array.from({ length: MIN_LOGOS }, (_, i) => ({
+    file: (files[i] ?? files.at(-1)) as string,
+    name: '',
+  }));
+  return { type: 'logos', title: '協賛', logos, plate: true };
+}
+
 /** 見比べる写真の始まりの形。1 枚しか無ければ同じ画像を 2 回置く（後で選び直せる） */
 export function compareBlock(files: string[]): LpBlock {
   return {
@@ -217,7 +227,7 @@ export function compareBlock(files: string[]): LpBlock {
   };
 }
 
-/** 新しい部品。画像・ロゴ・写真の並び・見比べる写真は LP の上限に収まる最新のアップロードで作り、無ければ null */
+/** 新しい部品。画像・ロゴ・写真の並び・見比べる写真・ロゴの並びは LP の上限に収まる最新のアップロードで作り、無ければ null */
 export function newBlock(type: NewBlockType, uploads: UploadedImage[]): LpBlock | null {
   switch (type) {
     case 'heading':
@@ -277,13 +287,15 @@ export function newBlock(type: NewBlockType, uploads: UploadedImage[]): LpBlock 
         done: '開催中です',
       };
     case 'compare':
+    case 'logos':
     case 'photos': {
       const files = uploads
         .filter((u) => withinLimits(u, LP_IMAGE_LIMITS))
         .slice(-MIN_PHOTOS)
         .map((u) => u.file);
       if (files.length === 0) return null;
-      return type === 'photos' ? photosBlock(files) : compareBlock(files);
+      if (type === 'photos') return photosBlock(files);
+      return type === 'logos' ? logosBlock(files) : compareBlock(files);
     }
     case 'image':
     case 'logo': {
