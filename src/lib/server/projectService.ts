@@ -1,7 +1,8 @@
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { type ArConfig, isImageTracking, parseArConfig } from '../ar/config';
-import { type ExampleId, exampleConfig } from '../ar360/examples';
+import { type AnyExampleId, isImageExample } from '../ar/examples';
+import { exampleConfig } from '../ar360/examples';
 import {
   cardPurpose,
   IMAGE_MESSAGES,
@@ -24,6 +25,7 @@ import { imageInfo } from '../images/imageInfo';
 import { jpegOrientation, orientedSize } from '../images/jpegOrientation';
 import { targetUpload } from '../imageTracking/assets';
 import { linkUrls } from '../imageTracking/config';
+import { exampleTargetFile, imageExample } from '../imageTracking/examples';
 import { makeTargetInWorker } from '../imageTracking/makeTargetInWorker';
 import { publishImageTracking } from '../imageTracking/publish';
 import { fitsTarget, guideFile, luminanceFile } from '../imageTracking/target';
@@ -90,6 +92,8 @@ export type ServiceOptions = {
   scenesDir: string;
   /** 画像トラッキングのエンジン（xr.js / xr-tracking.js）のあるフォルダ */
   engineDir: string;
+  /** 画像トラッキングの例の、見本のかざす画像のあるフォルダ */
+  examplesDir: string;
   /** API の経路で Claude に依頼する */
   createMessage: AgentDeps['createMessage'];
   /** Claude Code の経路で使う Agent SDK */
@@ -293,11 +297,13 @@ export function createProjectService(options: ServiceOptions) {
     bubble: string,
     seed: Partial<Pick<ProjectRecord, 'uploads' | 'media' | 'typedTexts'>> & {
       assetsFrom?: string;
+      /** かざす画像にする見本の、examplesDir の中の名前 */
+      sampleTarget?: string;
       /** 吹き出しの次に出す知らせ */
       notice?: string | undefined;
     } = {},
   ): Promise<ProjectRecord> {
-    const { assetsFrom, notice, ...fields } = seed;
+    const { assetsFrom, sampleTarget, notice, ...fields } = seed;
     return store.create(options.backend, async (empty) => {
       const begun: ProjectRecord = {
         ...empty,
@@ -308,6 +314,14 @@ export function createProjectService(options: ServiceOptions) {
         timeline: [{ kind: 'user', text: bubble }],
       };
       if (assetsFrom !== undefined) await store.copyAssets(assetsFrom, empty.id);
+      if (sampleTarget !== undefined) {
+        const saved = await saveTarget(
+          empty,
+          await readFile(join(options.examplesDir, sampleTarget)),
+        );
+        if (!saved.ok) throw new Error(`見本のかざす画像 ${sampleTarget} を使えません`);
+        begun.uploads = saved.value.uploads.map((image) => ({ ...image, sample: true }));
+      }
       await publisher(empty.id, begun.uploads)(config);
       if (notice === undefined) return begun;
       // 前の内容の一覧には、知らせではなく吹き出しの文を出すので、版の記録は知らせを足す前に作る
@@ -353,10 +367,12 @@ export function createProjectService(options: ServiceOptions) {
 
   return {
     /** 例（example）を渡すと、Claude を呼ばずにその設定で書き出した状態から始める */
-    async create(example?: ExampleId): Promise<ProjectView> {
+    async create(example?: AnyExampleId): Promise<ProjectView> {
       if (example === undefined) return toView(await store.create(options.backend));
-      const config = exampleConfig(example);
-      return toView(await createPublished(config, config.title, exampleBubble(config.title)));
+      const image = isImageExample(example);
+      const config = image ? imageExample(example).config : exampleConfig(example);
+      const seed = image ? { sampleTarget: exampleTargetFile(example) } : {};
+      return toView(await createPublished(config, config.title, exampleBubble(config.title), seed));
     },
 
     /** 作りたいもの（idea）を書いた文から始める。書き出しはせず、Claude には開始の依頼で伝える */
@@ -603,4 +619,5 @@ export const defaultPaths = (cwd: string) => ({
   scenesDir: join(cwd, 'assets', 'scenes'),
   // エンジンは非公開のリポジトリにあり CI から取れないので、必要な 2 ファイルとライセンス表記だけを同梱している（vendor/8thwall/README.md）
   engineDir: join(cwd, 'vendor', '8thwall'),
+  examplesDir: join(cwd, 'assets', 'examples'),
 });

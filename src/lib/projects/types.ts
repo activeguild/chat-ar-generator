@@ -66,6 +66,8 @@ export type UploadedImage = {
   preview?: true;
   /** 会話で送った画像から読み取った主な色（docs/specs/image-colors.md） */
   colors?: ImageColors;
+  /** 例に付いていた見本のかざす画像（docs/specs/start-from-image-example.md）。ユーザーの物ではない */
+  sample?: true;
 };
 
 /** アップロードした動画・声。file は `video-<番号>.mp4` / `audio-<番号>.mp3`、seconds は長さ（秒） */
