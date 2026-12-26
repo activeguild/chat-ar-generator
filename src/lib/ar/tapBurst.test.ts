@@ -53,6 +53,15 @@ function pieces({ object }: Burst): Piece[] {
   }).filter((p) => p.size > 1e-6);
 }
 
+/** 先頭の粒の向き */
+function rotationOf({ object }: Burst) {
+  const matrix = new THREE.Matrix4();
+  object.getMatrixAt(0, matrix);
+  const rotation = new THREE.Quaternion();
+  matrix.decompose(new THREE.Vector3(), rotation, new THREE.Vector3());
+  return rotation;
+}
+
 function run(burst: Burst, seconds: number, viewer = from(5)) {
   for (let t = 0; t < seconds - 1e-9; t += 0.05) burst.update(0.05, facing, viewer);
 }
@@ -67,7 +76,9 @@ describe('createTapBurst（押したときの演出。ar360-tap-burst.md）', ()
     ['hearts', 2],
     ['stars', 2],
     ['sparkle', 2],
+    ['notes', 2],
     ['confetti', 0],
+    ['petals', 0],
   ])('%s は、奥行きを書かないなら周囲の演出のホタル（描く順 1）の後に描く', (type, order) => {
     expect(make(type).object.renderOrder).toBe(order);
   });
@@ -76,7 +87,7 @@ describe('createTapBurst（押したときの演出。ar360-tap-burst.md）', ()
     expect(createTapBurst(THREE, type, [RED])).toBeNull();
   });
 
-  it.each(['confetti', 'sparkle', 'hearts', 'stars'])(
+  it.each(['confetti', 'sparkle', 'hearts', 'stars', 'petals', 'notes'])(
     '%s は、押すまで何も出ず、押した物の周りに弾けて 2 秒以内に消える。もう一度押すとまた出る（R2）',
     (type) => {
       const burst = make(type);
@@ -137,7 +148,7 @@ describe('createTapBurst（押したときの演出。ar360-tap-burst.md）', ()
     );
   });
 
-  it.each(['sparkle', 'hearts', 'stars'])(
+  it.each(['sparkle', 'hearts', 'stars', 'notes'])(
     '%s は、押した物の色と、その少し明るい色だけにする（R4）',
     (type) => {
       const burst = make(type);
@@ -178,17 +189,18 @@ describe('createTapBurst（押したときの演出。ar360-tap-burst.md）', ()
 
   it.each([
     { distance: 1, size: 1, above: 0 },
+    { distance: 1, size: 1, above: 0, kind: 'notes', wide: 0.26 },
     { distance: 1.5, size: 1, above: 0 },
     { distance: 1, size: 0.2, above: 0 },
     { distance: 3, size: 3, above: 0 },
     // 頭の上の大きい物。落ちてくる粒が目の前を通る
     { distance: 0.2, size: 3, above: 2.5 },
   ])(
-    '近い物（$distance m・大きさ $size / 高さ $above m）から出ても、粒が目の前まで来て画面をふさがない（R5）',
-    ({ distance, size, above }) => {
+    '近い物（$distance m・大きさ $size / 高さ $above m）から出ても、粒が目の前まで来て画面をふさがない（R5。$kind）',
+    ({ distance, size, above, kind = 'hearts', wide = 0.24 }) => {
       const viewer = from(distance, 0, -above);
       // 落ちる速さは紙吹雪が一番速い
-      const [type, width] = above ? ['confetti', 0.15] : ['hearts', 0.24];
+      const [type, width] = above ? ['confetti', 0.15] : [kind, wide];
       let widest = 0;
       for (let k = 0; k < 120; k++) {
         const burst = make(type as string);
@@ -222,7 +234,7 @@ describe('createTapBurst（押したときの演出。ar360-tap-burst.md）', ()
     expect(sizeFrom(from(5))).toBeCloseTo(first.size, 5);
   });
 
-  it.each(['sparkle', 'hearts', 'stars'])(
+  it.each(['sparkle', 'hearts', 'stars', 'notes'])(
     '%s は、見る人から遠い粒から順に描く。色は粒に付いたまま変わらない',
     (type) => {
       const burst = make(type);
@@ -244,15 +256,37 @@ describe('createTapBurst（押したときの演出。ar360-tap-burst.md）', ()
     },
   );
 
-  it('ハート・星は、見る人に正対させる', () => {
+  it.each(['hearts', 'notes'])('%s は、見る人に正対させる', (type) => {
     const turned = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 1);
-    const burst = make('hearts');
+    const burst = make(type);
     burst.burst(at(0), RED, 1, from(5));
     burst.update(0.05, turned, from(5));
-    const matrix = new THREE.Matrix4();
-    burst.object.getMatrixAt(0, matrix);
-    const rotation = new THREE.Quaternion();
-    matrix.decompose(new THREE.Vector3(), rotation, new THREE.Vector3());
-    expect(rotation.angleTo(turned)).toBeCloseTo(0, 4);
+    expect(rotationOf(burst).angleTo(turned)).toBeCloseTo(0, 4);
+  });
+
+  it('桜の花びらは、押した物・置いた物の色に関わらず、桜色の 3 色だけにする（ar360-tap-petals-notes.md の R3）', () => {
+    const burst = make('petals', [BLUE]);
+    burst.burst(at(0), BLUE, 1, from(5));
+    run(burst, 0.05);
+    const colors = [...new Set(pieces(burst).map((p) => p.color))];
+    expect(colors.toSorted()).toEqual(['#ff8fab', '#ffb7c5', '#ffd9e2']);
+  });
+
+  it('桜の花びらは、回りながら、紙吹雪よりゆっくり落ちる。音符はほとんど落ちない（ar360-tap-petals-notes.md の R3・R4）', () => {
+    const fall = (type: string) => {
+      const burst = make(type);
+      burst.burst(at(0), RED, 1, from(5));
+      run(burst, 0.4);
+      const height = () => pieces(burst).reduce((sum, p) => sum + p.y, 0) / PER_BURST;
+      const [high, before] = [height(), rotationOf(burst)];
+      run(burst, 0.6);
+      return { down: high - height(), turned: rotationOf(burst).angleTo(before) };
+    };
+    const [petals, confetti, notes] = [fall('petals'), fall('confetti'), fall('notes')];
+    expect(petals.down).toBeGreaterThan(0.05);
+    expect(petals.down).toBeLessThan(confetti.down * 0.7);
+    expect(petals.turned).toBeGreaterThan(0.3);
+    // 音符はほとんど落ちない（同 R4）
+    expect(Math.abs(notes.down)).toBeLessThan(confetti.down * 0.2);
   });
 });

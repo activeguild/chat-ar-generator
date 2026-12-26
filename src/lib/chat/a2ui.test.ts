@@ -1165,6 +1165,7 @@ describe('sampleAnswerNote', () => {
     expect(sampleAnswerNote([], ['tapburst-hearts', 'any'])).toBe(
       '\n（選んだ見本の features.tap: hearts。ユーザーはこの見本が動くのを見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の色・粒の量・速さは例なので、物の形・色・場所は変えない。押したときの音（features.tapSound）は、会話で頼まれた・同意された変更のほかは変えない。features.tap の値はユーザーに見せない）',
     );
+    expect(sampleAnswerNote([], ['tapburst-petals'])).toContain('features.tap: petals。');
     // 画像トラッキングでは、粒の色を必ず書く
     expect(sampleAnswerNote([], ['tapfall-stars'])).toContain('features.tap.type: stars。');
     expect(sampleAnswerNote([], ['tapfall-stars'])).toContain(

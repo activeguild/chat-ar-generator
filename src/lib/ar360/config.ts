@@ -522,8 +522,16 @@ export const PHOTO_FRAMES = [
   'balloons',
 ] as const;
 
-/** オブジェクトを押したときに弾ける粒（docs/specs/ar360-tap-burst.md） */
-export const TAP_BURSTS = ['none', 'confetti', 'sparkle', 'hearts', 'stars'] as const;
+/** オブジェクトを押したときに弾ける粒（docs/specs/ar360-tap-burst.md・ar360-tap-petals-notes.md） */
+export const TAP_BURSTS = [
+  'none',
+  'confetti',
+  'sparkle',
+  'hearts',
+  'stars',
+  'petals',
+  'notes',
+] as const;
 
 /** 体験を始めたときの、オブジェクトの登場のしかた（docs/specs/ar360-entrance-style.md） */
 export const ENTRANCES = ['pop', 'drop', 'rise', 'spin', 'none'] as const;

@@ -68,6 +68,7 @@
 | [cake-shape.md](./cake-shape.md) | オブジェクトの形に、ケーキを足す（360 度・画像トラッキング） | 確定 |
 | [ar360-entrance-style.md](./ar360-entrance-style.md) | 360 度のオブジェクトの登場のしかた（降ってくる・浮き上がるなど）を選べるようにする | 確定 |
 | [ar360-tap-burst.md](./ar360-tap-burst.md) | 360 度のオブジェクトを押したときに、紙吹雪やハートを弾けさせる | 確定 |
+| [ar360-tap-petals-notes.md](./ar360-tap-petals-notes.md) | 360 度の物を押したときに、桜の花びらや音符も弾けさせられるようにする | 確定 |
 | [sea-background.md](./sea-background.md) | 自動生成の背景の地面を、海にする | 廃止 |
 | [city-background.md](./city-background.md) | 自動生成の背景の山並みを、街並みにする | 廃止 |
 | [ar-keep-screen-awake.md](./ar-keep-screen-awake.md) | AR の体験中は、スマホの画面を暗くしない・ロックしない（360 度・画像トラッキング） | 確定 |

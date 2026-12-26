@@ -66,7 +66,9 @@ describe('TapPicker（editor-tap-picker.md）', () => {
     ]);
     expect(samples().getByRole('button', { pressed: true })).toHaveTextContent('出さない');
     expect(
-      screen.getByText('見本の色と粒の量は例です。本物の粒の色は、置いた物の色から決まります'),
+      screen.getByText(
+        '見本の色と粒の量は例です。桜の花びらはいつも桜色、ほかの粒は置いた物の色から決まります',
+      ),
     ).toBeInTheDocument();
     await userEvent.click(toggle(true));
     expect(screen.queryByRole('list')).toBeNull();
