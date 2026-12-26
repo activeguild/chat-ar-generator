@@ -1,6 +1,6 @@
 import QRCode from 'qrcode';
-import { BLACK, cellsAroundLogo, drawQr, loadPicture, paintPng, QUIET_ZONE } from './printPoster';
-import { drawLogo, logoGround, type QrLogo } from './qrLogo';
+import { BLACK, cellsAroundLogo, drawQr, paintPng, QUIET_ZONE } from './printPoster';
+import { drawLogo, type QrLogo } from './qrLogo';
 
 const MAX_URL_LENGTH = 300;
 const MIN_PNG_SIZE = 1200;
@@ -94,26 +94,6 @@ function toSvg(modules: Cells, picture = ''): string {
     picture,
     '</svg>',
   ].join('');
-}
-
-/** 細い文字の色が、縮めて薄まらない大きさ */
-const LOGO_SAMPLE_SIZE = 256;
-
-/** ロゴを読み、下に敷く色を決める。読めないときは reject する */
-export async function loadQrLogo(
-  projectId: string,
-  file: string,
-  buttonColor: string,
-): Promise<QrLogo> {
-  const image = await loadPicture(`/ar/${projectId}/${file}`);
-  const canvas = document.createElement('canvas');
-  canvas.width = LOGO_SAMPLE_SIZE;
-  canvas.height = LOGO_SAMPLE_SIZE;
-  const g = canvas.getContext('2d');
-  if (g === null) throw new Error('キャンバスを使えません');
-  g.drawImage(image, 0, 0, LOGO_SAMPLE_SIZE, LOGO_SAMPLE_SIZE);
-  const { data } = g.getImageData(0, 0, LOGO_SAMPLE_SIZE, LOGO_SAMPLE_SIZE);
-  return { file, image, ground: logoGround(data, buttonColor) };
 }
 
 /** SVG に入れるロゴの絵の、1 マスの px。大きなポスターに拡大しても粗く見えない大きさ */

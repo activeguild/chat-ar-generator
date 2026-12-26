@@ -28,27 +28,13 @@ export function logoHole(size: number, aspect: number): { width: number; height:
   return width > height ? { width: width - 2, height } : { width, height: height - 2 };
 }
 
-/** 白い紙の上で、白と見分けられるとみなす、いちばん暗い成分の値 */
-const SEEN_BELOW = 192;
-/** 透けない所のうち、見分けられる所がこの割合より少ないロゴは、白い紙では見えない */
-const SEEN_SHARE = 0.2;
-/** 白い板に絵や文字が載ったロゴは、見分けられる所が少しでもあればよい（細い文字の黒は、面積では 1% に届かない） */
-const PLATE = { opaque: 0.6, seen: 0.001 };
+/** いちばん暗い成分がこの値以上の色は、白と見分けにくい */
+const PALE = 192;
 
-/** ロゴの下に敷く色。pixels はロゴの RGBA、buttonColor は「#rrggbb」 */
-export function logoGround(pixels: Uint8ClampedArray, buttonColor: string): string {
-  let opaque = 0;
-  let seen = 0;
-  for (let i = 0; i < pixels.length; i += 4) {
-    const [red = 0, green = 0, blue = 0, alpha = 0] = pixels.subarray(i, i + 4);
-    if (alpha < 128) continue;
-    opaque += 1;
-    if (Math.min(red, green, blue) < SEEN_BELOW) seen += 1;
-  }
-  const plate = opaque / (pixels.length / 4) >= PLATE.opaque;
-  if (seen >= opaque * (plate ? PLATE.seen : SEEN_SHARE)) return WHITE;
+/** 白いロゴの下に敷く色。開始ボタンの色（#rrggbb）が白に近ければ、濃い灰色にする */
+export function coloredGround(buttonColor: string): string {
   const parts = [1, 3, 5].map((at) => Number.parseInt(buttonColor.slice(at, at + 2), 16));
-  return Math.min(...parts) < SEEN_BELOW ? buttonColor : DARK_GROUND;
+  return Math.min(...parts) < PALE ? buttonColor : DARK_GROUND;
 }
 
 /** 空けた所に、地の色とロゴを描く。left・top は空けた所の左上、cell は 1 マスの大きさ */

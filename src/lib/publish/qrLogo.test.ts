@@ -4,8 +4,8 @@ import { stubCanvas } from '../../../test/canvas';
 import { createCards } from './printCards';
 import { createPop } from './printPop';
 import { createPoster, type LoadedPicture, type Poster } from './printPoster';
-import { createPrintQr, loadQrLogo } from './printQr';
-import { logoGround, logoHole, type QrLogo } from './qrLogo';
+import { createPrintQr } from './printQr';
+import { coloredGround, logoHole, type QrLogo } from './qrLogo';
 import { createSnsPost } from './snsPost';
 import { createSnsStory } from './snsStory';
 import { createWideScreen } from './wideScreen';
@@ -51,82 +51,15 @@ describe('logoHole', () => {
   });
 });
 
-describe('logoGround', () => {
-  const CLEAR = [0, 0, 0, 0];
-  const WHITE = [255, 255, 255, 255];
-  /** 1 万個の画素。parts は [色, 個数] の並びで、残りは rest */
-  const pixels = (rest: number[], ...parts: [number[], number][]) => {
-    const all = parts.flatMap(([color, count]) => Array.from({ length: count }, () => color));
-    while (all.length < 10_000) all.push(rest);
-    return new Uint8ClampedArray(all.flat());
-  };
-
-  it.each([
-    ['黒', [0, 0, 0, 255]],
-    ['黄', [255, 230, 0, 255]],
-    ['水色', [0, 255, 255, 255]],
-    ['濃い青', [0, 0, 204, 255]],
-  ])('%s のロゴは、余白がどれだけ広くても、白の上に載せる', (_, color) => {
-    expect(logoGround(pixels(CLEAR, [color, 30]), '#e52e2e')).toBe('#ffffff');
-    // 白い背景に細い文字
-    expect(logoGround(pixels(WHITE, [color, 30]), '#e52e2e')).toBe('#ffffff');
-  });
-
-  it('角の丸い白い板に、細い黒い文字のロゴは、白の上に載せる', () => {
-    const rounded = pixels(WHITE, [CLEAR, 400], [[0, 0, 0, 255], 10]);
-    expect(logoGround(rounded, '#e52e2e')).toBe('#ffffff');
-  });
-
-  it('透けた背景の白いロゴは、赤い点が付いていても、開始ボタンの色の上に載せる', () => {
-    expect(logoGround(pixels(CLEAR, [WHITE, 1000]), '#e52e2e')).toBe('#e52e2e');
-    const dotted = pixels(CLEAR, [WHITE, 1000], [[230, 0, 0, 255], 50]);
-    expect(logoGround(dotted, '#ffe600')).toBe('#ffe600');
-  });
-
-  it('白い板から文字を抜いたロゴ・薄い灰色だけのロゴも、開始ボタンの色の上に載せる', () => {
-    expect(logoGround(pixels(WHITE, [CLEAR, 2000]), '#e52e2e')).toBe('#e52e2e');
-    expect(logoGround(pixels(CLEAR, [[240, 240, 240, 255], 1000]), '#e52e2e')).toBe('#e52e2e');
-  });
-
-  it('見分けられる所が、透けない所の 2 割からは白の上に載せる', () => {
-    const black = [0, 0, 0, 255];
-    expect(logoGround(pixels(CLEAR, [WHITE, 800], [black, 200]), '#e52e2e')).toBe('#ffffff');
-    expect(logoGround(pixels(CLEAR, [WHITE, 801], [black, 199]), '#e52e2e')).toBe('#e52e2e');
-  });
-
-  it('何も写っていない画像は、白のままにする', () => {
-    expect(logoGround(pixels(CLEAR), '#e52e2e')).toBe('#ffffff');
-  });
-
-  it('開始ボタンの色も白に近ければ、濃い灰色の上に載せる', () => {
-    const white = pixels(CLEAR, [WHITE, 1000]);
-    expect(logoGround(white, '#ffffff')).toBe('#333333');
-    expect(logoGround(white, '#c0c0c0')).toBe('#333333');
-    expect(logoGround(white, '#bfc0c0')).toBe('#bfc0c0');
-  });
-});
-
-describe('loadQrLogo', () => {
-  it('書き出したページのロゴを読み、画素の色で、下に敷く色を決める', async () => {
-    HTMLImageElement.prototype.decode = vi.fn().mockResolvedValue(undefined);
-    const { g, images } = stubCanvas();
-    const getImageData = vi.fn(() => ({ data: new Uint8ClampedArray(256 * 256 * 4).fill(255) }));
-    Object.assign(g, { getImageData });
-    const logo = await loadQrLogo('p1', 'image-1.png', '#e52e2e');
-    expect(logo).toMatchObject({ file: 'image-1.png', ground: '#e52e2e' });
-    expect(logo.image.getAttribute('src')).toBe('/ar/p1/image-1.png');
-    expect(images()[0]?.image).toBe(logo.image);
-    expect(getImageData).toHaveBeenCalledExactlyOnceWith(0, 0, 256, 256);
-  });
-
-  it('読めない・キャンバスを使えないときは失敗を伝える', async () => {
-    HTMLImageElement.prototype.decode = vi.fn().mockRejectedValue(new Error('404'));
-    await expect(loadQrLogo('p1', 'image-1.png', '#e52e2e')).rejects.toThrow('404');
-    HTMLImageElement.prototype.decode = vi.fn().mockResolvedValue(undefined);
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
-    await expect(loadQrLogo('p1', 'image-1.png', '#e52e2e')).rejects.toThrow(
-      'キャンバスを使えません',
-    );
+describe('coloredGround', () => {
+  it('開始ボタンの色にする。白に近ければ、濃い灰色にする', () => {
+    expect(coloredGround('#e52e2e')).toBe('#e52e2e');
+    // 明るさは白に近いが、色が付いて見える
+    expect(coloredGround('#ffe600')).toBe('#ffe600');
+    expect(coloredGround('#00ffff')).toBe('#00ffff');
+    expect(coloredGround('#ffffff')).toBe('#333333');
+    expect(coloredGround('#c0c0c0')).toBe('#333333');
+    expect(coloredGround('#bfc0c0')).toBe('#bfc0c0');
   });
 });
 

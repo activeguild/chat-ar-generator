@@ -1,13 +1,8 @@
 import { Printer } from 'lucide-react';
 import { type FormEvent, useId, useRef, useState } from 'react';
-import type { PosterStyle } from '../../lib/publish/printPoster';
-import {
-  createPrintQr,
-  loadQrLogo,
-  type PrintQrImages,
-  parsePublicUrl,
-} from '../../lib/publish/printQr';
-import type { QrLogo } from '../../lib/publish/qrLogo';
+import { loadPicture, type PosterStyle } from '../../lib/publish/printPoster';
+import { createPrintQr, type PrintQrImages, parsePublicUrl } from '../../lib/publish/printQr';
+import { coloredGround, type QrLogo, WHITE } from '../../lib/publish/qrLogo';
 import { Button, ButtonLink } from '../Button/Button';
 import { PrintPoster } from '../PrintPoster/PrintPoster';
 import { PublishFold } from '../PublishFold/PublishFold';
@@ -19,12 +14,7 @@ type Props = {
   poster?: PosterStyle;
 };
 
-type Result = PrintQrImages & {
-  url: string;
-  localOnly: boolean;
-  logo: QrLogo | null;
-  look: string | null;
-};
+type Result = PrintQrImages & { url: string; localOnly: boolean; logo: QrLogo | null };
 
 const LOGO_FAILED =
   'ロゴを読み込めませんでした。もう一度お試しください。チェックを外すと、ロゴの無い QR コードを作れます';
@@ -36,14 +26,18 @@ export function PrintQr({ projectId, poster }: Props) {
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState<{ message: string; ofUrl: boolean } | null>(null);
   const [withLogo, setWithLogo] = useState(false);
+  const [withGround, setWithGround] = useState(false);
   const [loading, setLoading] = useState(false);
   // 作っている間に入力が変わったら、前の URL の QR コードを出さない
   const latest = useRef(0);
 
-  const logoFile = withLogo ? poster?.logo : undefined;
-  // 書き出し直してロゴや、白いロゴの下に敷く色が変わったら、前の QR コードを保存させない
-  const look = logoFile === undefined ? null : `${logoFile} ${poster?.color}`;
-  const shown = result !== null && result.look === look ? result : null;
+  const wanted =
+    withLogo && poster?.logo !== undefined
+      ? { file: poster.logo, ground: withGround ? coloredGround(poster.color) : WHITE }
+      : null;
+  // 書き出し直してロゴや、下に敷く色が変わったら、前の QR コードを保存させない
+  const upToDate = result?.logo?.file === wanted?.file && result?.logo?.ground === wanted?.ground;
+  const shown = upToDate ? result : null;
 
   const clear = () => {
     latest.current += 1;
@@ -63,15 +57,15 @@ export function PrintQr({ projectId, poster }: Props) {
     let failed = 'QR コードを作れませんでした。もう一度お試しください';
     try {
       let logo: QrLogo | null = null;
-      if (poster !== undefined && logoFile !== undefined) {
+      if (wanted !== null) {
         const making = failed;
         failed = LOGO_FAILED;
         setLoading(true);
-        logo = await loadQrLogo(projectId, logoFile, poster.color);
+        logo = { ...wanted, image: await loadPicture(`/ar/${projectId}/${wanted.file}`) };
         failed = making;
       }
       const images = await createPrintQr(parsed.url, logo);
-      if (request === latest.current) setResult({ ...images, ...parsed, logo, look });
+      if (request === latest.current) setResult({ ...images, ...parsed, logo });
     } catch (cause) {
       console.error(cause);
       if (request === latest.current) setError({ message: failed, ofUrl: false });
@@ -124,6 +118,18 @@ export function PrintQr({ projectId, poster }: Props) {
                 }}
               />
               QR コードの真ん中にロゴを入れる
+            </label>
+            <label className={styles.check}>
+              <input
+                type="checkbox"
+                disabled={!withLogo}
+                checked={withGround}
+                onChange={(event) => {
+                  setWithGround(event.target.checked);
+                  clear();
+                }}
+              />
+              ロゴの下に開始ボタンの色を敷く（白いロゴ向け）
             </label>
             {submit}
           </>
