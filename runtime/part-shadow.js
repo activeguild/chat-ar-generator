@@ -7,9 +7,11 @@ const SLANT = { x: -0.35, y: -0.25 };
 /** いちばん濃い所の、黒の濃さ */
 const DARKNESS = 0.34;
 /** 影の絵の一辺（px） */
-const MAP_SIZE = 256;
+const MAP_SIZE = 512;
 /** ぼかしに足し合わせる点の間（画像の幅を 1 とする。片側 4 点） */
 const BLUR_STEP = 0.011;
+/** 登場や出た後の動きで、部品が置いた所より高く上がる幅（part-appear.js の DROP_HEIGHT がいちばん高い） */
+const RISE = 0.8;
 /** 影の絵に写す高さの上限（画像の幅を 1 とする） */
 const TOP = 8;
 /** これより低い、寝かせた板は影を落とさない（part-appear.js の GROUND と同じ高さ） */
@@ -111,8 +113,11 @@ export function createPartShadow(THREE, anchor) {
       const { position } = place.holder;
       const size = place.body.scale.x;
       const tall = size * Math.max(1, place.height);
-      const slide = Math.hypot(SLANT.x, SLANT.y) * (position.z + tall * 1.5);
-      far = Math.max(far, Math.hypot(position.x, position.y) + Math.hypot(size, tall) + slide);
+      const slide = Math.hypot(SLANT.x, SLANT.y) * (position.z + RISE + tall * 1.5);
+      far = Math.max(
+        far,
+        Math.hypot(position.x, position.y) + Math.hypot(size, tall) + slide + BLUR_STEP * 4,
+      );
     }
     // 計算のごくわずかな誤差で、隣の刻みへ移らないようにする
     return Math.ceil(far / REACH_STEP - 1e-6) * REACH_STEP;
@@ -180,7 +185,8 @@ export function createPartShadow(THREE, anchor) {
       aim(half);
       renderer.setRenderTarget(drawn);
       renderer.render(scene, camera);
-      const stride = BLUR_STEP / (half * 2);
+      // 範囲が広いと 1 画素が大きくなる。それより細かくずらしても、ぼけずに階段状の縁が残る
+      const stride = Math.max(BLUR_STEP / (half * 2), 1 / MAP_SIZE);
       blurInto(renderer, drawn, halfway, stride, 0);
       blurInto(renderer, halfway, blurred, 0, stride);
       renderer.setRenderTarget(null);

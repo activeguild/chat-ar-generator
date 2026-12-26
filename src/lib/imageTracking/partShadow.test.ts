@@ -8,7 +8,10 @@ import { renderImageTrackingPage } from './page';
 const THREE_MODULE: string = 'three';
 const THREE = await import(THREE_MODULE);
 
-const STANDING = { type: 'shape', tilt: 90, z: 0 };
+type Spec = { type: string; tilt: number; z: number };
+type Twin = { visible: boolean; matrixWorld: unknown; material: Record<string, unknown> };
+
+const STANDING: Spec = { type: 'shape', tilt: 90, z: 0 };
 
 function setup() {
   const anchor = new THREE.Group();
@@ -18,7 +21,7 @@ function setup() {
   anchor.scale.setScalar(5);
   const shadow = createPartShadow(THREE, anchor);
   const add = (
-    spec: object,
+    spec: Spec,
     {
       x = 0,
       y = 0,
@@ -56,13 +59,10 @@ function setup() {
   /** 影の絵の中の、写した形と場所。見えないものは除く */
   const seen = () => {
     const first = draw()[0] as {
-      scene: { children: { visible: boolean }[] };
+      scene: { children: Twin[] };
       camera: { projectionMatrix: unknown };
     };
-    return first.scene.children.filter((o) => o.visible) as {
-      matrixWorld: unknown;
-      material: Record<string, unknown>;
-    }[];
+    return first.scene.children.filter((o) => o.visible);
   };
   /** 画像の面の上での、部品の点 (x, y, z) の影の場所 */
   const landing = (x: number, y: number, z: number) => {
@@ -113,6 +113,39 @@ describe('影の落ちる場所（part-shadow.md の R2）', () => {
     const low = landing(1.5 + 1, -1.5 - 1.5, 1);
     const half = shadow.object.scale.x / 2;
     for (const n of [x, y, low.x, low.y]) expect(Math.abs(n)).toBeLessThan(half);
+  });
+});
+
+describe('敷く面の大きさと、ぼかし（R1・R2）', () => {
+  it.each([
+    [0.05, -1.3],
+    [0.1, 0],
+    [0.4, 1.5],
+  ])('大きさ %f・x %f の部品が 0.8 上から落ちてくる間も、影が敷く面に収まる', (size, x) => {
+    const { add, shadow, landing } = setup();
+    add(STANDING, { x, y: x, z: 0, size });
+    // 部品の上の端（落ちてくる高さ＋部品の高さ）の、左の端
+    const high = landing(x - size / 2, x, 0.8 + size);
+    const half = shadow.object.scale.x / 2;
+    // 外側へ、ぼかしの分（0.044）も入る
+    expect(Math.abs(high.x) + 0.044).toBeLessThan(half);
+    expect(Math.abs(high.y) + 0.044).toBeLessThan(half);
+  });
+
+  it('範囲が広くて影の絵が粗いときも、1 画素より細かくぼかさない', () => {
+    const stride = (options: object) => {
+      const { add, draw } = setup();
+      add(STANDING, options);
+      const pass = draw()[1] as {
+        target: { width: number };
+        scene: { children: { material: { uniforms: { stride: { value: { y: number } } } } }[] };
+      };
+      // 3 回目（縦）の値が残っている
+      const y = pass.scene.children[0]?.material.uniforms.stride.value.y ?? 0;
+      return y * pass.target.width;
+    };
+    expect(stride({ x: 1.5, y: 1.5, z: 1, size: 2 })).toBeCloseTo(1, 6);
+    expect(stride({ size: 0.3 })).toBeGreaterThan(1);
   });
 });
 
