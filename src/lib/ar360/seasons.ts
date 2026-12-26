@@ -1,10 +1,11 @@
+import { type ArConfig, isImageTracking } from '../ar/config';
 import { type AmbientSound, type Ar360Config, showsPhoto } from './config';
 import { stableJson } from './editing';
 import { applyPalette } from './palettes';
 import { ambientOf } from './presets';
 import type { SceneId } from './scenes';
 
-/** 体験の雰囲気をまとめて変える、季節・行事のセット（docs/specs/editor-season-sets.md） */
+/** 体験の雰囲気をまとめて変える、季節・行事のセット（docs/specs/editor-season-sets.md・editor-part-season-sets.md） */
 export type Season = {
   id: string;
   name: string;
@@ -111,7 +112,7 @@ export const SEASONS: readonly Season[] = [
   },
 ];
 
-function withSeason(config: Ar360Config, season: Season): Ar360Config {
+function withScene(config: Ar360Config, season: Season): Ar360Config {
   const { background, features, ui } = config;
   const { scene, ambient, sound, frame } = season;
   const { sceneTour, clearScene } = features;
@@ -133,19 +134,28 @@ function withSeason(config: Ar360Config, season: Season): Ar360Config {
   };
 }
 
-/** 比べるための文字列。色の大文字・小文字は区別しない */
-const lookKey = (config: Ar360Config) => stableJson(config).toUpperCase();
+/** 画像トラッキングには景色と写真の枠が無いので、残りの 3 つを変える */
+function withSeason(config: ArConfig, season: Season): ArConfig {
+  if (!isImageTracking(config)) return withScene(config, season);
+  const { ambient, sound } = season;
+  const colored = applyPalette(config, season);
+  return { ...colored, features: { ...colored.features, ambient, ambientSound: sound } };
+}
 
-const usesSeason = (config: Ar360Config, season: Season) =>
+/** 比べるための文字列。色の大文字・小文字は区別しない */
+const lookKey = (config: ArConfig) => stableJson(config).toUpperCase();
+
+const usesSeason = (config: ArConfig, season: Season) =>
   lookKey(config) === lookKey(withSeason(config, season));
 
 /** いまの設定が当てたとおりのセットの id。無ければ null */
-export function seasonOf(config: Ar360Config): string | null {
+export function seasonOf(config: ArConfig): string | null {
   return SEASONS.find((season) => usesSeason(config, season))?.id ?? null;
 }
 
-/** 景色・周囲の演出・環境音・物の色・写真の枠をまとめて変える。ほかは変えない */
-export function applySeason(config: Ar360Config, season: Season): Ar360Config {
+/** 景色・周囲の演出・環境音・物の色・写真の枠（画像トラッキングでは、そこにある物）をまとめて変える。ほかは変えない */
+export function applySeason<T extends ArConfig>(config: T, season: Season): T;
+export function applySeason(config: ArConfig, season: Season): ArConfig {
   // 見た目の変わらない変更で、元に戻す・確定が押せないようにする
   return usesSeason(config, season) ? config : withSeason(config, season);
 }

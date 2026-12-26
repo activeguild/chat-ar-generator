@@ -4,13 +4,14 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { editConfig } from '../../../test/editConfig';
-import type { Ar360Config } from '../../lib/ar360/config';
+import { itConfig } from '../../../test/imageTrackingConfig';
+import type { ArConfig } from '../../lib/ar/config';
 import { SeasonPicker } from './SeasonPicker';
 
 const onChange = vi.fn();
 
-function Harness({ start = editConfig }: { start?: Ar360Config }) {
-  const [config, setConfig] = useState(start);
+function Harness({ start = editConfig }: { start?: ArConfig }) {
+  const [config, setConfig] = useState<ArConfig>(start);
   return (
     <SeasonPicker
       config={config}
@@ -119,4 +120,53 @@ describe('SeasonPicker', () => {
       expect(screen.getByText(SAME_SCENE)).toBeInTheDocument();
     },
   );
+});
+
+describe('SeasonPicker（画像トラッキング。editor-part-season-sets.md）', () => {
+  const at = { x: 0, y: 0, z: 0, size: 0.5, tilt: 90, appear: 'fade' } as const;
+  const shape = { type: 'shape', shape: 'box', spin: true, color: '#000000', ...at } as const;
+  const start: ArConfig = { ...itConfig, parts: [shape], ui: { sound: 'bottom' } };
+
+  it('同じ 10 種類を、周囲の演出の絵と色の帯つきで並べ、変わる物を書く', () => {
+    render(<Harness start={start} />);
+    expect(buttons().map((b) => b.textContent)).toHaveLength(10);
+    const images = buttons().map((b) => b.querySelector('img')?.getAttribute('src'));
+    expect(images[4]).toBe('/ambients/lanterns.jpg');
+    expect(new Set(images).size).toBe(10);
+    for (const image of images) expect(existsSync(`public${image}`)).toBe(true);
+    const bar = [...(buttons()[4] as HTMLElement).querySelectorAll('.colors > span')];
+    expect(bar.map((s) => (s as HTMLElement).style.background)).toEqual([
+      'rgb(255, 90, 60)',
+      'rgb(255, 210, 63)',
+      'rgb(63, 193, 240)',
+      'rgb(255, 255, 255)',
+      'rgb(255, 126, 182)',
+    ]);
+    expect(
+      screen.getByText(/部品の場所・文字・文字の色と、かざす画像は変わりません/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/景色・周囲の演出/)).toBeNull();
+  });
+
+  it('色を変えられる物が無ければ、色の帯を出さない', () => {
+    render(<Harness start={itConfig} />);
+    expect(document.querySelector('.colors')).toBeNull();
+  });
+
+  it('音のボタンが無いときだけ、環境音が付いた後におすすめを出す。360 度だけの断りは出さない', async () => {
+    const { unmount } = render(<Harness start={{ ...start, ui: { sound: 'none' } }} />);
+    expect(screen.queryByText(SOUND)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: '雪' }));
+    expect(pressed()).toEqual(['雪']);
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ parts: [{ ...shape, color: '#5AA9E6' }] }),
+      true,
+    );
+    expect(screen.getByText(SOUND)).toBeInTheDocument();
+    expect(screen.queryByText(SAME_SCENE)).toBeNull();
+    unmount();
+    render(<Harness start={start} />);
+    await userEvent.click(screen.getByRole('button', { name: '雪' }));
+    expect(screen.queryByText(SOUND)).toBeNull();
+  });
 });

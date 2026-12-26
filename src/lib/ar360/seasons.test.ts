@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { editConfig } from '../../../test/editConfig';
+import { itConfig } from '../../../test/imageTrackingConfig';
+import { type ImageTrackingConfig, parseImageTrackingConfig } from '../imageTracking/config';
 import { type Ar360Config, HEX_COLOR, parseAr360Config } from './config';
 import { LP_SEASON_THEMES } from './lpThemes';
 import { AMBIENT_DEFAULT_COLORS } from './presets';
@@ -282,5 +284,81 @@ describe('seasonOf', () => {
   ])('%s を直すと外れる', (_, config) => {
     expect(seasonOf(snow)).toBe('snow');
     expect(seasonOf(config)).toBeNull();
+  });
+});
+
+describe('画像トラッキング（editor-part-season-sets.md）', () => {
+  const at = { x: 0, y: 0, z: 0, size: 0.5, tilt: 90, appear: 'fade' } as const;
+  const shape = { type: 'shape', shape: 'box', spin: true, color: '#000000', ...at } as const;
+  const text = { type: 'text', text: 'ようこそ', color: '#123456', ...at } as const;
+  const before: ImageTrackingConfig = {
+    ...itConfig,
+    parts: [shape, text, shape],
+    features: {
+      fireworks: true,
+      foundLight: 'sweep',
+      tapSound: 'drum',
+      ambient: { type: 'none' },
+      tap: { type: 'confetti', colors: ['#AAAAAA', '#BBBBBB'] },
+    },
+  };
+
+  it('周囲の演出・環境音と、3D の形・タップの演出の色だけを変える', () => {
+    expect(applySeason(before, season('summerFestival'))).toEqual({
+      ...before,
+      parts: [{ ...shape, color: '#FF5A3C' }, text, { ...shape, color: '#FFD23F' }],
+      features: {
+        ...before.features,
+        ambient: season('summerFestival').ambient,
+        ambientSound: 'insects',
+        tap: { type: 'confetti', colors: ['#FF5A3C', '#FFD23F'] },
+      },
+    });
+  });
+
+  it('色を変えられる物が無くても、周囲の演出と環境音を変える', () => {
+    const next = applySeason(itConfig, season('snow'));
+    expect(next).toEqual({
+      ...itConfig,
+      features: { ...itConfig.features, ambient: season('snow').ambient, ambientSound: 'wind' },
+    });
+    expect(seasonOf(next)).toBe('snow');
+  });
+
+  it('どのセットも検証を通り、選んだセットとして見分けられる。鳴る音が環境音だけでもよい', () => {
+    const quiet: ImageTrackingConfig = {
+      ...before,
+      features: { ...before.features, tapSound: 'none', ambientSound: 'waves' },
+      ui: { sound: 'top' },
+    };
+    for (const config of [before, quiet]) {
+      expect(parseImageTrackingConfig(config)).toMatchObject({ ok: true });
+      expect(seasonOf(config)).toBeNull();
+      for (const s of SEASONS) {
+        const next = applySeason(config, s);
+        expect(parseImageTrackingConfig(next)).toMatchObject({ ok: true });
+        expect(seasonOf(next)).toBe(s.id);
+      }
+    }
+  });
+
+  it('もう当ててあるセットなら同じ設定を返し（小文字の色も同じとみる）、どれか直すと外れる', () => {
+    const sakura = applySeason(before, season('sakura'));
+    const lower = {
+      ...sakura,
+      parts: sakura.parts.map((p) => (p.type === 'shape' ? { ...p, color: '#e56b94' } : p)),
+    };
+    const one = { ...lower, parts: lower.parts.slice(0, 2) };
+    expect(applySeason(one, season('sakura'))).toBe(one);
+    const { features } = sakura;
+    expect(seasonOf({ ...sakura, features: { ...features, ambientSound: 'fire' } })).toBeNull();
+    expect(
+      seasonOf({
+        ...sakura,
+        features: { ...features, tap: { type: 'confetti' as const, colors: ['#000000', '#FFFFFF'] } },
+      }),
+    ).toBeNull();
+    // 季節で変わらない物を直しても外れない
+    expect(seasonOf({ ...sakura, features: { ...features, fireworks: false } })).toBe('sakura');
   });
 });
