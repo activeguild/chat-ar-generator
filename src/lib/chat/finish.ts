@@ -43,7 +43,9 @@ export function resolveAnswer(
   config: ArConfig | null,
 ): ResolvedAnswer {
   const formatted = formatAnswer(question, answer);
-  const note = answerNote(question, answer) + layoutMoveNote(question, answer.choices, config);
+  const note =
+    answerNote(question, answer, config === null) +
+    layoutMoveNote(question, answer.choices, config);
   if (answer.finish !== true) {
     if (!formatted.ok) return formatted;
     return { ok: true, shown: formatted.text, sent: formatted.text + note };

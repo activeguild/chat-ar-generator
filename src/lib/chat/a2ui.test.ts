@@ -1331,28 +1331,33 @@ describe('まとめた質問', () => {
 
     it('選んだ形だけを、型を選んだ後に使う形として Claude に伝える（R4）', () => {
       const blank = { choices: [], text: '' };
-      const note = answerNote(withShapes, {
+      const picked = {
         choices: [],
         parts: [blank, { choices: ['shape-star', 'particle-snow', 'photo'], text: '金色で' }],
-      });
+      };
+      const note = answerNote(withShapes, picked, true);
       expect(note).toContain('（選んだ見本の形の shape: star。');
       expect(note).toContain('自由に書いた直しがあれば、そこだけは書かれたとおりにする');
       expect(note).toContain('見本の絵の色は例なので');
       expect(note).toContain('この形は、型を選んでもらった後の書き出しで使う');
       expect(note).toContain('見える形に替えて、替えたことを伝える');
       expect(note).not.toContain('snow');
-      expect(
-        answerNote(withShapes, { choices: [], parts: [blank, { choices: ['photo'], text: '' }] }),
-      ).toBe('');
+      const none = { choices: [], parts: [blank, { choices: ['photo'], text: '' }] };
+      expect(answerNote(withShapes, none, true)).toBe('');
+      // 書き出した後なら、型は決まっているので形の値だけを伝える
+      expect(answerNote(withShapes, picked, false)).toBe(sampleAnswerNote([], ['shape-star']));
       // 形の合わない回答（質問ごとの答えが無い）は formatAnswer が断る
-      expect(answerNote(withShapes, { choices: ['shape-star'] })).toBe('');
+      expect(answerNote(withShapes, { choices: ['shape-star'] }, true)).toBe('');
     });
 
-    it('1 問の質問の答えには、いままでどおりの文だけを添える', () => {
-      const single = { ...question, options: [star] };
-      expect(answerNote(single, { choices: ['shape-star'] })).toBe(
-        sampleAnswerNote([star], ['shape-star']),
-      );
+    it('形だけを 1 問で聞いたときも、型が決まる前なら同じことを伝え、決まった後はいままでどおり（R4）', () => {
+      const single = { ...question, options: [star, photo] };
+      const usual = sampleAnswerNote([star], ['shape-star']);
+      const early = answerNote(single, { choices: ['shape-star'] }, true);
+      expect(early.startsWith(usual)).toBe(true);
+      expect(early).toContain('この形は、型を選んでもらった後の書き出しで使う');
+      expect(answerNote(single, { choices: ['shape-star'] }, false)).toBe(usual);
+      expect(answerNote(single, { choices: ['photo'] }, true)).toBe('');
     });
   });
 
