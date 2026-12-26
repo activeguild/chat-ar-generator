@@ -214,7 +214,7 @@ describe('ProjectList', () => {
         screen.getByRole('button', { name: '質問に答えながら作る' }).click();
       });
       expect(createProject).toHaveBeenCalledExactlyOnceWith({ idea: '夏祭り' });
-      expect(screen.getAllByRole('button')).toHaveLength(9);
+      expect(screen.getAllByRole('button')).toHaveLength(12);
       for (const each of screen.getAllByRole('button')) expect(each).toBeDisabled();
     });
 
@@ -433,7 +433,7 @@ describe('ProjectList', () => {
     // 下のほうの例を押したときも、理由が見えるところまで動かす
     expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });
     expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByRole('alert'));
-    expect(screen.getAllByRole('button')).toHaveLength(8);
+    expect(screen.getAllByRole('button')).toHaveLength(11);
     for (const button of screen.getAllByRole('button')) expect(button).toBeEnabled();
   });
 

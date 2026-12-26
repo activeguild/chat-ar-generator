@@ -76,6 +76,20 @@ describe('/api/projects', () => {
     ]);
   });
 
+  it.each([
+    ['festivalPoster', '花火の上がるポスター'],
+    ['cakeMenu', 'ケーキが飛び出すメニュー'],
+    ['seaCard', '魚が泳ぎ出すカード'],
+  ])('画像トラッキングの例 %s も選べ、見本のかざす画像が一覧の絵になる', async (example, title) => {
+    const created = await POST(post(JSON.stringify({ example })));
+    expect(created.status).toBe(201);
+    const { project } = await created.json();
+    expect(project).toMatchObject({ title, publishedVersion: 1 });
+    const { projects } = await (await GET()).json();
+    expect(projects).toMatchObject([{ id: project.id, arType: 'imageTracking', published: true }]);
+    expect(projects[0].thumbnail).toContain('image-1');
+  });
+
   it('前に作った AR を元に、同じ設定で書き出した新しいプロジェクトを作る', async () => {
     const { project: source } = await (await POST(post('{"example":"starHunt"}'))).json();
     const created = await POST(post(JSON.stringify({ copyFrom: source.id })));

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { ArConfig } from '../ar/config';
-import { EXAMPLE_IDS } from '../ar360/examples';
+import { ALL_EXAMPLE_IDS } from '../ar/examples';
 import { EDIT_TARGETS, type EditTarget } from '../chat/edit';
 import { imageInfo } from '../images/imageInfo';
 import { parsePublicUrl } from '../publish/printQr';
@@ -15,7 +15,7 @@ import {
 } from './types';
 
 const CreateRequestSchema = z.union([
-  z.object({ example: z.enum(EXAMPLE_IDS) }).strict(),
+  z.object({ example: z.enum(ALL_EXAMPLE_IDS) }).strict(),
   z.object({ copyFrom: z.string().max(100) }).strict(),
   z.object({ idea: z.string().trim().min(1).max(MAX_IDEA_LENGTH) }).strict(),
 ]);
