@@ -300,6 +300,28 @@ describe('PrintPoster', () => {
     expect(preview()).toBeNull();
   });
 
+  it('シールにも QR コードのロゴが入り、ロゴが変わると消える。Enter では作らない', async () => {
+    const user = userEvent.setup();
+    const logo = { file: 'logo.png', image, ground: '#ffffff' };
+    const paper = (nextLogo: typeof logo) => (
+      <PrintPoster projectId="p1" url={URL} style={scene} logo={nextLogo} />
+    );
+    const { rerender } = render(paper(logo));
+    const make = () => user.click(screen.getByRole('button', { name: 'シールを作る' }));
+    await make();
+    expect(createStickers).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ qrLogo: logo }),
+    );
+    rerender(paper({ ...logo, ground: '#e52e2e' }));
+    expect(screen.queryByRole('img')).toBeNull();
+    await make();
+    rerender(paper({ ...logo, file: 'logo-2.png', ground: '#e52e2e' }));
+    expect(screen.queryByRole('img')).toBeNull();
+    await user.type(screen.getByRole('textbox', { name: '見出し（40 文字まで）' }), '{Enter}');
+    expect(await screen.findByRole('img', { name: 'A4 のポスターの見本' })).toBeInTheDocument();
+    expect(createStickers).toHaveBeenCalledTimes(2);
+  });
+
   it('シールも見出しが空なら作らず、作れなければ理由を出して先に作ったポスターを残す', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const failure = new Error('canvas');

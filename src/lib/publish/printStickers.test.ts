@@ -118,12 +118,33 @@ describe('createStickers', () => {
     },
   );
 
-  it('ロゴ入りの QR コードなら、どのシールにもロゴを入れる', () => {
-    const { images } = stubCanvas();
-    const image = new Image(40, 20);
-    createStickers({ ...sticker, qrLogo: { file: 'logo.png', image, ground: '#ffffff' } });
-    expect(images().map((drawn) => drawn.image)).toEqual(PLACES.map(() => image));
-  });
+  it.each(['https://example.com/ar/', LONG_URL])(
+    'ロゴ入りの QR コードなら、どのシールでも QR コードの真ん中にロゴが入り、文字に重ならない',
+    (url) => {
+      const { images, rects, texts } = stubCanvas();
+      const image = new Image(40, 20);
+      createStickers({ ...sticker, url, qrLogo: { file: 'logo.png', image, ground: '#ffffff' } });
+      const cells = firstRects(rects(), '#000000');
+      const xs = cells.map(([x = 0]) => x);
+      const ys = cells.map(([, y = 0]) => y);
+      const scale = cells[0]?.[2] ?? 0;
+      const [left, right] = [Math.min(...xs), Math.max(...xs) + scale];
+      const [top, bottom] = [Math.min(...ys), Math.max(...ys) + scale];
+      expect(Number.isInteger(scale)).toBe(true);
+      const centers = images().map(({ to: [x = 0, y = 0, w = 0, h = 0] }) => ({
+        x: x + w / 2,
+        y: y + h / 2,
+      }));
+      const [dx, dy] = [(left + right) / 2 - ORIGIN.x, (top + bottom) / 2 - ORIGIN.y];
+      expect(centers).toEqual(PLACES.map(({ x, y }) => ({ x: x + dx, y: y + dy })));
+      const [, y = 0, , height = 0] = firstRects(rects(), '#e52e2e')[0] ?? [];
+      expect(top - scale * 4).toBeGreaterThanOrEqual(y + height);
+      const caption = texts().find((t) => t.fill === '#000000');
+      expect((caption?.y ?? 0) - fontSize(caption?.font ?? '') / 2).toBeGreaterThanOrEqual(
+        bottom + scale * 4,
+      );
+    },
+  );
 
   it('上限の長さの見出しでも、文字は全部残り、帯からはみ出さない', () => {
     const { texts, rects } = stubCanvas();
