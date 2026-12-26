@@ -7,6 +7,7 @@ const JST_OFFSET_MS = 9 * 3_600_000;
 const WEEKDAYS = '日月火水木金土';
 /** 過ぎてから、終わったばかりの催しとも読む日数（docs/specs/publish-date-check.md の決定 3） */
 const RECENT_DAYS = 120;
+const YEAR_DAYS = 366;
 const LEAP_YEAR = 2028;
 const COMMON_YEAR = 2027;
 /** うるう日が次に来るまでの最大の年数（2096 年の次は 2104 年） */
@@ -52,7 +53,7 @@ const DATE = new RegExp(
 );
 /** 日付のすぐ後の曜日。「（日本時間）」「（土日のみ）」は曜日とみなさない */
 const WEEKDAY =
-  /^(?: ?\( ?([日月火水木金土])(?:曜日?)?(?:[ ・/,、]?(?:祝日?|休日?|振休))? ?\)|([日月火水木金土])曜日?)/;
+  /^(?: ?\( ?([日月火水木金土])(?:曜日?)?(?:[ ・/,、]?(?:祝日?|振休)|[ ・/,、]休日?)? ?\)|([日月火水木金土])曜日?)/;
 const TIME = '(?:午前|午後|AM|PM)? ?\\d{1,2}(?::\\d{2}|時(?:\\d{1,2}分|半)?) ?(?:AM|PM)?';
 /** 前の日付との間がこれだけなら、期間の終わり。「から、」の先は、別の日付（休み・締切）のことが多い */
 const RANGE = new RegExp(`^ ?(?:${TIME})? ?(?:[〜~\\-–—]|から|より)\\s*$`, 'i');
@@ -99,6 +100,8 @@ type Written = {
   ranged: boolean;
   /** 「5日」だけを書いた、前の日付と同じ年・同じ月の日 */
   joined: boolean;
+  /** 年の後に空白がある。「創業1950年 12月31日（木）まで」のように、年と月日が別の話かもしれない */
+  loose: boolean;
   start: number;
   end: number;
 };
@@ -129,7 +132,7 @@ function readWritten(text: string): Written[] {
     const gap = before === undefined ? null : text.slice(before.end, start);
     const end = bare + (after?.[0].length ?? 0);
     const ranged = gap !== null && RANGE.test(gap);
-    const at = { weekday, ranged, joined: false, start, end };
+    const at = { weekday, ranged, joined: false, loose: /年 /.test(match[0]), start, end };
 
     if (g.onlyDate !== undefined) {
       if (before === undefined || gap === null) continue;
@@ -267,11 +270,12 @@ const YEAR_ONLY = new RegExp(
 const yearsIn = (source: string) =>
   [...textOf(source).matchAll(YEAR_ONLY)].map((match) => yearOf(match.groups as Groups) as number);
 
-/** 今日から見て、終わったばかりか、これからのいちばん早い日 */
-function nearToday(written: Written, today: Day): Day | undefined {
+/** 今日から見て、終わったばかりの日（あれば）と、これからのいちばん早い日 */
+function nearToday(written: Written, today: Day): Day[] {
   const { year } = partsOf(today);
   const years = Array.from({ length: LEAP_GAP_YEARS + 2 }, (_, i) => year - 1 + i);
-  return daysIn(years, written).find((day) => day >= today - RECENT_DAYS);
+  const days = daysIn(years, written).filter((day) => day >= today - RECENT_DAYS);
+  return days.slice(0, days.findIndex((day) => day >= today) + 1);
 }
 
 /** 日付と曜日の食い違いと、暦に無い日付。years は、ページのどこかに書いてある年 */
@@ -284,11 +288,16 @@ export function dateNotes(source: string, now: number, years: number[] = []): st
   const notes = resolve(all, today).flatMap(([day], i) => {
     const written = all[i] as Written;
     const { year, month, date, weekday } = written;
-    if (year === null) {
-      if (vague && exists(LEAP_YEAR, month, date)) return [];
+    if (vague && year === null && exists(LEAP_YEAR, month, date)) return [];
+    if (year === null || written.loose) {
       // 同じ文の年とは別の年の日付（ほかの文にある年・昔の開店の日と並べた今回の日）かもしれない
-      const others = [...daysIn(years, written), dated ? nearToday(written, today) : undefined];
+      const onPage = daysIn(years, written);
+      const near = dated ? nearToday(written, today) : [];
+      const others = [...onPage, ...near];
       if (weekday !== undefined && others.some((other) => fits(other, written))) return [];
+      // うるう年の「2月29日」。期間の終わりは、始まりの年から決まる
+      const soon = !written.ranged && near.some((other) => other <= today + YEAR_DAYS);
+      if (day === undefined && (onPage.length > 0 || soon)) return [];
     }
     if (day === undefined) {
       return [`${year === null ? '' : `${year}年`}${month}月${date}日という日付はありません`];
@@ -307,8 +316,15 @@ function isOver(label: string, value: string, today: Day, years: number[]): bool
   const text = textOf(value);
   const all = readWritten(text);
   const rest = restOf(text, all);
-  const days = resolve(all, today).flat();
-  if (days.length === 0 || rest.replace(PLAIN, '') !== '' || isVague(all, rest)) return false;
+  const read = resolve(all, today);
+  const days = read.flat();
+  if (
+    days.length === 0 ||
+    read.some((each) => each.length === 0) ||
+    rest.replace(PLAIN, '') !== '' ||
+    isVague(all, rest)
+  )
+    return false;
   const upcoming = all.some(
     (written) => written.year === null && daysIn(years, written).some((day) => day >= today),
   );
