@@ -41,6 +41,14 @@ describe('keepPartScratch（省いた「こすって出す」の引き継ぎ。p
     ).toEqual({ parts: [text('10% OFF')], notice: '' });
   });
 
+  it('同じ文字が 2 つあって、どちらのものか決められないときは、どちらにも付けずに伝える', () => {
+    const before = [text('特典', { scratch: true }), text('特典', { x: 1 })];
+    const next = [text('特典', { y: 1, size: 1 }), text('特典', { x: 0.7, y: -1, size: 0.3 })];
+    const { parts, notice } = keepPartScratch(before, next);
+    expect(parts).toEqual(next);
+    expect(notice).toContain('前の「こすって出す」（1. 特典）は');
+  });
+
   it('隠していた部品が無くなったら、外れたことを伝える', () => {
     const { parts, notice } = keepPartScratch([text('10% OFF', { scratch: true })], [star]);
     expect(parts).toEqual([star]);

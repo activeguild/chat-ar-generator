@@ -208,7 +208,9 @@ describe('createPartScratch（画像・文字を隠す銀色の面。docs/specs/
     touch(part);
     scratch.update(0.016);
     expect(button()?.hidden).toBe(false);
+    // 1 回なぞると約 4 割。まだ残る
     swipe(0.2);
+    expect(onReveal).not.toHaveBeenCalled();
     swipe(0.6);
     expect(onReveal).toHaveBeenCalledOnce();
     scratch.update(0.15);

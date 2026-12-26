@@ -939,13 +939,13 @@ describe('setConfig（部品の出た後の動きの引き継ぎ。part-motion.m
     const coupon = { ...text, x, y, z, size, tilt, appear };
     const before = {
       ...itConfig,
-      parts: [...itConfig.parts, { ...coupon, motion: 'pulse' as const, scratch: true }],
+      parts: [...itConfig.parts, { ...coupon, info, motion: 'pulse' as const, scratch: true }],
     };
     const kept = await run(before, { ...coupon, size: 1 });
-    expect(kept.part).toEqual({ ...coupon, size: 1, motion: 'pulse', scratch: true });
+    expect(kept.part).toEqual({ ...coupon, size: 1, info, motion: 'pulse', scratch: true });
     expect(kept.text).toContain('前の「こすって出す」を残しました');
     const stopped = await run(before, { ...coupon, scratch: false });
-    expect(stopped.part).toEqual({ ...coupon, motion: 'pulse' });
+    expect(stopped.part).toEqual({ ...coupon, info, motion: 'pulse' });
     expect(stopped.text).not.toContain('scratch');
   });
 });
