@@ -37,6 +37,13 @@ describe('IMAGE_EXAMPLES', () => {
     },
   );
 
+  it('環境音は、合うかを聞く前に鳴らさない。説明は、直さずに公開してもお客さんへの文として読める', () => {
+    for (const { config } of IMAGE_EXAMPLES) {
+      expect(config.features.ambientSound).toBeUndefined();
+      expect(JSON.stringify(config)).not.toMatch(/紹介できます|書けます|押すと出る/);
+    }
+  });
+
   it.each(IMAGE_EXAMPLES)(
     '$id の見本の画像は、模様が少ないと言われない 1200×1600 の JPEG',
     ({ id }) => {

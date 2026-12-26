@@ -170,6 +170,8 @@ describe('前に作った AR を元に始めたときの文', () => {
       expect(text).toContain('見出し「かざす画像」');
       expect(text).toContain('purpose: "target"');
       expect(text).toContain('自分の画像に替えるときは target.showOnPc に false を書き');
+      // ユーザーが前に決めた文字と置き場所を、画像を替えただけで書き換えさせない
+      expect(text).toContain('部品は、新しい絵に合わない置き場所だけを直し、文字は変えない');
     });
 
     it('自分の画像に替えた後の写しでは、見本のことを書かない', () => {

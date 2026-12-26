@@ -43,7 +43,7 @@ function sampleTarget({ target }: ImageTrackingConfig): SampleTarget {
     note: `かざす画像（${target.file}）は見本の絵で、ユーザーの物ではありません。見本のままでも試せますが、自分のポスターなどで使うには差し替えが要ります。`,
     question:
       '見出し「かざす画像」（自分のポスター・メニュー・カードなどの画像に替えるか、まずは見本のまま試すか）、',
-    swap: `自分の画像に替えると答えたら、ask_user を image: true・purpose: "target" で呼んで画像を頼み、届いた画像を target.file に使う。部品の置き場所と文字は、新しい絵に合わせて直す${onPc}。見本のままなら target はいまの設定のまま書く`,
+    swap: `自分の画像に替えると答えたら、ask_user を image: true・purpose: "target" で呼んで画像を頼み、届いた画像を target.file に使う。部品は、新しい絵に合わない置き場所だけを直し、文字は変えない（変える言葉は、文字の質問の答えに従う）${onPc}。見本のままなら target はいまの設定のまま書く`,
   };
 }
 

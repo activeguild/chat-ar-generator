@@ -52,6 +52,7 @@ const fish = (
 
 /**
  * 文言は利用者が決めること（日付・場所・値段・実在の名前）を書かない（docs/specs/start-from-example.md の R5 と同じ）。
+ * 環境音は絵を替えると合わなくなり、店や電車で急に鳴ると困るので付けない（足すかは会話で聞く）。
  * かざす画像（assets/examples/<id>.jpg）はこのリポジトリで描いた絵。
  * 見た目を変えたら public/examples/<id>.jpg を撮り直す
  */
@@ -84,7 +85,6 @@ export const IMAGE_EXAMPLES: ImageExample[] = [
         foundLight: 'frame',
         ambient: { type: 'lanterns', colors: ['#FFB347', '#FF8A3D'], amount: 'few' },
         tapSound: 'drum',
-        ambientSound: 'insects',
       },
       lp: lp(
         {
@@ -123,7 +123,7 @@ export const IMAGE_EXAMPLES: ImageExample[] = [
           appear: 'drop',
           info: {
             heading: 'いちごのケーキ',
-            text: '押すと出る説明です。素材や味、作り手のこだわりを、ここで紹介できます。',
+            text: 'スポンジとクリームを重ねて、いちごをのせたケーキです。ひとくちずつ、ゆっくりお楽しみください。',
           },
         },
         {
@@ -179,7 +179,6 @@ export const IMAGE_EXAMPLES: ImageExample[] = [
         foundLight: 'ripple',
         ambient: { type: 'bubbles', colors: ['#FFFFFF', '#BFF3FF'], amount: 'normal' },
         tapSound: 'water',
-        ambientSound: 'underwater',
       },
       lp: lp(
         {
