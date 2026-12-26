@@ -265,7 +265,8 @@ export function EditorOverlay({
     // 消せない・複製できないときも、ブラウザのブックマークの画面を開かせない。矢印キーで一覧をスクロールさせない
     event.preventDefault();
     if (uploading || asking) return;
-    if (to !== null) inOrder({ nudge: to }, inFrame);
+    // 押し続けた分は並べない。描画が重いと message が後回しになって溜まり、離した後にまとめて動く
+    if (to !== null) inOrder({ nudge: to }, inFrame && !event.repeat);
     if (type === null || event.repeat) return;
     // 押した物は選ばれていないので、選んだままの別の物を消さない
     if (type === 'remove' && touched.current === 'waiting') return;

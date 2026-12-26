@@ -1,6 +1,7 @@
 // チャット画面の「3D の編集」の中央の 3D ビュー（床のグリッドを外から見る）。生成ページには入れない。
 // チャット画面とは postMessage でやりとりする:
 //   受け取る: { source: 'ar360-editor-host', type: 'state', state: { objects, placements, selected, mode, ambient, revision } }
+//             （postMessage で並べずに、その場で message を起こして渡してくる。SceneView.tsx）
 //   送る:     { source: 'ar360-editor', type: 'ready' | 'select' | 'transform' | 'mode' | 'facing', ... }
 // 位置は体験する人が原点（X は右・Y は上・Z は手前が正）。高さ 0 が目の高さ。
 import * as THREE from 'three';
@@ -343,13 +344,17 @@ function rayAt(e) {
   );
   ray.setFromCamera(pointer, camera);
 }
+// ギズモを掴んだポインター。掴んでいる間に触れた別の指とは区別する
+let grabbing = null;
 renderer.domElement.addEventListener('pointerdown', (e) => {
+  // ギズモの受け口が先に働くので、2 本目の指のときはもう掴んでいる
+  if (grabbing === null) grabbing = e.pointerId;
   // ギズモの矢印・輪を掴んでいるときは TransformControls に任せる
   if (gizmo.axis !== null) return;
   rayAt(e);
   const hit = ray.intersectObjects(items.map((o) => o.mesh))[0];
   const index = hit ? hit.object.userData.index : null;
-  press = { x: e.clientX, y: e.clientY, index, moved: false };
+  press = { id: e.pointerId, x: e.clientX, y: e.clientY, index, moved: false };
   tellFacing();
   if (index !== null) {
     orbit.enabled = false;
@@ -375,6 +380,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   faceViewer(state.objects[press.index].shape, holder);
 });
 window.addEventListener('pointerup', (e) => {
+  if (e.pointerId === grabbing) grabbing = null;
   if (press === null) return;
   const { index, moved, x, y } = press;
   press = null;
@@ -390,9 +396,12 @@ window.addEventListener('pointerup', (e) => {
 });
 
 // タッチやペンの操作を OS に取り消されると pointerup が来ない。掴んだままにせず、いまの場所で離したことにする
-window.addEventListener('pointercancel', () => {
-  if (gizmo.dragging) gizmo.pointerUp(null);
-  if (press === null) return;
+window.addEventListener('pointercancel', (e) => {
+  if (e.pointerId === grabbing) {
+    grabbing = null;
+    if (gizmo.dragging) gizmo.pointerUp(null);
+  }
+  if (press?.id !== e.pointerId) return;
   const { index, moved } = press;
   press = null;
   orbit.enabled = true;

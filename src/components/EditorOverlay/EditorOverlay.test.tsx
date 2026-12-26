@@ -1722,7 +1722,8 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     post({ type: 'ready' });
     post({ type: 'select', index: 0 });
     const view = frame().contentWindow as Window;
-    const sent = vi.spyOn(view, 'postMessage').mockImplementation(() => {});
+    const sent = vi.fn();
+    view.addEventListener('message', ({ data }) => sent(data));
     const origin = window.location.origin;
     const move = {
       source: 'ar360-editor',
@@ -2328,6 +2329,14 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
         expect(place()).toEqual({ x: 0, y: 0, z: -5 });
         expect(objectNames()).toEqual(['1. あ', '2. い *', '3. う']);
         expectUntouched();
+      });
+
+      it('押し続けた分は message に並べず、その場で動かす（描画が重いと溜まって、離した後に動くため。R1）', () => {
+        open();
+        const send = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+        pressInFrame({ ...RIGHT, repeat: true });
+        expect(place()).toEqual({ x: 0.1, y: 0, z: -5 });
+        expect(send.mock.calls.filter(([data]) => data.source === 'editor-overlay')).toEqual([]);
       });
 
       it('見ている向きが変わったら、それに合わせる（R2）', () => {
