@@ -43,6 +43,8 @@ import { SCENE_IDS } from '../ar360/scenes';
 import {
   APPEAR_DESCRIPTION,
   APPEARS,
+  FOUND_LIGHT_DESCRIPTION,
+  FOUND_LIGHTS,
   IMAGE_TRACKING_PRESET_IDS,
   ImageTrackingConfigSchema,
   INFO_DESCRIPTION,
@@ -824,6 +826,11 @@ export const TOOLS: BetaTool[] = [
                 colors: { type: 'array', items: color },
               },
               required: ['type'],
+            },
+            foundLight: {
+              type: 'string',
+              enum: [...FOUND_LIGHTS],
+              description: FOUND_LIGHT_DESCRIPTION,
             },
             pickUp: { type: 'boolean', description: PART_PICK_UP_DESCRIPTION },
             tapSound: {

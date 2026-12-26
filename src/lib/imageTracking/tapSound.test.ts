@@ -4,7 +4,7 @@ import { tapSoundPitch } from '../../../runtime/tap-sound.js';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { TAP_SOUNDS, type TapSound } from '../ar360/config';
 import { nextRequests } from '../chat/nextRequests';
-import { keepPartSounds } from '../chat/partSounds';
+import { keepPartFeatures } from '../chat/partFeatures';
 import { type ImageTrackingConfig, parseImageTrackingConfig } from './config';
 import { removePart, setPartSound } from './editing';
 import { renderImageTrackingPage } from './page';
@@ -53,7 +53,7 @@ describe('押したときの音の設定（image-tracking-tap-sound.md の R1・
   });
 
   it('省いた書き出しでは前の値を残し、消し方を伝える', () => {
-    expect(keepPartSounds(make('bell').features, make().features)).toEqual({
+    expect(keepPartFeatures(make('bell').features, make().features)).toEqual({
       features: make('bell').features,
       notice:
         'features.tapSound（bell）は書かれていなかったので、前の値を残しました。押したときの音を消すときは features.tapSound に "none" を書いてください。',
@@ -63,11 +63,11 @@ describe('押したときの音の設定（image-tracking-tap-sound.md の R1・
   it('書いた値はそのまま使い、前が無い・なしなら伝えない', () => {
     for (const next of ['none', 'koto'] as const) {
       const { features } = make(next);
-      expect(keepPartSounds(make('bell').features, features)).toEqual({ features, notice: '' });
+      expect(keepPartFeatures(make('bell').features, features)).toEqual({ features, notice: '' });
     }
     for (const previous of [null, make().features, make('none').features]) {
       const { features } = make();
-      expect(keepPartSounds(previous, features)).toEqual({ features, notice: '' });
+      expect(keepPartFeatures(previous, features)).toEqual({ features, notice: '' });
     }
   });
 

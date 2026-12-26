@@ -213,3 +213,4 @@
 | [chat-point-object.md](./chat-point-object.md) | チャットの画面で、プレビューの物を押して頼む（360 度） | 確定 |
 | [image-tracking-start-wait.md](./image-tracking-start-wait.md) | 画像トラッキングを始めてからカメラが映るまで、準備中とカメラの許可の案内を出す | 確定 |
 | [image-tracking-ambient-sound.md](./image-tracking-ambient-sound.md) | 画像トラッキングで、画像が見えている間、絵に合う環境音を流せるようにする | 確定 |
+| [image-tracking-found-light.md](./image-tracking-found-light.md) | 画像トラッキングで、画像を見つけた瞬間に光が走ってから、中身が出るようにする | 確定 |

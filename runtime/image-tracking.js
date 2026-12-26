@@ -14,6 +14,7 @@ import * as ambientParts from './ambient.js';
 import { createPlayback } from './come-back.js';
 import { createContextGuard } from './context-lost.js';
 import { createFireworks } from './firework-shapes.js';
+import { createFoundLight, foundLightColor } from './found-light.js';
 import { startLpCompare } from './lp-compare.js';
 import { startLpCountdown } from './lp-countdown.js';
 import { revealOnScroll } from './lp-scroll-in.js';
@@ -1101,11 +1102,13 @@ void main() {
   let nextFirework = 0;
   // 編集画面の止めた表示では上げない（打つたびに組み直して上がると見づらい。「再生」で流す。決定 58）
   const fireworksOn = config.features.fireworks && !still;
-  function startFireworks(time) {
+  /** lead は、見つけたときの光が出てから上げ始めるまでの秒数 */
+  function startFireworks(time, lead) {
     if (!fireworksOn) return;
     // 見つけたときに 3 発、見えている間は 4 秒ごとに 1 発（決定 28）
-    for (let k = 0; k < 3; k++) fireworkTimers.push(setTimeout(firework, 200 + k * 450));
-    nextFirework = time + FIREWORK_INTERVAL;
+    for (let k = 0; k < 3; k++)
+      fireworkTimers.push(setTimeout(firework, lead * 1000 + 200 + k * 450));
+    nextFirework = time + lead + FIREWORK_INTERVAL;
   }
   function stopFireworks() {
     for (const t of fireworkTimers.splice(0)) clearTimeout(t);
@@ -1205,6 +1208,8 @@ void main() {
   // ---------- 見つけた・見失った ----------
   let found = false;
   let clock = 0;
+  /** 見つけたときの光（image-tracking-found-light.md）。画像の縦横の比が分かってから作る（buildParts） */
+  let foundLight = null;
 
   /**
    * 部品を出す。声・動画は出すときに流す（待ち時間や動画の後で隠れている間に流すと、出たときには終わっている）。
@@ -1222,9 +1227,9 @@ void main() {
     el.dataset.resume = '';
   }
 
-  /** 待ち時間（R23）のあとに出す。待ち時間が無ければすぐ出す。編集画面の止めた表示では待たない */
-  function schedule(part) {
-    const delay = still ? 0 : (part.spec.delay ?? 0);
+  /** 待ち時間（R23）のあとに出す。待ち時間が無ければすぐ出す。lead は、その前に足す秒数。編集画面の止めた表示では待たない */
+  function schedule(part, lead = 0) {
+    const delay = still ? 0 : lead + (part.spec.delay ?? 0);
     if (delay <= 0) showPart(part, clock);
     else part.dueAt = clock + delay;
   }
@@ -1234,17 +1239,19 @@ void main() {
     found = true;
     anchor.visible = true;
     aim.hide();
+    const lead = foundLight?.found(clock) ?? 0;
     for (const part of parts) {
       part.place.holder.visible = false;
-      if (!part.waiting) schedule(part);
+      if (!part.waiting) schedule(part, lead);
     }
-    startFireworks(clock);
+    startFireworks(clock, lead);
   }
 
   function onLost() {
     if (!found) return;
     found = false;
     anchor.visible = false;
+    foundLight?.lost(clock);
     aim.show();
     // 待っている部品は待ちをやめ、見つけ直したときに待ち直す（決定 75）
     for (const part of parts) {
@@ -1374,6 +1381,7 @@ void main() {
       firework();
       nextFirework = clock + FIREWORK_INTERVAL;
     }
+    foundLight?.update(clock);
     updateFireworks(dt);
     updateTap(dt, clock);
     if (ambient && anchor.visible) ambient.update(dt, undefined, viewFacing());
@@ -1507,6 +1515,14 @@ void main() {
   let frame = null;
   let props = null;
   function buildParts() {
+    foundLight = createFoundLight(THREE, {
+      // 編集画面の止めた表示では光らせない（「再生」で流す）
+      type: still ? 'none' : config.features.foundLight,
+      color: foundLightColor(config.lp),
+      aspect: aspectOfImage(),
+      reduceMotion,
+    });
+    if (foundLight.object) anchor.add(foundLight.object);
     for (const spec of config.parts) {
       const added = addPart(spec, (part, place) => {
         if (spec.type === 'video') buildVideo(spec, part, place, aspectOfImage);
