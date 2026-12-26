@@ -1275,7 +1275,7 @@ describe('ChatScreen', () => {
         },
       );
 
-      it('応答が届かず、戻した返答の中で Claude も書き出し直していたら、戻ったものとして扱う', async () => {
+      it('応答が届かず、戻した返答の中で Claude も書き出し直していたら、その後に発言が入っていても、戻ったものとして扱う', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         await show(changed);
         vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError(NETWORK_ERROR, null));
@@ -1283,6 +1283,7 @@ describe('ChatScreen', () => {
           ...undone,
           publishedVersion: 4,
           versions: [{ ...restored, version: 4 }, ...undone.versions],
+          timeline: [...undone.timeline, { kind: 'user', text: 'これは何?' }],
         });
         await userEvent.click(undo());
         expect(await screen.findByText('戻しました')).toBeInTheDocument();

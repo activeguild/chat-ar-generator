@@ -114,12 +114,12 @@ type Restoring = { version: number; baseVersion?: number };
 function wasRestored({ version, baseVersion }: Restoring): Accepted {
   const bubble = restoreBubble(version);
   if (baseVersion === undefined) return said(bubble);
-  // 別のタブが同じ版に戻した後に別の変更をしていると、同じ吹き出しがあっても、いまは戻った内容ではない。
-  // 戻した返答の中で Claude が書き出し直したときは、版が進んでいても、最後の発言が吹き出しのまま
-  return ({ versions, timeline, publishedVersion }) =>
-    versions.some((v) => v.version === baseVersion + 1 && v.label === bubble) &&
-    (publishedVersion === baseVersion + 1 ||
-      timeline.findLast((item) => item.kind === 'user' || item.kind === 'notice')?.text === bubble);
+  // 別のタブが同じ版に戻した後に別の変更をしていると、いまは戻った内容ではない。戻した返答の中で Claude が
+  // 書き出し直した版は、きっかけが同じ吹き出しになる
+  return ({ versions, publishedVersion }) =>
+    [baseVersion + 1, publishedVersion].every((version) =>
+      versions.some((v) => v.version === version && v.label === bubble),
+    );
 }
 
 /**
