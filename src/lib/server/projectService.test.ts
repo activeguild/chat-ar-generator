@@ -1947,8 +1947,24 @@ describe('projectService（画像トラッキング）', () => {
   it('トップで書いた文の URL は、ユーザーが打った URL としてリンクに使える（書いていない URL は断る）', async () => {
     const versionOf = async (idea: string) => {
       const { id } = await service.createFromIdea(idea);
+      createMessage.mockResolvedValueOnce(card('target'));
+      await service.send(id, { kind: 'start' });
+      // 書いた文から作るときは、かざす画像のほかの素材（動画など）を頼まずに作りきる
+      const { arType: _, parts, ...rest } = itConfig;
+      const input = {
+        ...rest,
+        target: { file: 'image-1.png' },
+        parts: parts.filter((p) => p.type === 'card').map((p) => ({ ...p, afterVideo: false })),
+      };
       createMessage.mockResolvedValue(reply([{ type: 'text', text: 'はい' }]));
-      const project = await service.get(await publishedItWithLink(id, '次へ'));
+      createMessage.mockResolvedValueOnce(
+        reply(
+          [{ type: 'tool_use', id: 'c', name: 'set_image_tracking_config', input }],
+          'tool_use',
+        ),
+      );
+      await service.upload(id, pngImage(480, 660, true), 'toolu_card');
+      const project = await service.get(id);
       return project.ok && project.value.publishedVersion;
     };
     expect(await versionOf('チラシから https://example.com/product を開く')).toBe(1);
@@ -2189,14 +2205,11 @@ describe('projectService（画像トラッキング）', () => {
     expect(await files()).not.toContain('image-tracking.js');
   });
 
-  async function publishedItWithLink(
-    from?: string,
-    text = 'リンクは https://example.com/product',
-  ): Promise<string> {
-    const id = await asked('target', from);
+  async function publishedItWithLink(): Promise<string> {
+    const id = await asked('target');
     await service.upload(id, pngImage(480, 660, true), 'toolu_card');
     createMessage.mockResolvedValueOnce(card('video'));
-    await service.send(id, { kind: 'text', text });
+    await service.send(id, { kind: 'text', text: 'リンクは https://example.com/product' });
     const { arType: _, ...input } = { ...itConfig, target: { file: 'image-1.png' } };
     createMessage.mockResolvedValueOnce(
       reply([{ type: 'tool_use', id: 'c', name: 'set_image_tracking_config', input }], 'tool_use'),

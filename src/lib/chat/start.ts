@@ -168,12 +168,13 @@ export function heardStart({
 
 /**
  * この送信で、書いた文から質問せずに作りきるか。record は送信を入れる前のプロジェクト。
- * まだ伝わっていない書いた文を伝えるときと、作りきる途中（かざす画像を待っている・失敗した）の続きのとき
+ * まだ伝わっていない書いた文を伝えるときと、作りきる返答がまだ書き出していない（かざす画像を待っている・失敗した・
+ * 断られた・文だけで終わった）ときの続き。最初の 4 問のカードが出ていれば、答えた後はいつもどおり質問する
  */
 export function makesFromIdea(
   record: Pick<
     ProjectRecord,
-    'config' | 'timeline' | 'publishedVersion' | 'finishing' | 'needsRetry' | 'pendingQuestion'
+    'config' | 'timeline' | 'publishedVersion' | 'finishing' | 'pendingQuestion'
   >,
   input: TurnInput,
 ): boolean {
@@ -181,8 +182,9 @@ export function makesFromIdea(
     // チャット欄から添付した画像（questionId が null）は、用途を聞いてから使う
     if (input.kind !== 'upload' || input.questionId === null) return false;
   }
-  const interrupted = record.needsRetry || record.pendingQuestion?.purpose === 'target';
-  if (record.finishing === true && record.config === null && interrupted) return true;
+  const { config, finishing, pendingQuestion } = record;
+  const unmade = pendingQuestion === null || pendingQuestion.purpose === 'target';
+  if (finishing === true && config === null && unmade) return true;
   return ideaOf(record.timeline) !== null && !heardStart(record);
 }
 

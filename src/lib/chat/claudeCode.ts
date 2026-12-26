@@ -187,6 +187,15 @@ function lostEdit(record: ProjectRecord, input: TurnInput): string | null {
   return unheardEdit(record.retryPrompt, record.config, record.publishedVersion);
 }
 
+/**
+ * 書いた文から作りきる途中で失敗した送信を「再送」せずに文を送ると、送った画像のことが Claude に届かないまま、
+ * 頼み直すこともできない（start-from-idea.md の R10）。その送信の内容を前に付ける
+ */
+function lostMaking(record: ProjectRecord, input: TurnInput): string | null {
+  const continues = record.finishing === true && record.config === null && input.kind === 'text';
+  return continues && record.needsRetry ? record.retryPrompt : null;
+}
+
 function failTurn(record: ProjectRecord, text: string): ProjectRecord {
   record.timeline.push({ kind: 'error', text });
   record.needsRetry = true;
@@ -207,7 +216,9 @@ export async function runClaudeCodeTurn(
   const sent = promptFor(record, input);
   // 編集の知らせの吹き出しも数えるので、promptFor の後で見る
   const missed =
-    missedStart(record, input, heardStart(record))?.join('\n\n') ?? lostEdit(record, input);
+    missedStart(record, input, heardStart(record))?.join('\n\n') ??
+    lostMaking(record, input) ??
+    lostEdit(record, input);
   const prompt = missed === null ? sent : `${missed}\n\n${sent}`;
   record.retryPrompt = prompt;
   await deps.checkpoint?.({ ...record, needsRetry: true });
@@ -242,6 +253,8 @@ export async function runClaudeCodeTurn(
   let asked = false;
   // 残りを任された返答で質問を断り、その後まだ文が無い
   let declined = false;
+  // 質問を断った。何も作らないまま文で聞いて終わった回を見分ける（declined は、後に文があると戻る）
+  let refusedQuestion = false;
   // 書き出しの失敗を理由に質問を断った
   let askedOnFailure = false;
   // 最後に失敗した書き出しの後に、まだ文が無い
@@ -265,6 +278,7 @@ export async function runClaudeCodeTurn(
       const barred = record.finishing ? refuseQuestion(original.config, record, parsed) : null;
       if (barred !== null) {
         declined = true;
+        refusedQuestion = true;
         return error(barred);
       }
       const unread = readFirst(configBefore, record.config, unreadFailure);
@@ -430,7 +444,8 @@ export async function runClaudeCodeTurn(
   // 質問を断った回は、断る前の文を仕上がりの説明とは数えない。形の合わない書き出しは SDK が断り、ここには
   // 誤りが届かないので、何も書き出せていなければ失敗にする（再送は、答えと指示を丸ごと送り直す）
   const published = record.publishedVersion > publishedBefore;
-  const unfixed = configFailed && (declined || (askedOnFailure && unexplained));
+  const unmade = refusedQuestion && record.config === null;
+  const unfixed = unmade || (configFailed && (declined || (askedOnFailure && unexplained)));
   if (!unfixed && (published || (wrote && !declined))) return succeed();
   // 文も質問も書き出しも無いまま終わった
   return failTurn(record, MESSAGES.failed);

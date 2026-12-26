@@ -29,7 +29,13 @@ import {
 } from './agent';
 import { HIDDEN_REPLY } from './assistantText';
 import { editMessage, restoreMessage } from './edit';
-import { FINISH_NOTE, FINISH_TEXT, NO_MORE_QUESTIONS, NO_QUESTIONS_FOR_IDEA } from './finish';
+import {
+  FINISH_NOTE,
+  FINISH_TEXT,
+  NO_MORE_QUESTIONS,
+  NO_QUESTIONS_FOR_IDEA,
+  ONLY_QUESTIONS_FOR_IDEA,
+} from './finish';
 import { LEGACY_START_MESSAGES, START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { READ_COLOR_FIRST, READ_COUNTDOWN_FIRST, READ_FAILURE_FIRST } from './readFirst';
 import { exampleBubble, exampleMessage, IDEA_START, ideaBubble } from './start';
@@ -339,7 +345,9 @@ describe('runTurn', () => {
       ]);
       const result = await runTurn(started(), { kind: 'start' }, d);
       const refused = { type: 'tool_result', is_error: true, content: NO_QUESTIONS_FOR_IDEA };
-      expect(calls[1]?.messages[2]?.content).toEqual([{ ...refused, tool_use_id: 'toolu_1' }]);
+      expect(calls[1]?.messages[2]?.content).toEqual([
+        { ...refused, content: ONLY_QUESTIONS_FOR_IDEA, tool_use_id: 'toolu_1' },
+      ]);
       expect(calls[2]?.messages[4]?.content).toContainEqual({ ...refused, tool_use_id: 'toolu_3' });
       expect(result.publishedVersion).toBe(1);
       expect(result.pendingQuestion).toBeNull();
@@ -376,6 +384,29 @@ describe('runTurn', () => {
       const retried = await runTurn(failed, { kind: 'retry' }, d);
       expect(retried.pendingQuestion).toBeNull();
       expect(retried.publishedVersion).toBe(1);
+    });
+
+    it('質問を断られた後に文で聞いて終わっても、何も書き出していなければ失敗にする（R5）', async () => {
+      const { deps: d } = deps([
+        message([ask('toolu_1')], 'tool_use'),
+        message([text('どんな色がよいですか？')]),
+      ]);
+      const failed = await runTurn(started(), { kind: 'start' }, d);
+      expect(failed.needsRetry).toBe(true);
+      expect(failed.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
+    });
+
+    it('書いた文が断られた後に内容を変えて送っても、質問せずに作りきる（R5）', async () => {
+      const { deps: d } = deps([
+        message([], 'refusal'),
+        message([ask('toolu_1')], 'tool_use'),
+        message([tool('toolu_2', 'set_ar_config', config)], 'tool_use'),
+        message([text('できました')]),
+      ]);
+      const refused = await runTurn(started(), { kind: 'start' }, d);
+      const result = await runTurn(refused, { kind: 'text', text: '花火の AR' }, d);
+      expect(result.pendingQuestion).toBeNull();
+      expect(result.publishedVersion).toBe(1);
     });
 
     it('何を作りたいか読み取れないときの最初の 4 問は出し、答えた後はいつもどおり質問する（R8）', async () => {
@@ -452,7 +483,7 @@ describe('runTurn', () => {
 
       it('画像の代わりに文を送っても、質問せずに作りきる', async () => {
         const { deps: d } = deps([
-          message([ask('toolu_1')], 'tool_use'),
+          message([tool('toolu_1', 'ask_user', target)], 'tool_use'),
           message([tool('toolu_2', 'set_ar_config', config)], 'tool_use'),
           message([text('作りました')]),
         ]);

@@ -331,7 +331,7 @@ describe('作りたいものを書いて始めたときの文', () => {
     expect(makesFromIdea(projectRecord(), start)).toBe(false);
   });
 
-  it('作りきる途中で、かざす画像を待っているか失敗していれば、続きも質問せずに作りきる（R10）', () => {
+  it('作りきる途中で、まだ書き出していなければ、続きも質問せずに作りきる（R5・R10）', () => {
     const typed = { kind: 'text', text: '画像は無いです' } as const;
     const image = { file: 'image-1.jpg', width: 100, height: 100, bytes: 1 };
     const sent = { kind: 'upload', image, questionId: 'q1' } as const;
@@ -348,15 +348,14 @@ describe('作りたいものを書いて始めたときの文', () => {
     const waiting = projectRecord({ timeline: heard, finishing: true, pendingQuestion });
     expect(makesFromIdea(waiting, sent)).toBe(true);
     expect(makesFromIdea(waiting, typed)).toBe(true);
-    expect(makesFromIdea({ ...waiting, pendingQuestion: null, needsRetry: true }, typed)).toBe(
-      true,
-    );
+    // 失敗した・断られた・文だけで終わった後
+    expect(makesFromIdea({ ...waiting, pendingQuestion: null }, typed)).toBe(true);
     // 「質問に答えながら作る」で始めた会話の、かざす画像のカード
     expect(makesFromIdea({ ...waiting, finishing: undefined }, sent)).toBe(false);
     // 最初の 4 問に答えた後は、いつもどおり質問する
     expect(makesFromIdea({ ...waiting, pendingQuestion: card }, typed)).toBe(false);
     // 書き出した後の「残りはお任せ」の失敗の続きは、質問してよい（chat-leave-rest.md の R5）
-    const made = { ...waiting, config: exampleConfig('aquarium'), needsRetry: true };
+    const made = { ...waiting, config: exampleConfig('aquarium'), pendingQuestion: null };
     expect(makesFromIdea(made, typed)).toBe(false);
   });
 });

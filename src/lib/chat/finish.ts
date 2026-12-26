@@ -31,7 +31,10 @@ export const FINISH_CLOSING =
 
 /** 作りたいものを書いて始めた返答（docs/specs/start-from-idea.md）の中で質問を出そうとしたときに、Claude に返す文 */
 export const NO_QUESTIONS_FOR_IDEA =
-  '質問は出していません。ユーザーは作りたいものを書いて、足りない所をすべて任せたので、この返答では質問も型の提案もできません（素材は、下のかざす画像だけ頼めます）。まだ書き出していなければ、書いていないことを自分で決めて書き出してください。書き出していれば、何をどう決めたかと、後から変えられること、足りない事実・素材があれば何があれば足せるかを文で伝えて終えてください。書き出す前に ask_user を呼べるのは次の 2 つだけです。決めた画像にカメラをかざす AR を求められていて、かざす画像がまだ届いていないとき、image: true・purpose: "target" でその画像を頼む。何を作りたいか読み取れないとき、questions に見出し「用途」「雰囲気」「オブジェクト」「機能」の 4 問をちょうどそろえて聞く。';
+  '質問は出していません。ユーザーは作りたいものを書いて、足りない所をすべて任せたので、この返答では質問も型の提案も素材の依頼もできません。まだ書き出していなければ、書いていないことを自分で決めて書き出してください（文で聞いて終えない）。書き出していれば、何をどう決めたかと、後から変えられること、足りない事実・素材があれば何があれば足せるかを文で伝えて終えてください。';
+
+/** まだ何も聞いていないとき。出してよいカードも伝える */
+export const ONLY_QUESTIONS_FOR_IDEA = `${NO_QUESTIONS_FOR_IDEA}ただし、書き出す前に限り、次のどちらかのときだけ ask_user を呼べます。決めた画像にカメラをかざす AR を求められているとき、image: true・purpose: "target" でかざす画像を頼む。何を作りたいか読み取れないとき、questions に見出し「用途」「雰囲気」「オブジェクト」「機能」の 4 問をちょうどそろえて聞く。`;
 
 /** 書いた文から作って質問を断った後、Claude が何も言わずに終わったときに、代わりに出す締めの文 */
 export const IDEA_CLOSING = 'お任せで作りました。変えたいところがあれば、いつでも教えてください。';
@@ -52,16 +55,15 @@ function isOpening({ parts = [] }: Question): boolean {
  */
 export function refuseQuestion(
   before: ArConfig | null,
-  now: Pick<ProjectRecord, 'config' | 'uploads'>,
+  now: Pick<ProjectRecord, 'config' | 'timeline'>,
   question: Question | null,
 ): string | null {
   if (before !== null) return NO_MORE_QUESTIONS;
-  if (now.config === null && question !== null) {
-    if (isOpening(question)) return null;
-    const arrived = now.uploads.some((image) => image.target !== undefined);
-    if (question.purpose === 'target' && !arrived) return null;
-  }
-  return NO_QUESTIONS_FOR_IDEA;
+  // かざす画像のカードは 1 枚だけ。画像が届かず文で答えられても、聞き直さずに作りきる
+  const asked = now.timeline.some((t) => t.kind === 'question' && t.question.purpose === 'target');
+  if (now.config !== null || asked) return NO_QUESTIONS_FOR_IDEA;
+  const allowed = question !== null && (question.purpose === 'target' || isOpening(question));
+  return allowed ? null : ONLY_QUESTIONS_FOR_IDEA;
 }
 
 /** 残りを任せられる質問か。用途と型が決まって 1 度書き出した後の、画像・動画・声のカードではない質問だけ */

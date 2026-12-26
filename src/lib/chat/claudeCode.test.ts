@@ -25,7 +25,13 @@ import {
   runClaudeCodeTurn,
 } from './claudeCode';
 import { editMessage, restoreMessage, unheardEdit } from './edit';
-import { FINISH_NOTE, FINISH_TEXT, NO_MORE_QUESTIONS, NO_QUESTIONS_FOR_IDEA } from './finish';
+import {
+  FINISH_NOTE,
+  FINISH_TEXT,
+  NO_MORE_QUESTIONS,
+  NO_QUESTIONS_FOR_IDEA,
+  ONLY_QUESTIONS_FOR_IDEA,
+} from './finish';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { READ_COLOR_FIRST, READ_COUNTDOWN_FIRST, READ_FAILURE_FIRST } from './readFirst';
 import { copyBubble, copyMessage, exampleMessage, IDEA_START, ideaBubble } from './start';
@@ -443,7 +449,7 @@ describe('runClaudeCodeTurn', () => {
       });
       const result = await runClaudeCodeTurn(started, { kind: 'start' }, deps(sdk));
       const refused = { text: NO_QUESTIONS_FOR_IDEA, isError: true, stop: false };
-      expect(replies).toEqual([refused, refused]);
+      expect(replies).toEqual([{ ...refused, text: ONLY_QUESTIONS_FOR_IDEA }, refused]);
       expect(result.publishedVersion).toBe(1);
       expect(result.pendingQuestion).toBeNull();
       expect(result.timeline.at(-1)).toMatchObject({
@@ -521,6 +527,54 @@ describe('runClaudeCodeTurn', () => {
       expect(prompts[0]).toContain('聞かずにこのまま使い');
       expect(result.pendingQuestion).toBeNull();
       expect(result.publishedVersion).toBe(1);
+    });
+
+    it('質問を断られた後に文で聞いて終わっても、何も書き出していなければ失敗にする（R5）', async () => {
+      const { sdk } = fakeSdk(async function* ({ callTool }) {
+        await callTool('ask_user', ask);
+        yield* reply(init, text('どんな色がよいですか？'), success);
+      });
+      const result = await runClaudeCodeTurn(started, { kind: 'start' }, deps(sdk));
+      expect(result.needsRetry).toBe(true);
+      expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
+    });
+
+    it('画像を送った返答が届かずに失敗し、再送せずに文を送っても、届いた画像を伝える（R10）', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const image = {
+        file: 'image-7.jpg',
+        width: 1200,
+        height: 1600,
+        bytes: 1,
+        target: { features: 900 },
+      };
+      const question = {
+        id: 'q1',
+        text: 'かざす画像を送ってください',
+        options: [],
+        multiple: false,
+        allowText: false,
+        image: true,
+        purpose: 'target' as const,
+      };
+      const waiting = project({
+        timeline: [...started.timeline, { kind: 'question', question, answer: null }],
+        pendingQuestion: question,
+        pendingToolUseId: 'q1',
+        finishing: true,
+        sessionId: 's1',
+        uploads: [image],
+      });
+      const down = fakeSdk(async function* () {
+        yield init;
+        throw new Error('spawn failed');
+      });
+      const upload: TurnInput = { kind: 'upload', image, questionId: 'q1' };
+      const failed = await runClaudeCodeTurn(waiting, upload, deps(down.sdk));
+      const { sdk, calls } = fakeSdk(() => reply(init, text('はい'), success));
+      await runClaudeCodeTurn(failed, { kind: 'text', text: '青くして' }, deps(sdk));
+      expect(calls[0]?.prompt).toBe(`${failed.retryPrompt}\n\n青くして`);
+      expect(calls[0]?.prompt).toContain('image-7.jpg');
     });
 
     it('何を作りたいか読み取れないときの最初の 4 問は、断った後でも出す（R8）', async () => {
