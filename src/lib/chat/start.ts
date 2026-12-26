@@ -41,11 +41,16 @@ export function exampleMessage(config: ArConfig, version: number): string {
   const sample = image
     ? `かざす画像（${config.target.file}）は見本の絵で、ユーザーの物ではありません。見本のままでも試せますが、自分のポスターなどで使うには差し替えが要ります。`
     : '';
+  // 省いた書き出しは前の true を残す（showOnPc.ts）ので、見本のための値だと伝えないとユーザーの画像にも付いたままになる
+  const onPc =
+    image && config.target.showOnPc
+      ? '。target.showOnPc が true なのは見本を試せるようにするためなので、自分の画像に替えるときは target.showOnPc に false を書き、PC で見た人にも試してもらいたいと答えたときに true にする'
+      : '';
   const target = image
     ? '見出し「かざす画像」（自分のポスター・メニュー・カードなどの画像に替えるか、まずは見本のまま試すか）、'
     : '';
   const steps = image
-    ? `2. 自分の画像に替えると答えたら、ask_user を image: true・purpose: "target" で呼んで画像を頼み、届いた画像を target.file に使う。部品の置き場所と文字は、新しい絵に合わせて直す。見本のままなら target はいまの設定のまま書く\n` +
+    ? `2. 自分の画像に替えると答えたら、ask_user を image: true・purpose: "target" で呼んで画像を頼み、届いた画像を target.file に使う。部品の置き場所と文字は、新しい絵に合わせて直す${onPc}。見本のままなら target はいまの設定のまま書く\n` +
       `3. 答えに合わせて ${SET_IMAGE_TRACKING_CONFIG} で書き出し直し、`
     : `2. 答えに合わせて ${SET_AR_CONFIG} で書き出し直し、`;
   const rest = image

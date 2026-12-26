@@ -65,6 +65,15 @@ describe('画像トラッキングの例から始めたときの文', () => {
     expect(isStartMessage(text)).toBe(true);
   });
 
+  it('自分の画像に替えるときは、見本のための「PC の画面にかざす画像を出す」を引き継がせない', () => {
+    const { config } = imageExample('festivalPoster');
+    const rule = '自分の画像に替えるときは target.showOnPc に false を書き';
+    expect(exampleMessage(config, 1)).toContain(rule);
+    // 編集画面でオフにした後は、見本の値が残っていない
+    const off = { ...config, target: { file: config.target.file } };
+    expect(exampleMessage(off, 2)).not.toContain('showOnPc');
+  });
+
   it('伝わる前に手で直していても、見本の絵であることを伝える', () => {
     const text = exampleMessage({ ...poster, title: '山田カフェ' }, 2);
     expect(text).toContain('編集画面で自分で直しました');
