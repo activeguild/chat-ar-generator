@@ -36,7 +36,7 @@ function drawCard(g: CanvasRenderingContext2D, card: Poster, left: number, top: 
   if (card.message !== '') drawText(g, card.message, place(MESSAGE), 700);
   g.fillStyle = BLACK;
   drawText(g, 'スマホのカメラで読み取ってください', place(CAPTION), 700);
-  drawQr(g, card.url, place(QR));
+  drawQr(g, card.url, place(QR), card.qrLogo);
 }
 
 /** 名刺サイズのカードを A4 に 10 枚並べた PNG（そのまま保存できる data URL） */

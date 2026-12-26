@@ -41,7 +41,7 @@ function drawFace(g: CanvasRenderingContext2D, pop: Poster) {
   if (pop.message !== '') drawText(g, pop.message, MESSAGE, 700);
   g.fillStyle = BLACK;
   for (const { text, box } of CAPTIONS) drawText(g, text, box, 700);
-  drawQr(g, pop.url, QR);
+  drawQr(g, pop.url, QR, pop.qrLogo);
 }
 
 /** 折って三角に立てる卓上 POP を、A4 の 1 枚に描いた PNG（そのまま保存できる data URL） */

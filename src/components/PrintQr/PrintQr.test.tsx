@@ -2,12 +2,19 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { iconOf } from '../../../test/iconOf';
-import { createPrintQr, type PrintQrImages } from '../../lib/publish/printQr';
+import { createPoster, type PosterStyle } from '../../lib/publish/printPoster';
+import { createPrintQr, loadQrLogo, type PrintQrImages } from '../../lib/publish/printQr';
+import type { QrLogo } from '../../lib/publish/qrLogo';
 import { PrintQr } from './PrintQr';
 
 vi.mock('../../lib/publish/printQr', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/publish/printQr')>()),
   createPrintQr: vi.fn(),
+  loadQrLogo: vi.fn(),
+}));
+vi.mock('../../lib/publish/printPoster', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/publish/printPoster')>()),
+  createPoster: vi.fn(() => 'data:image/png;base64,PP'),
 }));
 
 const images = { png: 'data:image/png;base64,AA', svg: 'data:image/svg+xml;charset=utf-8,B' };
@@ -67,7 +74,8 @@ describe('PrintQr', () => {
       'src',
       images.png,
     );
-    expect(createPrintQr).toHaveBeenCalledExactlyOnceWith('https://example.com/ar/');
+    expect(createPrintQr).toHaveBeenCalledExactlyOnceWith('https://example.com/ar/', null);
+    expect(screen.queryByRole('checkbox')).toBeNull();
     const link = screen.getByRole('link', { name: 'https://example.com/ar/' });
     expect(link).toHaveAttribute('href', 'https://example.com/ar/');
     expect(link).toHaveAttribute('target', '_blank');
@@ -161,5 +169,146 @@ describe('PrintQr', () => {
       await screen.findByRole('region', { name: 'ポスター・カード・卓上 POP・SNS の画像' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: '見出し（40 文字まで）' })).toHaveValue('宝探し');
+  });
+});
+
+describe('ロゴを入れる（qr-logo.md）', () => {
+  const CHECK = 'QR コードの真ん中にロゴを入れる';
+  const LOGO_FAILED =
+    'ロゴを読み込めませんでした。もう一度お試しください。チェックを外すと、ロゴの無い QR コードを作れます';
+  const poster = {
+    title: '宝探し',
+    color: '#e52e2e',
+    textColor: '#ffffff',
+    picture: { kind: 'scene', file: 'scene-beach-day.jpg' },
+    logo: 'image-1.png',
+  } as const;
+  const logo: QrLogo = { file: 'image-1.png', image: new Image(), ground: '#ffffff' };
+
+  beforeEach(() => {
+    vi.mocked(loadQrLogo).mockReset().mockResolvedValue(logo);
+    vi.mocked(createPoster).mockClear();
+  });
+
+  async function openWithLogo(style: PosterStyle = poster) {
+    const user = userEvent.setup();
+    const { rerender } = render(<PrintQr projectId="p1" poster={style} />);
+    await user.click(screen.getByText('印刷用の QR コードを作る'));
+    return {
+      user,
+      input: screen.getByRole('textbox', { name: '置いた先の URL' }),
+      check: screen.getByRole('checkbox', { name: CHECK }),
+      update: (next: PosterStyle) => rerender(<PrintQr projectId="p1" poster={next} />),
+    };
+  }
+  const qr = () => screen.queryByRole('img', { name: '印刷用の QR コード' });
+
+  it('LP にロゴがあるときだけ、チェックの付いていない欄を出し、付けなければロゴを読まない', async () => {
+    const { user, input, check } = await openWithLogo();
+    expect(check).not.toBeChecked();
+    await user.type(input, 'https://example.com/{Enter}');
+    await screen.findByRole('img', { name: '印刷用の QR コード' });
+    expect(loadQrLogo).not.toHaveBeenCalled();
+    expect(createPrintQr).toHaveBeenCalledExactlyOnceWith('https://example.com/', null);
+  });
+
+  it('LP にロゴが無ければ、欄を出さない', async () => {
+    const user = userEvent.setup();
+    render(<PrintQr projectId="p1" poster={{ ...poster, logo: undefined }} />);
+    await user.click(screen.getByText('印刷用の QR コードを作る'));
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.getByRole('button', { name: 'QR コードを作る' })).toBeInTheDocument();
+  });
+
+  it('チェックを付けると、LP のロゴを読んで QR コードに入れ、ポスターにも渡す', async () => {
+    const { user, input, check } = await openWithLogo();
+    await user.click(check);
+    await user.type(input, 'https://example.com/{Enter}');
+    await screen.findByRole('img', { name: '印刷用の QR コード' });
+    expect(loadQrLogo).toHaveBeenCalledExactlyOnceWith('p1', 'image-1.png', '#e52e2e');
+    expect(createPrintQr).toHaveBeenCalledExactlyOnceWith('https://example.com/', logo);
+    await user.click(screen.getByRole('checkbox', { name: /背景の景色を入れる/ }));
+    await user.click(screen.getByRole('button', { name: 'ポスターを作る' }));
+    expect(createPoster).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ url: 'https://example.com/', qrLogo: logo }),
+      null,
+    );
+  });
+
+  it('チェックを変えると QR コードとポスターの欄を消し、作り直すまで出さない', async () => {
+    const { user, input, check } = await openWithLogo();
+    await user.click(check);
+    await user.type(input, 'https://example.com/{Enter}');
+    await screen.findByRole('img', { name: '印刷用の QR コード' });
+    await user.click(check);
+    expect(qr()).toBeNull();
+    expect(screen.queryByRole('region')).toBeNull();
+    await user.click(check);
+    expect(qr()).toBeNull();
+  });
+
+  it('書き出し直してロゴが変わったり無くなったりしたら、前のロゴの QR コードを消す', async () => {
+    const { user, input, check, update } = await openWithLogo();
+    await user.click(check);
+    await user.type(input, 'https://example.com/{Enter}');
+    await screen.findByRole('img', { name: '印刷用の QR コード' });
+    update({ ...poster, title: '春の宝探し' });
+    expect(qr()).toBeInTheDocument();
+    update({ ...poster, logo: 'image-2.png' });
+    expect(qr()).toBeNull();
+    update({ ...poster, logo: undefined });
+    expect(qr()).toBeNull();
+  });
+
+  it('ロゴを読む間はボタンを押せず、その間に URL を変えたら、できた物を出さない', async () => {
+    let settle = (_logo: QrLogo) => {};
+    vi.mocked(loadQrLogo).mockReturnValueOnce(
+      new Promise((resolve) => {
+        settle = resolve;
+      }),
+    );
+    const { user, input, check } = await openWithLogo();
+    await user.click(check);
+    await user.type(input, 'https://example.com/{Enter}');
+    expect(screen.getByRole('button', { name: 'QR コードを作っています…' })).toBeDisabled();
+    await user.type(input, 'a');
+    await act(async () => settle(logo));
+    expect(qr()).toBeNull();
+    expect(screen.getByRole('button', { name: 'QR コードを作る' })).toBeEnabled();
+  });
+
+  it('ロゴを読めなければ理由を出し、URL の誤りとは言わず、もう一度作れる', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failure = new Error('404');
+    vi.mocked(loadQrLogo).mockRejectedValueOnce(failure);
+    const { user, input, check } = await openWithLogo();
+    await user.click(check);
+    await user.type(input, 'https://example.com/{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent(LOGO_FAILED);
+    expect(log).toHaveBeenCalledWith(failure);
+    expect(input).toHaveAttribute('aria-invalid', 'false');
+    expect(createPrintQr).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'QR コードを作る' }));
+    expect(await screen.findByRole('img', { name: '印刷用の QR コード' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('ロゴは読めて QR コードを作れなかったときは、ロゴのせいにしない', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(createPrintQr).mockRejectedValueOnce(new Error('canvas'));
+    const { user, input, check } = await openWithLogo();
+    await user.click(check);
+    await user.type(input, 'https://example.com/{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'QR コードを作れませんでした。もう一度お試しください',
+    );
+  });
+
+  it('使えない URL のときは、ロゴを読まずに URL の誤りだけを出す', async () => {
+    const { user, input, check } = await openWithLogo();
+    await user.click(check);
+    await user.type(input, 'http://example.com/{Enter}');
+    expect(screen.getByRole('alert')).toHaveTextContent('http:// の URL では');
+    expect(loadQrLogo).not.toHaveBeenCalled();
   });
 });

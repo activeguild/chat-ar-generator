@@ -2,7 +2,10 @@ import QRCode from 'qrcode';
 import { type ArConfig, isImageTracking } from '../ar/config';
 import { frontCuts } from '../ar360/front';
 import { panoramaFile } from '../ar360/scenes';
-import { QUIET_ZONE } from './printQr';
+import { drawLogo, logoHole, type QrLogo, WHITE } from './qrLogo';
+
+/** QR コードの規格が求める余白（マスの数） */
+export const QUIET_ZONE = 4;
 
 /** ポスターに入れる絵。360 度は背景（scene）、画像トラッキングはかざす画像（target）。file は書き出したページのフォルダでの名前、turn は背景の正面の向き */
 type PosterPicture = { kind: 'scene' | 'target'; file: string; turn?: number | undefined };
@@ -11,7 +14,11 @@ type PosterPicture = { kind: 'scene' | 'target'; file: string; turn?: number | u
 export type ArLook = { title: string; color: string; textColor: string };
 
 /** AR の設定から決まるポスターの見た目 */
-export type PosterStyle = ArLook & { picture: PosterPicture };
+export type PosterStyle = ArLook & {
+  picture: PosterPicture;
+  /** LP のロゴの、書き出したページのフォルダでの名前 */
+  logo?: string | undefined;
+};
 
 export type Poster = {
   heading: string;
@@ -20,6 +27,8 @@ export type Poster = {
   url: string;
   color: string;
   textColor: string;
+  /** QR コードの真ん中に入れるロゴ */
+  qrLogo?: QrLogo | null;
 };
 
 export function posterStyle(config: ArConfig): PosterStyle {
@@ -27,7 +36,8 @@ export function posterStyle(config: ArConfig): PosterStyle {
   const picture: PosterPicture = isImageTracking(config)
     ? { kind: 'target', file: config.target.file }
     : { kind: 'scene', file: panoramaFile(config.background), turn: config.background.turn };
-  return { title, color: lp.buttonColor, textColor: lp.buttonTextColor, picture };
+  const logo = lp.blocks.find((block) => block.type === 'logo')?.file;
+  return { title, color: lp.buttonColor, textColor: lp.buttonTextColor, picture, logo };
 }
 
 export type LoadedPicture = Pick<PosterPicture, 'kind' | 'turn'> & { image: HTMLImageElement };
@@ -66,7 +76,6 @@ const QR: QrBox = { centerX: WIDTH / 2, centerY: 2090, size: 1300 };
 const LINE_HEIGHT = 1.3;
 const SIZE_STEP = 5;
 const FONT_FAMILY = '"Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif';
-const WHITE = '#ffffff';
 export const BLACK = '#000000';
 
 /** 文字を置く場所（中心と大きさ）と、文字の大きさの上限・下限 */
@@ -199,9 +208,27 @@ export function drawText(g: CanvasRenderingContext2D, text: string, box: TextBox
   });
 }
 
+/** ロゴの場所を空けた、QR コードのマスの並び。隠れる分を直せるように、誤り訂正をいちばん強くする */
+export function cellsAroundLogo(url: string, logo: QrLogo) {
+  const { size, data } = QRCode.create(url, { errorCorrectionLevel: 'H' }).modules;
+  const { width, height } = logoHole(size, logo.image.width / logo.image.height);
+  const x = (size - width) / 2;
+  const y = (size - height) / 2;
+  const open = Uint8Array.from(data);
+  for (let row = y; row < y + height; row += 1)
+    open.fill(0, row * size + x, row * size + x + width);
+  return { size, data: open, hole: { x, y, width, height } };
+}
+
 /** QR コードを、場所に収まるいちばん大きな整数の px のマスで描く。色は、呼ぶ側が fillStyle に入れておく */
-export function drawQr(g: CanvasRenderingContext2D, url: string, box: QrBox) {
-  const { size, data } = QRCode.create(url, { errorCorrectionLevel: 'M' }).modules;
+export function drawQr(
+  g: CanvasRenderingContext2D,
+  url: string,
+  box: QrBox,
+  logo: QrLogo | null = null,
+) {
+  const around = logo && cellsAroundLogo(url, logo);
+  const { size, data } = around ?? QRCode.create(url, { errorCorrectionLevel: 'M' }).modules;
   const scale = Math.floor(box.size / (size + QUIET_ZONE * 2));
   const left = Math.round(box.centerX - (scale * size) / 2);
   const top = Math.round(box.centerY - (scale * size) / 2);
@@ -209,6 +236,10 @@ export function drawQr(g: CanvasRenderingContext2D, url: string, box: QrBox) {
     if (dark)
       g.fillRect(left + (i % size) * scale, top + Math.floor(i / size) * scale, scale, scale);
   });
+  if (logo && around) {
+    const { x, y } = around.hole;
+    drawLogo(g, logo, around.hole, { left: left + x * scale, top: top + y * scale, cell: scale });
+  }
 }
 
 /** 白い紙を用意して描かせ、PNG の data URL にする */
@@ -242,7 +273,7 @@ function drawPlain(g: CanvasRenderingContext2D, poster: Poster) {
   if (poster.message !== '') drawText(g, poster.message, MESSAGE, 700);
   drawText(g, SCAN, CAPTION, 700);
   drawText(g, poster.url, URL_TEXT, 400);
-  drawQr(g, poster.url, QR);
+  drawQr(g, poster.url, QR, poster.qrLogo);
 }
 
 /** 絵を描く場所（左上と大きさ） */
@@ -316,7 +347,7 @@ function drawWithPicture(g: CanvasRenderingContext2D, poster: Poster, picture: L
   if (kind === 'scene') drawText(g, SCAN, SIDE_CAPTION, 700);
   else for (const { text, box } of TARGET_STEPS) drawText(g, text, box, 700);
   drawText(g, poster.url, SIDE_URL, 400);
-  drawQr(g, poster.url, PICTURE_QR);
+  drawQr(g, poster.url, PICTURE_QR, poster.qrLogo);
 }
 
 /** ポスターの PNG（そのまま保存できる data URL）。絵を渡すと、絵の入った並びにする */
