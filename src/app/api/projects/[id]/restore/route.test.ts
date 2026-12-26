@@ -42,6 +42,11 @@ describe('POST /api/projects/<ID>/restore', () => {
     const response = await post(id, '{"version":1}');
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ project: { config, publishedVersion: 3 } });
+    const stale = await post(id, '{"version":2,"baseVersion":2}');
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toEqual({
+      error: 'この後に内容が変わったため、戻しませんでした。戻す版を選んでください',
+    });
     const missing = await post(id, '{"version":9}');
     expect(missing.status).toBe(400);
     expect(await missing.json()).toEqual({ error: 'このバージョンはもう残っていません' });

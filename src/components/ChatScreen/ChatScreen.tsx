@@ -507,11 +507,12 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     composer.setSelectionRange(text.length, text.length);
   };
 
-  const restore = (version: number) => {
+  /** baseVersion は、「1 つ前」がどの版かを決めたときの書き出しの版（一覧で版を選んだときは無い） */
+  const restore = (version: number, baseVersion?: number) => {
     setAwaited({ version, sent: shown.current });
     void run(
       async () => {
-        setProject(await restoreVersion(projectId, version));
+        setProject(await restoreVersion(projectId, version, baseVersion));
       },
       // 書き出している間は、まだ会話に吹き出しが無い
       (latest, sent) => latest.restoring === version || said(restoreBubble(version))(latest, sent),
@@ -810,7 +811,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                         variant="compact"
                         className={styles.undo}
                         disabled={locked}
-                        onClick={() => restore(undo.version)}
+                        onClick={() => restore(undo.version, publishedVersion)}
                       >
                         <Undo2 size={16} aria-hidden="true" />
                         この変更を元に戻す

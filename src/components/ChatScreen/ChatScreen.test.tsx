@@ -1124,7 +1124,7 @@ describe('ChatScreen', () => {
         expect(undo().closest('li')).toHaveTextContent('変わった所: 背景');
         vi.mocked(restoreVersion).mockReturnValueOnce(reply.promise);
         await userEvent.dblClick(undo());
-        expect(restoreVersion).toHaveBeenCalledExactlyOnceWith('p1', 1);
+        expect(restoreVersion).toHaveBeenCalledExactlyOnceWith('p1', 1, 2);
         expect(undo()).toBeDisabled();
         expect(screen.getByRole('status')).toHaveTextContent('考えています…');
         reply.resolve({ ...after, timeline: [...changed.timeline, ...after.timeline.slice(1)] });
@@ -1143,6 +1143,30 @@ describe('ChatScreen', () => {
         expect(alert).toHaveTextContent('戻せません');
         expect(screen.getByRole('region', { name: '前の内容に戻す' })).toContainElement(alert);
         expect(undo()).toBeEnabled();
+      });
+
+      it('質問で終わった回は、質問のカードの下に出す。前の回には変わった所だけが残る', async () => {
+        await show({
+          ...changed,
+          publishedVersion: 3,
+          versions: [version(3), version(2), version(1)],
+          timeline: [
+            ...changed.timeline,
+            { kind: 'user', text: '明るくして' },
+            { kind: 'question', question, answer: null, published: true, changes: ['物の色'] },
+          ],
+          pendingQuestion: question,
+        });
+        expect(screen.getByText('変わった所: 背景')).toBeInTheDocument();
+        expect(undo().closest('li')).toHaveTextContent('変わった所: 物の色');
+        vi.mocked(restoreVersion).mockResolvedValueOnce(after);
+        await userEvent.click(undo());
+        expect(restoreVersion).toHaveBeenCalledExactlyOnceWith('p1', 2, 3);
+      });
+
+      it('別のタブの依頼を待っている間は押せない', async () => {
+        await show({ ...changed, waiting: true });
+        expect(undo()).toBeDisabled();
       });
 
       it('続けられないプロジェクトでは押せない。戻す先が無ければ出ない', async () => {
@@ -1175,7 +1199,7 @@ describe('ChatScreen', () => {
       await open();
       vi.mocked(restoreVersion).mockReturnValueOnce(reply.promise);
       await userEvent.click(button(1));
-      expect(restoreVersion).toHaveBeenCalledExactlyOnceWith('p1', 1);
+      expect(restoreVersion).toHaveBeenCalledExactlyOnceWith('p1', 1, undefined);
       expect(button(1)).toBeDisabled();
       expect(screen.getByText('戻しています…')).toBeInTheDocument();
       expect(screen.getByRole('status')).toHaveTextContent('考えています…');

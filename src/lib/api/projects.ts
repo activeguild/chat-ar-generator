@@ -9,6 +9,7 @@ import type {
   MessageRequest,
   ProjectListResponse,
   ProjectResponse,
+  RestoreRequestBody,
   ShareCardRequest,
   ShareInfo,
   ShareResponse,
@@ -144,11 +145,18 @@ export async function confirmEdit(id: string, edit: EditRequestBody): Promise<Pr
   return body.project;
 }
 
-/** 前に書き出した内容（version の版）に戻し、Claude にも知らせる（Claude の返答まで待つ） */
-export async function restoreVersion(id: string, version: number): Promise<ProjectView> {
+/**
+ * 前に書き出した内容（version の版）に戻し、Claude にも知らせる（Claude の返答まで待つ）。
+ * baseVersion を渡すと、書き出しがその版から進んでいたら戻さずに断られる
+ */
+export async function restoreVersion(
+  id: string,
+  version: number,
+  baseVersion?: number,
+): Promise<ProjectView> {
   const body = await request<ProjectResponse>(
     `/api/projects/${id}/restore`,
-    json({ version }),
+    json({ version, baseVersion } satisfies RestoreRequestBody),
     TURN_TIMEOUT_MS,
   );
   return body.project;

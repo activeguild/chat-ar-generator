@@ -1063,6 +1063,24 @@ describe('projectService', () => {
       expect(await store.get(other.id)).toEqual(other);
     });
 
+    it('ボタンを出したときの版から進んでいたら 409 で、間に入った手の編集を消さない', async () => {
+      const id = await twoVersions();
+      const file = join(root, 'data', 'projects', id, 'project.json');
+      const before = await readFile(file, 'utf8');
+      for (const baseVersion of [1, 3]) {
+        expect(await service.restore(id, 1, baseVersion)).toEqual({
+          ok: false,
+          status: 409,
+          error: 'この後に内容が変わったため、戻しませんでした。戻す版を選んでください',
+        });
+      }
+      expect(await readFile(file, 'utf8')).toBe(before);
+      expect(await service.restore(id, 1, 2)).toMatchObject({
+        ok: true,
+        value: { config, publishedVersion: 3 },
+      });
+    });
+
     it('残っていない版・いまの版・いまの決まりに合わない版は 400 で、何も変えない', async () => {
       const id = await twoVersions();
       const file = join(root, 'data', 'projects', id, 'project.json');

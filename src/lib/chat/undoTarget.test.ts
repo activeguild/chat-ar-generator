@@ -34,6 +34,14 @@ describe('undoTarget', () => {
     expect(undoTarget(project(timeline))).toEqual({ index: 3, version: 2 });
   });
 
+  it('1 回の返答で何度も書き出して番号が飛んでいても、残っている 1 つ前の版を返す', () => {
+    const timeline = [user('季節を変えて'), reply(['背景'])];
+    expect(undoTarget(project(timeline, [version(3), version(1)]))).toEqual({
+      index: 1,
+      version: 1,
+    });
+  });
+
   it('質問で終わった回と、その後に失敗が続いた回でも返す', () => {
     const asked: TimelineItem = {
       kind: 'question',

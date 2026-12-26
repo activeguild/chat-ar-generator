@@ -161,6 +161,13 @@ describe('parseEditRequest', () => {
 describe('parseRestoreRequest', () => {
   it('1 以上の整数の版だけを受け付ける', () => {
     expect(parseRestoreRequest({ version: 1 })).toEqual({ version: 1 });
+    expect(parseRestoreRequest({ version: 1, baseVersion: 2 })).toEqual({
+      version: 1,
+      baseVersion: 2,
+    });
+    for (const baseVersion of [0, 1.5, '2', null]) {
+      expect(parseRestoreRequest({ version: 1, baseVersion })).toBeNull();
+    }
     for (const value of [null, {}, { version: 0 }, { version: 1.5 }, { version: '1' }]) {
       expect(parseRestoreRequest(value)).toBeNull();
     }

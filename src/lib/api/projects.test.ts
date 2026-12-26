@@ -105,6 +105,9 @@ describe('projects API', () => {
     await expect(restoreVersion('p1', 2)).resolves.toEqual(project);
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/projects/p1/restore');
     expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ method: 'POST', body: '{"version":2}' });
+    const undoMock = stubFetch(Response.json({ project }));
+    await restoreVersion('p1', 2, 3);
+    expect(undoMock.mock.calls[0]?.[1]).toMatchObject({ body: '{"version":2,"baseVersion":3}' });
     expect(timeout).toHaveBeenCalledWith(TURN_TIMEOUT_MS);
   });
 
