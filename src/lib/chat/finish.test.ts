@@ -188,14 +188,32 @@ describe('resolveAnswer', () => {
     );
   });
 
-  it('1 問で選んだ形に型を選んだ後の使い方を添えるのは、まだ書き出していないときだけ（first-card-shape-samples.md の R4）', () => {
+  it('1 問で選んだ形に使い方を添えるのは、まだ書き出していないときだけ（first-card-shape-samples.md の R4）', () => {
     const single = { ...question, options: [{ label: '星', value: 'shape-star' }] };
     const sent = (current: typeof config | null) =>
       resolveAnswer(single, { choices: ['shape-star'], text: '' }, current);
-    const early = expect.stringContaining('型を選んでもらった後の書き出しで使う');
+    const early = expect.stringContaining('この形は、次に書き出すときに使う');
     expect(sent(null)).toHaveProperty('sent', early);
     expect(sent(config)).toHaveProperty('sent', expect.stringContaining('の shape: star。'));
     expect(sent(config)).not.toHaveProperty('sent', early);
+  });
+
+  it('まとめた質問で形を選んで残りを任せたときは、型を待たずに次の書き出しで使わせる（first-card-shape-samples.md の R4）', () => {
+    const options = [{ label: '星', value: 'shape-star' }];
+    const part = { text: '何を？', options, multiple: true, allowText: true };
+    const parts = [
+      { ...part, label: '用途', options: [] },
+      { ...part, label: 'オブジェクト' },
+    ];
+    const answer = { ...blank, parts: [blank, { choices: ['shape-star'], text: '' }] };
+    const result = resolveAnswer({ ...bundle, parts }, { ...answer, finish: true }, config);
+    expect(result).toHaveProperty(
+      'sent',
+      expect.stringContaining(
+        'この形は、次に書き出すときに使う。この後に型を選んでもらう質問をするなら、選んでもらってから書き出す。',
+      ),
+    );
+    expect(result).toHaveProperty('sent', expect.stringMatching(/ask_user は呼ばない/));
   });
 
   it('長すぎる記述・質問に無い選択肢は、お任せでも断る', () => {

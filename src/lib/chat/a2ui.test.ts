@@ -1340,7 +1340,7 @@ describe('まとめた質問', () => {
       expect(note).toContain('自由に書いた直しがあれば、そこだけは書かれたとおりにする');
       expect(note).toContain('見本の絵の色は例なので');
       expect(note).toContain(
-        '型がまだ決まっていなければ、この形は、型を選んでもらった後の書き出しで使う',
+        'この形は、次に書き出すときに使う。この後に型を選んでもらう質問をするなら、選んでもらってから書き出す',
       );
       expect(note).toContain('見える形に替えて、替えたことを伝える');
       expect(note).not.toContain('snow');
@@ -1358,7 +1358,7 @@ describe('まとめた質問', () => {
       const early = answerNote(single, { choices: ['shape-star'] }, true);
       expect(early.startsWith(usual)).toBe(true);
       expect(early).toContain(
-        '型がまだ決まっていなければ、この形は、型を選んでもらった後の書き出しで使う',
+        'この形は、次に書き出すときに使う。この後に型を選んでもらう質問をするなら、選んでもらってから書き出す',
       );
       expect(answerNote(single, { choices: ['shape-star'] }, false)).toBe(usual);
       expect(answerNote(single, { choices: ['photo'] }, true)).toBe('');
