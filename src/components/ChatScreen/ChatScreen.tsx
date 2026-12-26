@@ -110,6 +110,16 @@ type Sent = Pick<ProjectView, 'updatedAt' | 'publishedVersion'> & {
 /** 前の内容に戻す操作。baseVersion は「この変更を元に戻す」を出したときの版（一覧で版を選んだときは無い） */
 type Restoring = { version: number; baseVersion?: number };
 
+/** 戻す操作を受け付けて、戻し終えているか */
+function wasRestored({ version, baseVersion }: Restoring): Accepted {
+  const bubble = restoreBubble(version);
+  if (baseVersion === undefined) return said(bubble);
+  // 別のタブが同じ版に戻した後に別の変更をしていると、同じ吹き出しがあっても、いまは戻った内容ではない
+  return ({ versions, timeline }) =>
+    versions.some((v) => v.version === baseVersion + 1 && v.label === bubble) &&
+    timeline.findLast((item) => item.kind === 'user' || item.kind === 'notice')?.text === bubble;
+}
+
 /**
  * 「この変更を元に戻す」（baseVersion のある操作）で戻せなかったとき、押し直しを勧めてはいけない理由。無ければ null。
  * 版が進むと、ボタンは別の変更を戻すものに替わる
@@ -310,7 +320,8 @@ export function ChatScreen({ projectId }: { projectId: string }) {
             setProject(latest);
             await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
             if (signal.aborted) return false;
-            latest = await refetch();
+            // 取り直せなくても、画面に出した 1 回目の内容で理由を決める
+            latest = (await refetch()) ?? latest;
           }
           if (latest !== null) {
             setProject(latest);
@@ -324,13 +335,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
           if (latest !== null) {
             setProject(latest);
             // 応答が切れた後に押し直した「この変更を元に戻す」は、前に押した分で版が進んで断られる
-            if (
-              restored?.baseVersion !== undefined &&
-              latest.publishedVersion === restored.baseVersion + 1 &&
-              accepted(latest, sent)
-            ) {
-              return true;
-            }
+            if (restored?.baseVersion !== undefined && accepted(latest, sent)) return true;
             if (latest.waiting) {
               // 戻す操作では、待っているのが前に押した同じ操作なら、そのまま待つ。別の依頼なら、戻していないことを伝える
               // （待ち終わった後も残るので、その時に読んでも正しい文にする）
@@ -449,7 +454,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     if (awaited === null || busy || load.phase !== 'ready' || load.project.restoring !== null)
       return;
     setAwaited(null);
-    if (error !== null || said(restoreBubble(awaited.version))(load.project, awaited.sent)) return;
+    if (error !== null || wasRestored(awaited)(load.project, awaited.sent)) return;
     setPlace('history');
     setError(undoProblem(awaited, load.project) ?? RESTORE_FAILED);
   }, [awaited, busy, load, error]);
@@ -540,15 +545,16 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     composer.setSelectionRange(text.length, text.length);
   };
 
-  const restore = (version: number, baseVersion?: number) => {
-    setAwaited({ version, baseVersion, sent: shown.current });
+  const restore = (restoring: Restoring) => {
+    const { version, baseVersion } = restoring;
+    setAwaited({ ...restoring, sent: shown.current });
     void run(
       async () => {
         setProject(await restoreVersion(projectId, version, baseVersion));
       },
       // 書き出している間は、まだ会話に吹き出しが無い
-      (latest, sent) => latest.restoring === version || said(restoreBubble(version))(latest, sent),
-      { version, baseVersion },
+      (latest, sent) => latest.restoring === version || wasRestored(restoring)(latest, sent),
+      restoring,
     );
   };
 
@@ -767,7 +773,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                       disabled={locked}
                       restoring={restoring && historyError === null}
                       error={historyError}
-                      onRestore={restore}
+                      onRestore={(version) => restore({ version })}
                     />
                   ),
                 },
@@ -843,7 +849,9 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                         variant="compact"
                         className={styles.undo}
                         disabled={locked}
-                        onClick={() => restore(undo.version, publishedVersion)}
+                        onClick={() =>
+                          restore({ version: undo.version, baseVersion: publishedVersion })
+                        }
                       >
                         <Undo2 size={16} aria-hidden="true" />
                         この変更を元に戻す

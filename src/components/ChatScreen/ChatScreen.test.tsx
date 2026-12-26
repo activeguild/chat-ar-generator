@@ -1109,6 +1109,12 @@ describe('ChatScreen', () => {
           { kind: 'assistant', text: '夕方にしました', published: true, changes: ['背景'] },
         ],
       };
+      const restored = { ...version(3), label: 'バージョン 1 に戻しました' };
+      const undone: ProjectView = {
+        ...after,
+        versions: [restored, version(2), version(1)],
+        timeline: [...changed.timeline, ...after.timeline.slice(1)],
+      };
       const undo = () => screen.getByRole('button', { name: 'この変更を元に戻す' });
 
       async function show(initial: ProjectView) {
@@ -1239,33 +1245,75 @@ describe('ChatScreen', () => {
         await userEvent.click(undo());
         expect(await screen.findByRole('alert')).toHaveTextContent(NETWORK_ERROR);
         vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError('変わりました', 409));
+        vi.mocked(fetchProject).mockResolvedValueOnce(undone);
+        await userEvent.click(undo());
+        expect(await screen.findByText('戻しました')).toBeInTheDocument();
+        expect(screen.queryByRole('alert')).toBeNull();
+      });
+
+      it.each([
+        ['断られた', new ApiError('変わりました', 409)],
+        ['応答が届かなかった', new ApiError(NETWORK_ERROR, null)],
+      ])(
+        '同じ版に戻した後に別の変更（画像の添付など）が入っていて%sら、戻していないと伝える',
+        async (_, cause) => {
+          vi.spyOn(console, 'error').mockImplementation(() => {});
+          await show(changed);
+          vi.useFakeTimers({ shouldAdvanceTime: true });
+          vi.mocked(restoreVersion).mockRejectedValueOnce(cause);
+          vi.mocked(fetchProject).mockResolvedValue({
+            ...undone,
+            publishedVersion: 4,
+            versions: [version(4), ...undone.versions],
+            timeline: [...undone.timeline, { kind: 'notice', text: '画像を受け取りました' }],
+          });
+          fireEvent.click(undo());
+          await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS));
+          expect(screen.getByRole('alert')).toHaveTextContent(
+            'この後に内容が変わったため、戻しませんでした',
+          );
+        },
+      );
+
+      it('応答が届かず、戻した返答の中で Claude も書き出し直していたら、戻ったものとして扱う', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        await show(changed);
+        vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError(NETWORK_ERROR, null));
         vi.mocked(fetchProject).mockResolvedValueOnce({
-          ...after,
-          timeline: [...changed.timeline, ...after.timeline.slice(1)],
+          ...undone,
+          publishedVersion: 4,
+          versions: [{ ...restored, version: 4 }, ...undone.versions],
         });
         await userEvent.click(undo());
         expect(await screen.findByText('戻しました')).toBeInTheDocument();
         expect(screen.queryByRole('alert')).toBeNull();
       });
 
-      it('戻した後に別の書き出し（画像の添付など）が入っていたら、断られた理由を出す', async () => {
+      it('2 回目の取り直しに失敗しても、1 回目で版が進んでいたら、押し直しを勧めない', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         await show(changed);
-        vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError('変わりました', 409));
-        vi.mocked(fetchProject).mockResolvedValueOnce({
-          ...after,
-          publishedVersion: 4,
-          versions: [version(4), ...after.versions],
-          timeline: [
-            ...changed.timeline,
-            ...after.timeline.slice(1),
-            { kind: 'notice', text: '画像を受け取りました' },
-          ],
-        });
-        await userEvent.click(undo());
-        expect(await screen.findByRole('alert')).toHaveTextContent(
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError(NETWORK_ERROR, null));
+        vi.mocked(fetchProject)
+          .mockResolvedValueOnce({
+            ...changed,
+            publishedVersion: 3,
+            versions: [version(3), ...changed.versions],
+          })
+          .mockRejectedValueOnce(new ApiError(NETWORK_ERROR, null));
+        fireEvent.click(undo());
+        await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS));
+        expect(screen.getByRole('alert')).toHaveTextContent(
           'この後に内容が変わったため、戻しませんでした',
         );
+      });
+
+      it('思わぬ失敗では、その文を出す', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        await show(changed);
+        vi.mocked(restoreVersion).mockRejectedValueOnce(new Error('想定外です'));
+        await userEvent.click(undo());
+        expect(await screen.findByRole('alert')).toHaveTextContent('想定外です');
       });
 
       it('断られた理由が版そのものにあるときは、別の依頼が処理中でも、その理由を出す', async () => {
