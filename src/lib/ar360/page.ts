@@ -468,6 +468,13 @@ function blockHtml(
       });
       return `<figure class="${classes.join(' ')}"${label}>${caption}<ul role="list" aria-label="ロゴ">${items.join('')}</ul></figure>`;
     }
+    case 'schedule':
+      return `<ol class="lp-schedule" role="list">${block.plans
+        .map(({ time, title, detail }) => {
+          const more = detail.trim() === '' ? '' : `<p>${escapeHtml(detail)}</p>`;
+          return `<li><span>${escapeHtml(time)}</span><strong>${escapeHtml(title)}</strong>${more}</li>`;
+        })
+        .join('')}</ol>`;
     // step を書くと、iPhone の読み上げのスワイプがその幅でしか動かない（省くと 5% ほど）。
     // 境目は lp-compare.js が動かす。名前は画像の代わりの文で読まれるので、2 回読ませない
     case 'compare': {

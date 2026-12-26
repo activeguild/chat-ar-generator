@@ -140,6 +140,7 @@ describe('LpLayers', () => {
       compare: '見比べる写真',
       voices: 'お客様の声',
       logos: 'ロゴの並び',
+      schedule: '予定表',
     });
   });
 
@@ -217,6 +218,7 @@ describe('LpLayers', () => {
       '見比べる写真',
       'お客様の声',
       'ロゴの並び',
+      '予定表',
     ]);
     expect(kind).toHaveValue('text');
     await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
@@ -368,6 +370,18 @@ describe('LpLayers', () => {
         after: 'image-3.png',
       }),
     );
+  });
+
+  it('予定表は、開始ボタンの前に足され、一覧には 1 つ目の名前を添える（lp-schedule.md の R3）', async () => {
+    render(<Harness />);
+    await userEvent.selectOptions(screen.getByLabelText('足す部品'), 'schedule');
+    await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
+    expect(screen.getByRole('button', { name: '予定表: 予定' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const types = latest.lp.blocks.map((b) => b.type);
+    expect(types.indexOf('schedule')).toBe(types.indexOf('button') - 1);
   });
 
   it('お客様の声は、開始ボタンの前に足され、一覧には 1 つ目の感想を添える（lp-voices.md の R3）', async () => {
