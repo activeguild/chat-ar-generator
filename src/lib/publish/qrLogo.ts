@@ -10,22 +10,25 @@ export type QrLogo = {
 export const WHITE = '#ffffff';
 const DARK_GROUND = '#333333';
 
-/** 覆う面積の目安と上限、1 辺の上限（QR コードの 1 辺に対する割合）。誤り訂正 H で直せる量に、汚れや反射の分を残す */
-const AREA = 0.055;
-const MAX_AREA = 0.08;
-const MAX_SIDE = 0.4;
+/**
+ * 覆う面積の目安と、1 辺の上限（QR コードの 1 辺に対する割合）。
+ * 誤りは、細かく分けたまとまりごとに直される。どのまとまりでも、直せる量の 3 分の 1 以上を汚れや反射の分に残す
+ */
+const AREA = 0.05;
+const MAX_SIDE = 0.33;
 const MIN_CELLS = 5;
+/** ロゴを入れる QR コードの、いちばん小さい型番。これより小さいと、横長のロゴがまとまりの 1 つに集中する */
+export const MIN_LOGO_VERSION = 6;
 
 /** マスの数。QR コードの 1 辺はいつも奇数なので、真ん中にそろうように奇数にする */
 const oddCells = (cells: number) => Math.max(2 * Math.round((cells - 1) / 2) + 1, MIN_CELLS);
 
 /** ロゴを入れるために空ける、真ん中の長方形（マスの数）。aspect はロゴの横 ÷ 縦 */
 export function logoHole(size: number, aspect: number): { width: number; height: number } {
-  const width = oddCells(size * Math.min(MAX_SIDE, Math.sqrt(AREA * aspect)));
-  const height = oddCells(size * Math.min(MAX_SIDE, Math.sqrt(AREA / aspect)));
-  // マスの少ない QR コードでは、短い辺を最小のマスに上げた分だけ覆いすぎるので、長い辺を縮める
-  if (width * height <= MAX_AREA * size ** 2) return { width, height };
-  return width > height ? { width: width - 2, height } : { width, height: height - 2 };
+  return {
+    width: oddCells(size * Math.min(MAX_SIDE, Math.sqrt(AREA * aspect))),
+    height: oddCells(size * Math.min(MAX_SIDE, Math.sqrt(AREA / aspect))),
+  };
 }
 
 /** いちばん暗い成分がこの値以上の色は、白と見分けにくい */

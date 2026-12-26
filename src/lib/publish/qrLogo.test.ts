@@ -27,27 +27,98 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('logoHole', () => {
-  const sizes = Array.from({ length: 24 }, (_, i) => 25 + i * 4);
-  const aspects = [0.01, 0.25, 0.5, 1, 2, 4, 10, 100];
+/** 誤り訂正 H の、型番ごとの [まとまりの数, まとまり 1 つの訂正用の語の数]（QR コードの規格の表） */
+const H_BLOCKS: Record<number, [number, number]> = {
+  6: [4, 28],
+  7: [5, 26],
+  8: [6, 26],
+  9: [8, 24],
+  10: [8, 28],
+  11: [11, 24],
+  12: [11, 28],
+  13: [16, 22],
+  14: [16, 24],
+  15: [18, 24],
+  16: [16, 30],
+  17: [19, 28],
+  18: [21, 28],
+  19: [25, 26],
+};
 
-  it.each(aspects)(
-    '縦横の比 %s でも、覆うのは面積の 8% 以下の奇数のマスで、3 つの印とその列に重ならない',
-    (aspect) => {
-      for (const size of sizes) {
-        const { width, height } = logoHole(size, aspect);
-        expect((width * height) / size ** 2).toBeLessThanOrEqual(0.08);
-        expect([width % 2, height % 2]).toEqual([1, 1]);
-        // 角の印は端から 8 マス。端から 7 マス目には、マスの位置を知らせる列がある
-        expect((size - Math.max(width, height)) / 2).toBeGreaterThanOrEqual(7);
+/** 8 マスで 1 つの語が並ぶ順に、マスの番号を返す（右下から 2 列ずつ、上下に折り返す） */
+function cellOrder({ size, reservedBit }: QRCode.BitMatrix): number[] {
+  const order: number[] = [];
+  let up = true;
+  for (let right = size - 1; right > 0; right -= 2) {
+    // 左の縦の目盛りの列は飛ばす
+    if (right === 6) right -= 1;
+    for (let step = 0; step < size; step += 1) {
+      const row = up ? size - 1 - step : step;
+      for (const column of [right, right - 1]) {
+        const cell = row * size + column;
+        if (!reservedBit[cell]) order.push(cell);
       }
+    }
+    up = !up;
+  }
+  return order;
+}
+
+/** 覆った所にかかる語の数を、いちばん多いまとまりで数え、直せる数に対する割合にする */
+function worstLoss(version: number, aspect: number): number {
+  const { modules } = QRCode.create('https://example.com/', { errorCorrectionLevel: 'H', version });
+  const { size } = modules;
+  const { width, height } = logoHole(size, aspect);
+  const [blocks, spare] = H_BLOCKS[version] ?? [0, 0];
+  const order = cellOrder(modules);
+  const words = Math.floor(order.length / 8);
+  const dataWords = words - blocks * spare;
+  const short = Math.floor(dataWords / blocks);
+  const longBlocks = dataWords % blocks;
+  // 語は、まとまりから 1 つずつ順に取り出して並ぶ。長いまとまりの最後の 1 語だけは、データの終わりに並ぶ
+  const blockOf = (word: number) => {
+    if (word < short * blocks) return word % blocks;
+    if (word < dataWords) return blocks - longBlocks + (word - short * blocks);
+    return (word - dataWords) % blocks;
+  };
+  const lost = Array.from({ length: blocks }, () => new Set<number>());
+  order.slice(0, words * 8).forEach((cell, i) => {
+    const across = Math.abs((cell % size) - (size - 1) / 2) <= width / 2;
+    const down = Math.abs(Math.floor(cell / size) - (size - 1) / 2) <= height / 2;
+    const word = Math.floor(i / 8);
+    if (across && down) lost[blockOf(word)]?.add(word);
+  });
+  return Math.max(...lost.map((set) => set.size)) / (spare / 2);
+}
+
+describe('logoHole', () => {
+  const versions = Object.keys(H_BLOCKS).map(Number);
+  const aspects = [0.01, 0.25, 1 / 3, 0.5, 0.7, 1, 1.4, 2, 3, 4, 10, 100];
+
+  it.each(aspects)('縦横の比 %s でも、覆うのは面積の 8% 以下で、奇数のマスにする', (aspect) => {
+    for (const version of versions) {
+      const size = 17 + version * 4;
+      const { width, height } = logoHole(size, aspect);
+      expect((width * height) / size ** 2).toBeLessThanOrEqual(0.08);
+      expect([width % 2, height % 2]).toEqual([1, 1]);
+      // 角の印は端から 8 マス。端から 7 マス目には、マスの位置を知らせる列がある
+      expect((size - Math.max(width, height)) / 2).toBeGreaterThanOrEqual(8);
+    }
+  });
+
+  it.each(versions)(
+    '型番 %s のどのまとまりでも、直せる量の 3 分の 1 以上を、汚れや反射の分に残す',
+    (version) => {
+      const losses = aspects.map((aspect) => worstLoss(version, aspect));
+      expect(Math.min(...losses)).toBeGreaterThan(0);
+      expect(Math.max(...losses)).toBeLessThanOrEqual(2 / 3);
     },
   );
 
   it('横長のロゴには横長の、縦長のロゴには縦長の場所を空ける', () => {
-    expect(logoHole(33, 1)).toEqual({ width: 7, height: 7 });
-    expect(logoHole(33, 4)).toEqual({ width: 13, height: 5 });
-    expect(logoHole(33, 0.25)).toEqual({ width: 5, height: 13 });
+    expect(logoHole(41, 1)).toEqual({ width: 9, height: 9 });
+    expect(logoHole(41, 4)).toEqual({ width: 13, height: 5 });
+    expect(logoHole(41, 0.25)).toEqual({ width: 5, height: 13 });
   });
 });
 
@@ -65,7 +136,10 @@ describe('coloredGround', () => {
 
 /** 誤り訂正 H の QR コードから、真ん中の hole を除いたマスの並び */
 function expectedCells(url: string, aspect: number) {
-  const { size, data } = QRCode.create(url, { errorCorrectionLevel: 'H' }).modules;
+  // 短い URL でも、型番 6（1 辺 41 マス）より小さくしない
+  const auto = QRCode.create(url, { errorCorrectionLevel: 'H' }).version;
+  const version = Math.max(auto, 6);
+  const { size, data } = QRCode.create(url, { errorCorrectionLevel: 'H', version }).modules;
   const hole = logoHole(size, aspect);
   const x = (size - hole.width) / 2;
   const y = (size - hole.height) / 2;

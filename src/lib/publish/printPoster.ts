@@ -2,7 +2,7 @@ import QRCode from 'qrcode';
 import { type ArConfig, isImageTracking } from '../ar/config';
 import { frontCuts } from '../ar360/front';
 import { panoramaFile } from '../ar360/scenes';
-import { drawLogo, logoHole, type QrLogo, WHITE } from './qrLogo';
+import { drawLogo, logoHole, MIN_LOGO_VERSION, type QrLogo, WHITE } from './qrLogo';
 
 /** QR コードの規格が求める余白（マスの数） */
 export const QUIET_ZONE = 4;
@@ -210,7 +210,12 @@ export function drawText(g: CanvasRenderingContext2D, text: string, box: TextBox
 
 /** ロゴの場所を空けた、QR コードのマスの並び。隠れる分を直せるように、誤り訂正をいちばん強くする */
 export function cellsAroundLogo(url: string, logo: QrLogo) {
-  const { size, data } = QRCode.create(url, { errorCorrectionLevel: 'H' }).modules;
+  const strongest = { errorCorrectionLevel: 'H' } as const;
+  const smallest = QRCode.create(url, strongest);
+  const { size, data } =
+    smallest.version < MIN_LOGO_VERSION
+      ? QRCode.create(url, { ...strongest, version: MIN_LOGO_VERSION }).modules
+      : smallest.modules;
   const { width, height } = logoHole(size, logo.image.width / logo.image.height);
   const x = (size - width) / 2;
   const y = (size - height) / 2;
