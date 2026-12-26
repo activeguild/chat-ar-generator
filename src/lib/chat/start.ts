@@ -88,12 +88,17 @@ const IDEA_BUBBLE = /^作りたいもの: (.+)$/s;
  * 作りたいものを書いて始めたことを Claude に伝える文（docs/specs/start-from-idea.md）。書いた文は別の発言として続ける。
  * 書いた文が断られたときは、その発言だけを会話から外すので、続きが無くても意味が通る文にする
  */
+const IDEA_BEGIN =
+  'ユーザーは作りたいものを自分の言葉で書いて、AR を作り始めました。書いた文は、この次に続きます。';
+
 export const IDEA_START =
-  'ユーザーは作りたいものを自分の言葉で書いて、AR を作り始めました。書いた文は、この次に続きます。\n' +
-  '書いた文から分かることは聞き直さず、次のように進めてください。\n' +
-  '1. 受け取った内容を 1 文で言い直してから、「進め方（共通）」の 1 の 4 問（用途・雰囲気・オブジェクト・機能）のうち、書いた文から分からないものだけを、同じ見出しと決まりで 1 枚の ask_user にまとめて聞く（questions は 2〜4 問のときに使い、1 問だけなら使わずに text で聞く）。選択肢は、書いた文の内容に合うものにする。4 問とも分かるときは聞かずに 2 へ進む\n' +
-  '2. 「進め方（共通）」の 2（プリセットの提案）から、いつもどおり進める。書いた文にあった希望は、聞かなかったものも含めて設定に入れる\n' +
-  '書いた文が無いとき・何を作りたいか読み取れないときは、「進め方（共通）」の 1 から始めてください。';
+  `${IDEA_BEGIN}\n` +
+  'ユーザーは、足りない所をすべてあなたに任せています。質問や型の提案をせず、この返答で次のように作りきってください。\n' +
+  '1. 書いた文に合うプリセットを 1 つ自分で選び、用途・雰囲気・オブジェクト・機能・LP・体験中の画面のうち書いていないことも、用途と体験に合うものにまとめて決めて、1 回で書き出す。書いた文にあった希望（数・色・場面・機能など）は、すべて設定に入れる\n' +
+  '2. 店名・日付・期間・場所・料金・景品・URL などの事実は作らず、無くても成り立つ文にする。届いていない画像・動画・声は使わない。先に同意が要る設定（環境音など）は、書いた文で頼まれているときだけ入れる\n' +
+  '3. 書き出したら ask_user は呼ばず、何をどう決めたかと、どれも後から変えられることを 2〜3 文で伝えて終える。事実や素材が足りずに入れられなかったものがあれば、何があれば足せるかも伝える\n' +
+  '次にユーザーが何かを送ったら、この決まりは終わりで、いつもどおり質問してよい。\n' +
+  '書いた文が無いとき・何を作りたいか読み取れないとき・使い方などの質問だけのときは、作らずに（質問には短く答えてから）、「進め方（共通）」の 1 の 4 問（用途・雰囲気・オブジェクト・機能）から始めてください。';
 
 type Published = Pick<ProjectRecord, 'config' | 'publishedVersion' | 'timeline'>;
 
@@ -160,12 +165,21 @@ export function heardStart({
   return publishedVersion > (fromIdea ? 0 : 1) + edits.length;
 }
 
+/** この送信で、書いた文から質問せずに作りきるか（まだ伝わっていない書いた文を、開始か続きの文と一緒に伝えるとき） */
+export function makesFromIdea(
+  record: Pick<ProjectRecord, 'timeline' | 'publishedVersion'>,
+  input: TurnInput,
+): boolean {
+  const telling = input.kind === 'start' || input.kind === 'text';
+  return telling && ideaOf(record.timeline) !== null && !heardStart(record);
+}
+
 /** 開始の文としてこちらが作った文か（断られた送信を外すとき、こちらが作った文として残す） */
 export function isStartMessage(text: string): boolean {
   return (
     text === START_MESSAGE ||
     LEGACY_START_MESSAGES.includes(text) ||
-    text === IDEA_START ||
+    text.startsWith(IDEA_BEGIN) ||
     text.startsWith(EXAMPLE_START) ||
     text.startsWith(COPY_START)
   );

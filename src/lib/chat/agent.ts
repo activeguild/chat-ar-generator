@@ -22,13 +22,13 @@ import {
   restoreBubble,
   restoreMessage,
 } from './edit';
-import { FINISH_CLOSING, NO_MORE_QUESTIONS, resolveAnswer } from './finish';
+import { FINISH_CLOSING, IDEA_CLOSING, refuseQuestion, resolveAnswer } from './finish';
 import { tellLayoutMove } from './layoutMove';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished, publishedChanges } from './published';
 import { readFirst } from './readFirst';
 import { setConfig } from './setConfig';
-import { isStartMessage, missedStart, REFUSAL_MESSAGE, startTexts } from './start';
+import { isStartMessage, makesFromIdea, missedStart, REFUSAL_MESSAGE, startTexts } from './start';
 import {
   ASK_USER,
   BAD_QUESTION,
@@ -296,9 +296,13 @@ function appendUser(record: ProjectRecord, blocks: BetaContentBlockParam[]): voi
   record.history.push({ role: 'user', content: blocks });
 }
 
-/** この送信の返答では質問させないか。再送では、失敗した送信のときのまま続ける（docs/specs/chat-leave-rest.md の R5） */
+/**
+ * この送信の返答では質問させないか（「残りはお任せ」・書いた文から作りきる）。
+ * 再送では、失敗した送信のときのまま続ける（docs/specs/chat-leave-rest.md の R5・start-from-idea.md の R5）
+ */
 export function isFinishing(record: ProjectRecord, input: TurnInput): boolean | undefined {
   if (input.kind === 'retry') return record.finishing;
+  if (makesFromIdea(record, input)) return true;
   return input.kind === 'answer' ? input.finish : undefined;
 }
 
@@ -428,7 +432,10 @@ export async function runTurn(
   const timelineFrom = record.timeline.length;
   // 成功で終わる回だけ、書き出していれば最後の発言に印を付ける
   const succeed = () => {
-    if (declined) record.timeline.push({ kind: 'assistant', text: FINISH_CLOSING });
+    if (declined) {
+      const text = original.config === null ? IDEA_CLOSING : FINISH_CLOSING;
+      record.timeline.push({ kind: 'assistant', text });
+    }
     record.timeline = withHiddenReply(
       record.timeline,
       timelineFrom,
@@ -504,8 +511,13 @@ export async function runTurn(
       if (block.name === ASK_USER) {
         const refuse = (content: string) =>
           results.push({ type: 'tool_result', tool_use_id: block.id, is_error: true, content });
-        if (record.finishing) {
-          refuse(NO_MORE_QUESTIONS);
+        const parsed = questionId === null ? parseQuestion(block.id, block.input) : null;
+        const barred =
+          record.finishing && questionId === null
+            ? refuseQuestion(original.config, record.config, parsed)
+            : null;
+        if (barred !== null) {
+          refuse(barred);
           declined = true;
           continue;
         }
@@ -516,13 +528,13 @@ export async function runTurn(
           if (unreadFailure) askedOnFailure = true;
           continue;
         }
-        const parsed = questionId === null ? parseQuestion(block.id, block.input) : null;
         if (parsed === null) {
           refuse(questionId === null ? BAD_QUESTION : '1 回の返答で出せる質問は 1 つだけです。');
           continue;
         }
         const question = tellLayoutMove(parsed, record.config);
         questionId = question.id;
+        declined = false;
         record.pendingQuestion = question;
         record.timeline.push({ kind: 'question', question, answer: null });
         continue;
@@ -545,7 +557,8 @@ export async function runTurn(
     if (results.length === 0) {
       const published = record.publishedVersion > publishedBefore;
       // 質問を断った回は、断る前の文を仕上がりの説明とは数えない。書き出しの誤りが残っていれば失敗にする
-      const unfixed = configFailed && (declined || (askedOnFailure && unexplained));
+      const unmade = declined && record.config === null;
+      const unfixed = unmade || (configFailed && (declined || (askedOnFailure && unexplained)));
       if (!unfixed && (declined || published || wrote)) {
         // 思考だけ・空白だけの返答は、会話に残すと次の依頼を API が受け付けない
         if (kept && !said) record.history.pop();

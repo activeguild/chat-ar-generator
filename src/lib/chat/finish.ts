@@ -28,6 +28,37 @@ export const NO_MORE_QUESTIONS =
 export const FINISH_CLOSING =
   '残りの質問はここまでにしました。変えたいところがあれば、いつでも教えてください。';
 
+/** 作りたいものを書いて始めた返答（docs/specs/start-from-idea.md）の中で質問を出そうとしたときに、Claude に返す文 */
+export const NO_QUESTIONS_FOR_IDEA =
+  '質問は出していません。ユーザーは作りたいものを書いて、足りない所をすべて任せたので、この返答では質問も型の提案も素材の依頼もできません。まだ書き出していなければ、書いていないことを自分で決めて書き出してください。書き出していれば、何をどう決めたかと、後から変えられること、足りない事実・素材があれば何があれば足せるかを文で伝えて終えてください。何を作りたいか読み取れないときだけ、書き出す前に、questions に見出し「用途」「雰囲気」「オブジェクト」「機能」の 4 問をちょうどそろえて ask_user を呼べます。';
+
+/** 書いた文から作って質問を断った後、Claude が何も言わずに終わったときに、代わりに出す締めの文 */
+export const IDEA_CLOSING = 'お任せで作りました。変えたいところがあれば、いつでも教えてください。';
+
+const OPENING_LABELS = ['用途', '雰囲気', 'オブジェクト', '機能'];
+
+/** 会話の最初にまとめて聞く 4 問のカードか */
+function isOpening({ parts = [] }: Question): boolean {
+  return (
+    parts.length === OPENING_LABELS.length &&
+    parts.every(({ label }) => OPENING_LABELS.includes(label))
+  );
+}
+
+/**
+ * 質問させない返答で出そうとした質問（形が正しくなければ null）を断る文。出してよければ null。
+ * before は返答の始まりの設定。「残りはお任せ」は書き出した後だけなので、無ければ書いた文から作っている
+ */
+export function refuseQuestion(
+  before: ArConfig | null,
+  now: ArConfig | null,
+  question: Question | null,
+): string | null {
+  if (before !== null) return NO_MORE_QUESTIONS;
+  if (now === null && question !== null && isOpening(question)) return null;
+  return NO_QUESTIONS_FOR_IDEA;
+}
+
 /** 残りを任せられる質問か。用途と型が決まって 1 度書き出した後の、画像・動画・声のカードではない質問だけ */
 export const canFinish = (question: Question, config: ArConfig | null): boolean =>
   config !== null && !question.image;

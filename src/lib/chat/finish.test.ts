@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { exampleConfig } from '../ar360/examples';
 import type { Question } from '../projects/types';
-import { canFinish, FINISH_NOTE, FINISH_TEXT, NO_MORE_QUESTIONS, resolveAnswer } from './finish';
+import {
+  canFinish,
+  FINISH_NOTE,
+  FINISH_TEXT,
+  NO_MORE_QUESTIONS,
+  NO_QUESTIONS_FOR_IDEA,
+  refuseQuestion,
+  resolveAnswer,
+} from './finish';
 
 const question: Question = {
   id: 'q1',
@@ -211,6 +219,40 @@ describe('resolveAnswer', () => {
       '作らずに何が要るかを文で伝えてください',
     ]) {
       expect(NO_MORE_QUESTIONS).toContain(part);
+    }
+  });
+});
+
+describe('refuseQuestion', () => {
+  const card = (labels: string[]): Question => ({
+    ...question,
+    options: [],
+    parts: labels.map((label) => ({
+      label,
+      text: `${label}は？`,
+      options: [],
+      multiple: false,
+      allowText: true,
+    })),
+  });
+  const opening = card(['用途', '雰囲気', 'オブジェクト', '機能']);
+
+  it('残りを任された返答では、どの質問も断る（chat-leave-rest.md の R5）', () => {
+    expect(refuseQuestion(config, config, question)).toBe(NO_MORE_QUESTIONS);
+    expect(refuseQuestion(config, config, opening)).toBe(NO_MORE_QUESTIONS);
+  });
+
+  it('書いた文から作るときは、最初の 4 問のカードだけを、書き出す前に限って通す（start-from-idea.md の R3・R8）', () => {
+    expect(refuseQuestion(null, null, opening)).toBeNull();
+    expect(refuseQuestion(null, config, opening)).toBe(NO_QUESTIONS_FOR_IDEA);
+    for (const other of [
+      question,
+      bundle,
+      card(['用途', '雰囲気', 'オブジェクト']),
+      card(['用途', '雰囲気', 'オブジェクト', '場所']),
+      null,
+    ]) {
+      expect(refuseQuestion(null, null, other)).toBe(NO_QUESTIONS_FOR_IDEA);
     }
   });
 });

@@ -16,6 +16,7 @@ import {
   IDEA_START,
   ideaBubble,
   isStartMessage,
+  makesFromIdea,
   missedStart,
   startTexts,
 } from './start';
@@ -270,17 +271,20 @@ describe('作りたいものを書いて始めたときの文', () => {
 
   it('Claude に、進め方の文と、書いた文をそのまま分けて伝える', () => {
     expect(startTexts(record)).toEqual([IDEA_START, idea]);
-    expect(IDEA_START).toContain('書いた文から分かることは聞き直さず');
+    expect(IDEA_START).toContain('質問や型の提案をせず');
+    expect(IDEA_START).toContain('1 回で書き出す');
     for (const label of ['用途', '雰囲気', 'オブジェクト', '機能']) {
       expect(IDEA_START).toContain(label);
     }
-    expect(IDEA_START).toContain('4 問とも分かるときは聞かずに 2 へ進む');
+    // 事実は作らず、何があれば足せるかを伝える（R9）
+    expect(IDEA_START).toContain('などの事実は作らず');
+    expect(IDEA_START).toContain('何があれば足せるか');
     expect(IDEA_START).toContain('読み取れないとき');
   });
 
   it('システムプロンプトにも、伝えられた文の進め方に従うと書いてある', () => {
     expect(SYSTEM_PROMPT).toContain(
-      '作りたいものを書いて始めたと伝えられたときは、下の 1 の代わりに、伝えられた文の進め方に従う',
+      '作りたいものを書いて始めたと伝えられたときは、下の 1・2 をせず、伝えられた文の進め方に従って、質問せずに 1 回で作りきる',
     );
   });
 
@@ -304,6 +308,23 @@ describe('作りたいものを書いて始めたときの文', () => {
 
   it('進め方の文はこちらが作った文、書いた文はユーザーの文として扱う', () => {
     expect(isStartMessage(IDEA_START)).toBe(true);
+    // 前の版で始めた会話に残っている文
+    const legacy =
+      'ユーザーは作りたいものを自分の言葉で書いて、AR を作り始めました。書いた文は、この次に続きます。\n書いた文から分かることは聞き直さず、次のように進めてください。';
+    expect(isStartMessage(legacy)).toBe(true);
     expect(isStartMessage(idea)).toBe(false);
+  });
+
+  it('書いた文がまだ伝わっていない開始と文の送信だけ、質問せずに作りきる（R3・R5）', () => {
+    const start = { kind: 'start' } as const;
+    const typed = { kind: 'text', text: '色は青で' } as const;
+    const image = { file: 'image-1.jpg', width: 100, height: 100, bytes: 1 };
+    expect(makesFromIdea(record, start)).toBe(true);
+    expect(makesFromIdea(record, typed)).toBe(true);
+    // 添付した画像は、用途を聞いてから使う
+    expect(makesFromIdea(record, { kind: 'upload', image, questionId: null })).toBe(false);
+    const heard = [...timeline, { kind: 'assistant', text: 'はい' } as const];
+    expect(makesFromIdea({ ...record, timeline: heard }, typed)).toBe(false);
+    expect(makesFromIdea({ ...record, timeline: [] }, start)).toBe(false);
   });
 });

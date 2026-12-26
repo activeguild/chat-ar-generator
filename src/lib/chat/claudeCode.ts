@@ -27,7 +27,7 @@ import {
 } from './agent';
 import { assistantText, withHiddenReply } from './assistantText';
 import { editBubble, editMessage, restoreBubble, restoreMessage, unheardEdit } from './edit';
-import { FINISH_CLOSING, NO_MORE_QUESTIONS, resolveAnswer } from './finish';
+import { FINISH_CLOSING, IDEA_CLOSING, refuseQuestion, resolveAnswer } from './finish';
 import { tellLayoutMove } from './layoutMove';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished, publishedChanges } from './published';
@@ -216,7 +216,10 @@ export async function runClaudeCodeTurn(
   const timelineFrom = record.timeline.length;
   // 成功で終わる回だけ、書き出していれば最後の発言に印を付ける
   const succeed = () => {
-    if (declined) record.timeline.push({ kind: 'assistant', text: FINISH_CLOSING });
+    if (declined) {
+      const text = original.config === null ? IDEA_CLOSING : FINISH_CLOSING;
+      record.timeline.push({ kind: 'assistant', text });
+    }
     record.timeline = withHiddenReply(
       record.timeline,
       timelineFrom,
@@ -257,20 +260,24 @@ export async function runClaudeCodeTurn(
     TOOLS[0]?.description as string,
     QuestionInput.shape,
     async (args) => {
-      if (record.finishing) {
-        declined = true;
-        return error(NO_MORE_QUESTIONS);
-      }
       if (asked) return error(ONE_QUESTION);
+      const parsed = parseQuestion(randomUUID(), args);
+      const barred = record.finishing
+        ? refuseQuestion(original.config, record.config, parsed)
+        : null;
+      if (barred !== null) {
+        declined = true;
+        return error(barred);
+      }
       const unread = readFirst(configBefore, record.config, unreadFailure);
       if (unread !== null) {
         if (unreadFailure) askedOnFailure = true;
         return error(unread);
       }
-      const parsed = parseQuestion(randomUUID(), args);
       if (parsed === null) return error(BAD_QUESTION);
       const question = tellLayoutMove(parsed, record.config);
       asked = true;
+      declined = false;
       record.pendingQuestion = question;
       record.pendingToolUseId = question.id;
       record.timeline.push({ kind: 'question', question, answer: null });

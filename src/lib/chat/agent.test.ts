@@ -29,7 +29,7 @@ import {
 } from './agent';
 import { HIDDEN_REPLY } from './assistantText';
 import { editMessage, restoreMessage } from './edit';
-import { FINISH_NOTE, FINISH_TEXT, NO_MORE_QUESTIONS } from './finish';
+import { FINISH_NOTE, FINISH_TEXT, NO_MORE_QUESTIONS, NO_QUESTIONS_FOR_IDEA } from './finish';
 import { LEGACY_START_MESSAGES, START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { READ_COLOR_FIRST, READ_COUNTDOWN_FIRST, READ_FAILURE_FIRST } from './readFirst';
 import { exampleBubble, exampleMessage, IDEA_START, ideaBubble } from './start';
@@ -314,6 +314,92 @@ describe('runTurn', () => {
           ],
         },
       ]);
+    });
+
+    const labels = ['用途', '雰囲気', 'オブジェクト', '機能'];
+    const opening = {
+      text: '何を作りますか？',
+      options: [],
+      multiple: false,
+      allowText: false,
+      questions: labels.map((label) => ({
+        label,
+        text: `${label}は？`,
+        options: [],
+        multiple: false,
+        allowText: true,
+      })),
+    };
+
+    it('質問は断り、1 回の返答で書き出しまで進む（R3）', async () => {
+      const { deps: d, calls } = deps([
+        message([ask('toolu_1')], 'tool_use'),
+        message([tool('toolu_2', 'set_ar_config', config), ask('toolu_3')], 'tool_use'),
+        message([text('お任せで作りました')]),
+      ]);
+      const result = await runTurn(started(), { kind: 'start' }, d);
+      const refused = { type: 'tool_result', is_error: true, content: NO_QUESTIONS_FOR_IDEA };
+      expect(calls[1]?.messages[2]?.content).toEqual([{ ...refused, tool_use_id: 'toolu_1' }]);
+      expect(calls[2]?.messages[4]?.content).toContainEqual({ ...refused, tool_use_id: 'toolu_3' });
+      expect(result.publishedVersion).toBe(1);
+      expect(result.pendingQuestion).toBeNull();
+      expect(result.timeline).toMatchObject([
+        { kind: 'user' },
+        { kind: 'assistant', text: 'お任せで作りました', published: true },
+      ]);
+    });
+
+    it('書き出して質問を断られた後に何も言わずに終わったら、作ったことを伝える文で終える（R3）', async () => {
+      const { deps: d } = deps([
+        message([tool('toolu_2', 'set_ar_config', config), ask('toolu_3')], 'tool_use'),
+        message([]),
+      ]);
+      const result = await runTurn(started(), { kind: 'start' }, d);
+      expect(result.needsRetry).toBe(false);
+      expect(result.timeline.at(-1)).toMatchObject({
+        kind: 'assistant',
+        text: 'お任せで作りました。変えたいところがあれば、いつでも教えてください。',
+      });
+    });
+
+    it('質問を断られたまま何も書き出さずに終わったら失敗にし、再送でも質問は断る（R5）', async () => {
+      const { deps: d } = deps([
+        message([ask('toolu_1')], 'tool_use'),
+        message([]),
+        message([ask('toolu_2')], 'tool_use'),
+        message([tool('toolu_3', 'set_ar_config', config)], 'tool_use'),
+        message([text('できました')]),
+      ]);
+      const failed = await runTurn(started(), { kind: 'start' }, d);
+      expect(failed.needsRetry).toBe(true);
+      expect(failed.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
+      const retried = await runTurn(failed, { kind: 'retry' }, d);
+      expect(retried.pendingQuestion).toBeNull();
+      expect(retried.publishedVersion).toBe(1);
+    });
+
+    it('何を作りたいか読み取れないときの最初の 4 問は出し、答えた後はいつもどおり質問する（R8）', async () => {
+      const { deps: d } = deps([
+        message([ask('toolu_0')], 'tool_use'),
+        message([tool('toolu_1', 'ask_user', opening), ask('toolu_x')], 'tool_use'),
+        message([ask('toolu_2')], 'tool_use'),
+      ]);
+      const asked = await runTurn(started(), { kind: 'start' }, d);
+      expect(asked.pendingQuestion?.id).toBe('toolu_1');
+      expect(asked.timeline.at(-1)?.kind).toBe('question');
+      const result = await runTurn(asked, { kind: 'text', text: 'お店の宣伝' }, d);
+      expect(result.pendingQuestion?.id).toBe('toolu_2');
+    });
+
+    it('作りきった後の送信では、いつもどおり質問する（R3）', async () => {
+      const { deps: d } = deps([
+        message([tool('toolu_2', 'set_ar_config', config)], 'tool_use'),
+        message([text('できました')]),
+        message([ask('toolu_3')], 'tool_use'),
+      ]);
+      const made = await runTurn(started(), { kind: 'start' }, d);
+      const result = await runTurn(made, { kind: 'text', text: '雰囲気を変えたい' }, d);
+      expect(result.pendingQuestion?.id).toBe('toolu_3');
     });
   });
 

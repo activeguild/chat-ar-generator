@@ -25,7 +25,7 @@ import {
   runClaudeCodeTurn,
 } from './claudeCode';
 import { editMessage, restoreMessage, unheardEdit } from './edit';
-import { FINISH_NOTE, FINISH_TEXT, NO_MORE_QUESTIONS } from './finish';
+import { FINISH_NOTE, FINISH_TEXT, NO_MORE_QUESTIONS, NO_QUESTIONS_FOR_IDEA } from './finish';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { READ_COLOR_FIRST, READ_COUNTDOWN_FIRST, READ_FAILURE_FIRST } from './readFirst';
 import { copyBubble, copyMessage, exampleMessage, IDEA_START, ideaBubble } from './start';
@@ -414,6 +414,74 @@ describe('runClaudeCodeTurn', () => {
       `${IDEA_START}\n\n夏祭り`,
       `${IDEA_START}\n\n夏祭り\n\n色は青で`,
     ]);
+  });
+
+  describe('作りたいものを書いて始めたら、質問せずに作りきる（start-from-idea.md）', () => {
+    const started = project({ timeline: [{ kind: 'user', text: ideaBubble('夏祭り') }] });
+    const ask = { text: 'これでよいですか？', options: [], multiple: false, allowText: true };
+    const opening = {
+      text: '何を作りますか？',
+      options: [],
+      multiple: false,
+      allowText: false,
+      questions: ['用途', '雰囲気', 'オブジェクト', '機能'].map((label) => ({
+        label,
+        text: `${label}は？`,
+        options: [],
+        multiple: false,
+        allowText: true,
+      })),
+    };
+
+    it('質問は断り、書き出しと文で終わる（R3）', async () => {
+      const replies: object[] = [];
+      const { sdk } = fakeSdk(async function* ({ callTool }) {
+        replies.push(await callTool('ask_user', ask));
+        await callTool('set_ar_config', config);
+        replies.push(await callTool('ask_user', ask));
+        yield* reply(init, text('お任せで作りました'), success);
+      });
+      const result = await runClaudeCodeTurn(started, { kind: 'start' }, deps(sdk));
+      const refused = { text: NO_QUESTIONS_FOR_IDEA, isError: true, stop: false };
+      expect(replies).toEqual([refused, refused]);
+      expect(result.publishedVersion).toBe(1);
+      expect(result.pendingQuestion).toBeNull();
+      expect(result.timeline.at(-1)).toMatchObject({
+        kind: 'assistant',
+        text: 'お任せで作りました',
+      });
+    });
+
+    it('質問を断られた後に何も言わずに終わったら、書き出していれば締めの文、いなければ再送を出す（R3・R5）', async () => {
+      for (const writes of [[config], []]) {
+        const { sdk } = fakeSdk(async function* ({ callTool }) {
+          for (const input of writes) await callTool('set_ar_config', input);
+          await callTool('ask_user', ask);
+          yield* reply(init, success);
+        });
+        const result = await runClaudeCodeTurn(started, { kind: 'start' }, deps(sdk));
+        expect(result.needsRetry).toBe(writes.length === 0);
+        expect(result.timeline.at(-1)).toMatchObject(
+          writes.length === 0
+            ? { kind: 'error', text: MESSAGES.failed }
+            : {
+                kind: 'assistant',
+                text: 'お任せで作りました。変えたいところがあれば、いつでも教えてください。',
+              },
+        );
+      }
+    });
+
+    it('何を作りたいか読み取れないときの最初の 4 問は、断った後でも出す（R8）', async () => {
+      const { sdk } = fakeSdk(async function* ({ callTool }) {
+        await callTool('ask_user', ask);
+        await callTool('ask_user', opening);
+        yield* reply(init, success);
+      });
+      const result = await runClaudeCodeTurn(started, { kind: 'start' }, deps(sdk));
+      expect(result.pendingQuestion?.parts).toHaveLength(4);
+      expect(result.timeline.at(-1)?.kind).toBe('question');
+    });
   });
 
   it('書いた文が断られたら、次の送信に書いた文を付けない', async () => {
