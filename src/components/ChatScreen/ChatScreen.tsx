@@ -304,9 +304,8 @@ export function ChatScreen({ projectId }: { projectId: string }) {
             // 応答が切れた後に押し直した「この変更を元に戻す」は、前に押した分で版が進んで断られる
             if (
               restored?.baseVersion !== undefined &&
-              accepted(latest, sent) &&
-              latest.timeline.findLast((item) => item.kind === 'user')?.text ===
-                restoreBubble(restored.version)
+              latest.publishedVersion === restored.baseVersion + 1 &&
+              accepted(latest, sent)
             ) {
               return true;
             }

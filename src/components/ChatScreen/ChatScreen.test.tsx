@@ -1214,7 +1214,7 @@ describe('ChatScreen', () => {
         expect(screen.queryByRole('alert')).toBeNull();
       });
 
-      it('戻した後に手の編集が入っていたら、断られた理由を出す', async () => {
+      it('戻した後に別の書き出し（画像の添付など）が入っていたら、断られた理由を出す', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         await show(changed);
         vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError('変わりました', 409));
@@ -1225,7 +1225,7 @@ describe('ChatScreen', () => {
           timeline: [
             ...changed.timeline,
             ...after.timeline.slice(1),
-            { kind: 'user', text: 'LP を手で編集しました' },
+            { kind: 'notice', text: '画像を受け取りました' },
           ],
         });
         await userEvent.click(undo());
