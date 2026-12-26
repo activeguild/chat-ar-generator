@@ -19,18 +19,22 @@ export function keepInfoPhotos<T extends object>(
 ): { items: T[]; notice: string } {
   const [old, now] = [infosOf(before), infosOf(after)];
   const kept: string[] = [];
-  const items = after.map((item): T => {
+  const filled = after.map((item): T => {
     const info = infoOf(item);
-    if (!info || info.photo) return item;
-    const { photo, ...rest } = info;
-    if (photo === '') return { ...item, info: rest };
+    if (!info || info.photo !== undefined) return item;
     const [from, ...others] = headed(old, info.heading);
     const sure = others.length === 0 && headed(now, info.heading).length === 1;
     if (!from?.photo || !sure) return item;
     kept.push(info.heading);
     return { ...item, info: { ...info, photo: from.photo } };
   });
-  const lost = lostPhotos(old, now, infosOf(items));
+  const items = filled.map((item): T => {
+    const info = infoOf(item);
+    if (info?.photo !== '') return item;
+    const { photo: _, ...rest } = info;
+    return { ...item, info: rest };
+  });
+  const lost = lostPhotos(old, infosOf(filled));
   const notice =
     (kept.length === 0
       ? ''
@@ -42,23 +46,23 @@ export function keepInfoPhotos<T extends object>(
 }
 
 /**
- * 前の写真のうち、結果のどの説明にも無いもの。わざとやめたのかは区別できない（物・部品に ID が無い）ので、すべて伝えて Claude に
- * 任せる。黙って消えると、次の書き出しでは前の値が無く、だれも戻せない。同じ写真を使う説明がほかにもあるときに見落とさないよう、
- * 見出しも同じものから 1 つずつ組にする。同じ見出しの説明に photo が書かれたもの（やめた・替えた）は除く
+ * 前の写真のうち、外れたもの。前の説明と後の説明を、同じ写真・同じ見出し・空の文字（やめる）の順に 1 つずつ組にし、組にできずに
+ * 残ったものとする。物・部品に ID が無く、説明ごとわざとやめたのかは区別できないので、残ったものはすべて伝えて Claude に任せる
+ * （黙って消えると、次の書き出しでは前の値が無く、だれも戻せない）
  */
-function lostPhotos(before: Info[], after: Info[], result: Info[]): Info[] {
-  const left = [...result];
-  const rest = (isPair: (from: Info, to: Info) => boolean) => (from: Info) => {
-    const index = left.findIndex((to) => to.photo === from.photo && isPair(from, to));
+function lostPhotos(before: Info[], after: Info[]): Info[] {
+  const left = after.filter(({ photo }) => photo !== undefined);
+  const unpaired = (isPair: (from: Info, to: Info) => boolean) => (from: Info) => {
+    const index = left.findIndex((to) => isPair(from, to));
     if (index !== -1) left.splice(index, 1);
     return index === -1;
   };
+  const sameHeading = (from: Info, to: Info) => from.heading === to.heading;
+  const samePhoto = (from: Info, to: Info) => from.photo === to.photo;
   return before
     .filter(({ photo }) => Boolean(photo))
-    .filter(rest((from, to) => from.heading === to.heading))
-    .filter(rest(() => true))
-    .filter(({ heading }) => {
-      const same = headed(after, heading);
-      return same.length === 0 || same.some(({ photo }) => photo === undefined);
-    });
+    .filter(unpaired((from, to) => sameHeading(from, to) && samePhoto(from, to)))
+    .filter(unpaired(samePhoto))
+    .filter(unpaired(sameHeading))
+    .filter(unpaired((_, to) => to.photo === ''));
 }

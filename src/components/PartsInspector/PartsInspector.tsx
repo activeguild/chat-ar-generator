@@ -286,7 +286,9 @@ function PartFields(props: PartProps) {
       <FieldGroup title={partName(part, index)}>
         <KindFields {...props} set={set} errorsAt={errorsAt} />
         {(part.type === 'shape' || part.type === 'image' || part.type === 'text') && (
+          // 選び替えたら、前の部品のアップロードの誤りを残さない
           <InfoFields
+            key={index}
             info={part.info ?? null}
             note={INFO_NOTE}
             uploads={uploads}

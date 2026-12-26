@@ -1132,7 +1132,9 @@ function ObjectFields({
           errors={errorsAt(`${path}.label`)}
           onChange={(label) => setObject({ label })}
         />
+        {/* 選び替えたら、前の物のアップロードの誤りを残さない */}
         <InfoFields
+          key={index}
           info={object.info ?? null}
           note={config.features.findGame ? foundNote(object.decoy === true) : INFO_NOTE}
           uploads={uploads}

@@ -317,6 +317,17 @@ describe('changePlace（続けて直した分をまとめる目印）', () => {
     expect(changePlace(manual, setLayoutType(manual, 'front'))).toBe('layout.type');
   });
 
+  it('説明の写真を選び直してすぐ外しても、まとめない（info-photo.md の R6）', () => {
+    const info = (photo?: string) => ({
+      ...editConfig,
+      objects: editConfig.objects.map((o, n) =>
+        n === 0 ? { ...o, info: { heading: '工場', text: '', photo } } : o,
+      ),
+    });
+    expect(changePlace(info('image-1.jpg'), info('image-2.png'))).toBe('objects.0.info.photo');
+    expect(changePlace(info('image-2.png'), info())).toBeNull();
+  });
+
   it('ON/OFF・足す・消す・並べ替え・2 つ以上の欄が一度に変わる直し方は、まとめない（null）', () => {
     const findGame = { ...editConfig.features, findGame: !editConfig.features.findGame };
     expect(changePlace(editConfig, { ...editConfig, features: findGame })).toBeNull();

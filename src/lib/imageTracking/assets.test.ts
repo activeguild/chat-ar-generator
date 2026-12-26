@@ -59,8 +59,10 @@ describe('説明の写真（info-photo.md の R1・R8）', () => {
     const files = imageTrackingFiles(config);
     expect(files).toEqual(expect.arrayContaining(['image-5.jpg', 'image-2.png', 'image-6.jpg']));
     expect(files).not.toContain('');
-    const uploads = [target, small('image-2.png'), small('image-5.jpg')];
+    const huge = { ...small('image-5.jpg'), width: 6000, height: 3000 };
+    const uploads = [target, small('image-2.png'), huge];
     expect(checkImageTrackingAssets(config, uploads, [])).toEqual([
+      expect.stringMatching(/^部品・LP の画像 image-5.jpg は 5 MB 以下・4096×4096 画素以下/),
       '部品・LP の画像 image-6.jpg はアップロードされていません',
     ]);
   });

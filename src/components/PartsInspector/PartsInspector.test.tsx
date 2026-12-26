@@ -920,6 +920,17 @@ describe('PartsInspector', () => {
     expect(screen.queryByRole('checkbox', { name })).not.toBeInTheDocument();
   });
 
+  it('説明の写真は、選んだ部品にだけ付き、外すと項目を消す（info-photo.md の R6）', async () => {
+    const info = { heading: '工場', text: '' };
+    const heart = { type: 'shape', shape: 'heart', color: '#FF0000', spin: false, ...at } as const;
+    render(<Harness initial={withParts({ ...heart, info })} selection={part0} />);
+    const picker = screen.getByRole('combobox', { name: '説明の写真（無くてもよい）' });
+    await userEvent.selectOptions(picker, 'image-2.png');
+    expect(part()).toEqual({ ...heart, info: { ...info, photo: 'image-2.png' } });
+    await userEvent.click(screen.getByRole('button', { name: '写真を外す' }));
+    expect(part()).toEqual({ ...heart, info });
+  });
+
   it('中心の周りを回る: 3D の形・画像・文字にだけ出て、速さを選べる。回さないに戻すと項目を消す', async () => {
     const { unmount } = render(
       <Harness

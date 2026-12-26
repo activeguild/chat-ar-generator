@@ -97,4 +97,14 @@ describe('keepInfoPhotos（説明の写真。info-photo.md の R7）', () => {
     const { notice } = keepInfoPhotos(before, [item('本社工場'), item('海外', PHOTO)]);
     expect(notice).toBe(LOST('工場の image-1.jpg'));
   });
+
+  it('見出しの同じ説明の片方だけが無くなったら、もう片方に写真があっても知らせる', () => {
+    const before = [item('はずれ', PHOTO), item('はずれ', OTHER)];
+    const { notice } = keepInfoPhotos(before, [item('はずれ', PHOTO), { label: 'C' }]);
+    expect(notice).toBe(LOST('はずれの image-2.png'));
+  });
+
+  it('見出しを変えて空の文字を書いたら、わざとやめたとみなす', () => {
+    expect(keepInfoPhotos([item('工場', PHOTO)], [item('本社', '')]).notice).toBe('');
+  });
 });
