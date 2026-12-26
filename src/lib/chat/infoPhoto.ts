@@ -46,22 +46,27 @@ export function keepInfoPhotos<T extends object>(
 }
 
 /**
- * 前の写真のうち、外れたもの。前の説明と後の説明を、見出しも写真も同じ・見出しが同じ（替えた・やめた）・写真が同じ（見出しを変えた）の順に
- * 1 つずつ組にし、組にできずに残ったものとする。物・部品に ID が無く、わざとやめたのかは区別できないことがあるので、残ったものは
- * すべて伝えて Claude に任せる （黙って消えると、次の書き出しでは前の値が無く、だれも戻せない）
+ * 前の写真のうち、外れたもの。見出しの同じ説明すべてに photo が書かれていれば（替えた・やめた）、外れたとはみなさない。
+ * 1 つでも省かれている・説明の数が減ったときは、どの写真のことか決められないので、残っていないものをすべて挙げる
+ * （黙って消えると、次の書き出しでは前の値が無く、だれも戻せない。わざとやめたものが混ざるので、文でもそう断る）
  */
 function lostPhotos(before: Info[], after: Info[]): Info[] {
-  const left = after.filter(({ photo }) => photo !== undefined);
+  const decided = (heading: string) => {
+    const same = headed(after, heading);
+    const written = same.every(({ photo }) => photo !== undefined);
+    return written && same.length >= headed(before, heading).length;
+  };
+  const open = before.filter(({ heading, photo }) => photo && !decided(heading));
+  // 見出しだけを変えた説明の写真は、残っている。前からほかの説明が使っていた分は数えない
+  const left = after.filter(
+    ({ heading }) => headed(before, heading).length === 0 || !decided(heading),
+  );
   const unpaired = (isPair: (from: Info, to: Info) => boolean) => (from: Info) => {
-    const index = left.findIndex((to) => isPair(from, to));
+    const index = left.findIndex((to) => to.photo === from.photo && isPair(from, to));
     if (index !== -1) left.splice(index, 1);
     return index === -1;
   };
-  const sameHeading = (from: Info, to: Info) => from.heading === to.heading;
-  const samePhoto = (from: Info, to: Info) => from.photo === to.photo;
-  return before
-    .filter(({ photo }) => Boolean(photo))
-    .filter(unpaired((from, to) => sameHeading(from, to) && samePhoto(from, to)))
-    .filter(unpaired(sameHeading))
-    .filter(unpaired(samePhoto));
+  return open
+    .filter(unpaired((from, to) => from.heading === to.heading))
+    .filter(unpaired(() => true));
 }

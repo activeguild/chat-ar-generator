@@ -115,4 +115,15 @@ describe('keepInfoPhotos（説明の写真。info-photo.md の R7）', () => {
     const { notice } = keepInfoPhotos(before, [item('本社工場'), item('海外', PHOTO)]);
     expect(notice).toBe(LOST('工場の image-1.jpg'));
   });
+
+  it('見出しの同じ説明の片方だけ photo を省いたら、残っていない写真をすべて挙げる', () => {
+    const before = [item('はずれ', PHOTO, 'a'), item('はずれ', OTHER, 'b')];
+    const lost = LOST('はずれの image-1.jpg・はずれの image-2.png');
+    for (const photo of ['', 'image-3.jpg']) {
+      const after = [item('はずれ', undefined, 'a'), item('はずれ', photo, 'b')];
+      expect(keepInfoPhotos(before, after).notice).toBe(lost);
+    }
+    const both = [item('はずれ', 'image-3.jpg', 'a'), item('はずれ', '', 'b')];
+    expect(keepInfoPhotos(before, both).notice).toBe('');
+  });
 });
