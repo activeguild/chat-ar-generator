@@ -8,6 +8,7 @@ import {
   type Poster,
   type PosterStyle,
 } from '../../lib/publish/printPoster';
+import { createStickers } from '../../lib/publish/printStickers';
 import type { QrLogo } from '../../lib/publish/qrLogo';
 import { createSnsPost, POST } from '../../lib/publish/snsPost';
 import { createSnsStory, STORY } from '../../lib/publish/snsStory';
@@ -18,7 +19,7 @@ import styles from './PrintPoster.module.scss';
 const DEFAULT_MESSAGE = 'アプリ不要・スマホのブラウザで AR を体験できます';
 const NO_HEADING = '見出しを入れてください';
 
-type PaperKind = 'poster' | 'cards' | 'pop' | 'post' | 'story' | 'screen';
+type PaperKind = 'poster' | 'cards' | 'stickers' | 'pop' | 'post' | 'story' | 'screen';
 /** 絵を入れられるもの。post はストーリーズの画像（story）と横長の画面の画像（screen）も一緒に作る */
 type PictureKind = 'poster' | 'post';
 type Drawn = Partial<Record<PaperKind, string>>;
@@ -26,6 +27,7 @@ type Drawn = Partial<Record<PaperKind, string>>;
 const PAPER_NAMES: Record<PaperKind, string> = {
   poster: 'ポスター',
   cards: '配るカード',
+  stickers: 'シール',
   pop: '卓上 POP ',
   post: 'SNS の画像',
   story: 'ストーリーズの画像',
@@ -49,6 +51,8 @@ const TARGET_POSTER_NOTE =
   '用紙サイズを A4 にして印刷し、貼る前に、スマホで QR コードを読み取って絵にかざし、AR が出ることを確かめてください';
 const CARDS_NOTE =
   '用紙サイズを A4 にして厚めの紙に印刷し、「＋」の印に合わせて切ってください。配る前にスマホで読み取れることを確かめてください';
+const STICKERS_NOTE =
+  '用紙サイズを A4 にして、切れ目の無い A4 のシール用紙に印刷し、「＋」の印に合わせて切ってください。貼る前にスマホで読み取れることを確かめてください。案内の文は入りません';
 const POP_NOTE =
   '用紙サイズを A4 にして厚めの紙に印刷し、点線で折って三角に立て、「のりしろ」で留めてください。置く前にスマホで読み取れることを確かめてください';
 const POST_URL_TIP = '投稿の文やプロフィールにも URL を入れておくと、スマホで見た人も開けます';
@@ -106,6 +110,9 @@ export function PrintPoster({ projectId, url, style, logo }: Props) {
   const picture = withPicture ? style.picture : null;
   // カードと卓上 POP には絵が入らないので、絵が変わっても出したままにする
   const plainInputs = JSON.stringify(poster);
+  // シールには案内の文も入らないので、文が変わっても出したままにする
+  const { message: _message, ...sticker } = poster;
+  const stickerInputs = JSON.stringify(sticker);
   const inputs = JSON.stringify({ poster, picture });
   // 絵を読む間に入力が変わったら、前の入力の結果で、いま出ている物を書き換えない
   const latest = useRef(inputs);
@@ -131,6 +138,13 @@ export function PrintPoster({ projectId, url, style, logo }: Props) {
       height: A4_PREVIEW_HEIGHT,
       alt: '配るカードを並べた紙の見本',
       note: CARDS_NOTE,
+    },
+    {
+      kind: 'stickers',
+      png: current(pngs.stickers, stickerInputs),
+      height: A4_PREVIEW_HEIGHT,
+      alt: 'シールを並べた紙の見本',
+      note: STICKERS_NOTE,
     },
     {
       kind: 'pop',
@@ -205,15 +219,19 @@ export function PrintPoster({ projectId, url, style, logo }: Props) {
   };
 
   /** 絵の入らない紙を作る */
-  const makePlain = (kind: 'cards' | 'pop', draw: (paper: Poster) => string) => {
+  const makePlain = (
+    kind: 'cards' | 'stickers' | 'pop',
+    paperInputs: string,
+    draw: () => string,
+  ) => {
     setFailure(undefined);
     if (poster.heading === '') fail(NO_HEADING);
-    else create(kind, plainInputs, () => ({ [kind]: draw(poster) }));
+    else create(kind, paperInputs, () => ({ [kind]: draw() }));
   };
 
   return (
-    <section className={styles.box} aria-label="ポスター・カード・卓上 POP・SNS の画像">
-      <h3 className={styles.title}>ポスター・カード・卓上 POP・SNS の画像</h3>
+    <section className={styles.box} aria-label="印刷する紙と SNS の画像">
+      <h3 className={styles.title}>印刷する紙と SNS の画像</h3>
       <form
         className={styles.form}
         noValidate
@@ -260,8 +278,17 @@ export function PrintPoster({ projectId, url, style, logo }: Props) {
           <Button type="submit" disabled={loading !== null}>
             {loading === 'poster' ? 'ポスターを作っています…' : 'ポスターを作る'}
           </Button>
-          <Button onClick={() => makePlain('cards', createCards)}>配るカードを作る</Button>
-          <Button onClick={() => makePlain('pop', createPop)}>卓上 POP を作る</Button>
+          <Button onClick={() => makePlain('cards', plainInputs, () => createCards(poster))}>
+            配るカードを作る
+          </Button>
+          <Button
+            onClick={() => makePlain('stickers', stickerInputs, () => createStickers(sticker))}
+          >
+            シールを作る
+          </Button>
+          <Button onClick={() => makePlain('pop', plainInputs, () => createPop(poster))}>
+            卓上 POP を作る
+          </Button>
           <Button
             disabled={loading !== null}
             onClick={() =>

@@ -43,6 +43,7 @@
 | [print-poster.md](./print-poster.md) | 印刷用の QR コードに見出しと案内を入れた、A4 のポスター（PNG）を作る | 確定 |
 | [print-poster-picture.md](./print-poster-picture.md) | 印刷するポスターに、背景の景色・かざす画像を入れる（360 度・画像トラッキング） | 確定 |
 | [print-cards.md](./print-cards.md) | 印刷用の QR コードから、名刺サイズの配るカード（A4 に 10 枚。PNG）を作る | 確定 |
+| [print-stickers.md](./print-stickers.md) | 印刷用の QR コードから、商品やテーブルに貼る 6 cm 角のシール（A4 に 12 枚。PNG）を作る | 確定 |
 | [print-pop.md](./print-pop.md) | 印刷用の QR コードから、折って立てる卓上 POP（A4 の PNG）を作る | 確定 |
 | [sns-post-image.md](./sns-post-image.md) | QR コードと AR の絵の入った、SNS に投稿できる告知の画像（PNG）を作る（360 度・画像トラッキング） | 確定 |
 | [announce-text.md](./announce-text.md) | AR ページの内容から、SNS・LINE・メールに貼る告知の文を作ってコピーする（360 度・画像トラッキング） | 確定 |
