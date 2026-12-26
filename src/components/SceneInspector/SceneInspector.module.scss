@@ -7,10 +7,14 @@
 }
 
 .vector {
-  display: grid;
-  // 細い列（幅 768px の画面）では縦に並べ、数が読める幅を保つ
-  grid-template-columns: repeat(auto-fit, minmax(rem(72px), 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: rem($spacing-sm);
+
+  > * {
+    // 3 つ並ぶ幅（80px × 3 と間隔）に足りなければ、1 つだけ下へ送らず、3 つとも縦に並べる
+    flex: 1 1 calc((#{rem(256px)} - 100%) * 999);
+  }
 }
 
 .sample {

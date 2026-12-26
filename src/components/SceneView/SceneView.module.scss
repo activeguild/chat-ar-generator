@@ -14,6 +14,11 @@
   flex-wrap: wrap;
   gap: rem($spacing-md);
   justify-content: space-between;
+
+  // ブラウザの文字を大きくした狭い画面で、切り替えが右の設定の下に隠れないようにする
+  > * {
+    flex-wrap: wrap;
+  }
 }
 
 .frame {

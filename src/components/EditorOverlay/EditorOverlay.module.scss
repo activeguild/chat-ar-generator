@@ -129,6 +129,12 @@
   scrollbar-gutter: stable;
 }
 
+.settings {
+  // 設定の欄は、一覧と同じ細さにすると、選択肢の値・日時・並んだボタンが切れる。
+  // rem だけで決めると、ブラウザの文字を大きくしたときに中央のビューが潰れるので、画面の 1/3 で止める
+  width: clamp(min(#{rem(256px)}, 33.4vw), 22vw, #{rem(300px)});
+}
+
 .errors {
   padding: rem($spacing-md);
   border: 1px solid $color-error;
