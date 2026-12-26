@@ -7,6 +7,7 @@ import {
   type Ar360Config,
   CLEAR_SOUNDS,
   type ClearSound,
+  canLink,
   ENTRANCES,
   HEX_COLOR,
   hasDecoys,
@@ -446,6 +447,12 @@ export function SceneInspector({
                       onChange({ ...config, features: { ...config.features, autoLook } })
                     }
                   />
+                  <LinkLineField
+                    config={config}
+                    onChange={(linkLine) =>
+                      onChange({ ...config, features: { ...config.features, linkLine } })
+                    }
+                  />
                   <ClearSceneField
                     config={config}
                     errors={errorsAt('features.clearScene')}
@@ -730,6 +737,32 @@ function AutoLookField({
             : '編集画面では動きません。書き出したページを PC などで開き、6 秒触らないでいると、景色がゆっくり回ります'}
         </p>
       )}
+    </>
+  );
+}
+
+function linkLineNote(config: Ar360Config): string {
+  if (!canLink(config)) {
+    return 'つなげる物が 2 つ以上あるときに出ます（周りを回る物・はずれは、つなぎません）';
+  }
+  return config.features.findGame
+    ? '「体験の視点」では、全部つながった形で見えます。書き出したページでは、見つけた物から順につながります'
+    : '「体験の視点」で見えます。つなぐ順番は、左の一覧の順です';
+}
+
+/** 物を順に線でつなぐ（docs/specs/ar360-link-line.md） */
+function LinkLineField({
+  config,
+  onChange,
+}: {
+  config: Ar360Config;
+  onChange: (linkLine: boolean) => void;
+}) {
+  const { linkLine = false } = config.features;
+  return (
+    <>
+      <CheckField label="物を順に線でつなぐ" checked={linkLine} onChange={onChange} />
+      {linkLine && <p className={styles.note}>{linkLineNote(config)}</p>}
     </>
   );
 }

@@ -1170,7 +1170,7 @@ describe('TOOLS', () => {
       {
         name: 'set_ar_config',
         description:
-          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.findHint・features.clearScene・features.sceneTour・features.pickUp・features.autoLook・features.ambientSound・features.tapSound・features.clearSound は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真に日付を入れるのをやめるときは ui.photoDate に false、写真に QR コードを入れるのをやめるときは ui.photoQr に false、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、クリアのカードのコードを消すときは features.completion.code に ""、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に、見つからないときのヒントをやめるときは features.findHint に false、全部見つけても景色を変えないときは features.clearScene に "none"、景色めぐりをやめるときは features.sceneTour に []、手に取って見るのをやめるときは features.pickUp に false、自動で見回すのをやめるときは features.autoLook に false、環境音を消すときは features.ambientSound に "none"、押したときの音を消すときは features.tapSound に "none"、クリアの音を消すときは features.clearSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame を引き継がない）。',
+          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.findHint・features.clearScene・features.sceneTour・features.pickUp・features.autoLook・features.linkLine・features.ambientSound・features.tapSound・features.clearSound は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真に日付を入れるのをやめるときは ui.photoDate に false、写真に QR コードを入れるのをやめるときは ui.photoQr に false、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、クリアのカードのコードを消すときは features.completion.code に ""、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に、見つからないときのヒントをやめるときは features.findHint に false、全部見つけても景色を変えないときは features.clearScene に "none"、景色めぐりをやめるときは features.sceneTour に []、手に取って見るのをやめるときは features.pickUp に false、自動で見回すのをやめるときは features.autoLook に false、置いた物をつなぐ線をやめるときは features.linkLine に false、環境音を消すときは features.ambientSound に "none"、押したときの音を消すときは features.tapSound に "none"、クリアの音を消すときは features.clearSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame を引き継がない）。',
         input_schema: {
           type: 'object',
           properties: {
@@ -1744,6 +1744,11 @@ describe('TOOLS', () => {
                   description:
                     'しばらく触らないと、景色がゆっくり右へ回って周りを見せるようにするか（自動で見回す）。PC・店頭の画面・サイトの埋め込みなど、ドラッグで見回す画面で 360 度背景が出ているときだけ働き、触ると止まる。スマホを傾けて見ているとき・カメラの映像が背景のときは回らない。見つけるゲームが OFF のときだけ効く。省くと前の値が残る（やめるときは false を書く。見つけるゲームを ON にした書き出しでは残らない）',
                 },
+                linkLine: {
+                  type: 'boolean',
+                  description:
+                    '置いた物どうしを、objects の順に点の線でつなぐか。1 つ目から最後まで順につなぎ、最後と 1 つ目はつながない。周りを回る物（orbit）と、見つけるゲームのはずれ（decoy）は飛ばす。見つけるゲームが ON なら、隣り合う 2 つを両方見つけたときにその間がつながる。年表・道順・路線・手順・星座のように順番やつながりを見せる体験で使う。色は物の色から自動で決まる。省くと前の値が残る（やめるときは false を書く）',
+                },
                 ambientSound: {
                   type: 'string',
                   enum: [
@@ -1864,7 +1869,7 @@ describe('prompt', () => {
     // 既存のプロジェクト（記録が無い）と、書き忘れたときの扱い（決定 113・120・121）
     expect(SYSTEM_PROMPT).toContain('preset の無い設定は showcase から始めたものとして扱う');
     expect(SYSTEM_PROMPT).toContain(
-      'preset・features.ambient・ui.photo・ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.findHint・features.clearScene・features.sceneTour・features.pickUp・features.autoLook・features.ambientSound・features.tapSound・features.clearSound を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真に日付を入れるのをやめるときは ui.photoDate に false、写真に QR コードを入れるのをやめるときは ui.photoQr に false、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、クリアのカードのコードを消すときは features.completion.code に ""、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に、見つからないときのヒントをやめるときは features.findHint に false、全部見つけても景色を変えないときは features.clearScene に "none"、景色めぐりをやめるときは features.sceneTour に []、手に取って見るのをやめるときは features.pickUp に false、自動で見回すのをやめるときは features.autoLook に false、環境音を消すときは features.ambientSound に "none"、押したときの音を消すときは features.tapSound に "none"、クリアの音を消すときは features.clearSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame を引き継がない',
+      'preset・features.ambient・ui.photo・ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.findHint・features.clearScene・features.sceneTour・features.pickUp・features.autoLook・features.linkLine・features.ambientSound・features.tapSound・features.clearSound を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真に日付を入れるのをやめるときは ui.photoDate に false、写真に QR コードを入れるのをやめるときは ui.photoQr に false、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、クリアのカードのコードを消すときは features.completion.code に ""、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に、見つからないときのヒントをやめるときは features.findHint に false、全部見つけても景色を変えないときは features.clearScene に "none"、景色めぐりをやめるときは features.sceneTour に []、手に取って見るのをやめるときは features.pickUp に false、自動で見回すのをやめるときは features.autoLook に false、置いた物をつなぐ線をやめるときは features.linkLine に false、環境音を消すときは features.ambientSound に "none"、押したときの音を消すときは features.tapSound に "none"、クリアの音を消すときは features.clearSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame を引き継がない',
     );
     // 並べ方を変えるときは、手で置いた位置が変わることを伝えて確かめる（決定 123）
     expect(SYSTEM_PROMPT).toContain(
@@ -2216,6 +2221,19 @@ describe('prompt の LP と画像', () => {
     }
   });
 
+  it('物をつなぐ線を勧める場面と、選べないことを伝える（ar360-link-line.md の R11）', () => {
+    for (const text of [
+      '- 物をつなぐ線（features.linkLine）: true にすると、置いた物が objects の順に、流れる点の線でつながる。',
+      '会社の歩み・年表・観光の道順・路線・手順・星座・旅の思い出',
+      '見つけた物から順につながり、全部見つけると 1 本になる',
+      '周りを回る物（orbit）とはずれ（decoy）は飛ばす',
+      '線の太さ・色（物の色から自動で決まる）・まっすぐな線・つなぐ組み合わせ・最後と 1 つ目をつないだ輪は選べない',
+      '画像トラッキングでは使えない',
+    ]) {
+      expect(SYSTEM_PROMPT).toContain(text);
+    }
+  });
+
   it('押したときの音を付ける場面と、できないことを伝える（ar360-tap-sound.md の R9）', () => {
     for (const text of [
       '- 押したときの音（features.tapSound）: 物を押すと、その物の方向から音が 1 回鳴る。',
@@ -2223,7 +2241,7 @@ describe('prompt の LP と画像', () => {
       '高さは置いた順に 5 段階で自動で変わり（太鼓は同じ高さ）',
       '物ごとに別の音・音の大きさ・音声ファイル（録音した声や曲）は選べない',
       '「押したときの音を聞いて選ぶ」で 1 つずつ聞いて選べるが、3D ビューでは鳴らない',
-      '押したときの演出・登場のしかた・自動で見回す・LP の後ろでゆっくり回す景色・360 度だけの体験中の画面',
+      '押したときの演出・登場のしかた・自動で見回す・置いた物をつなぐ線・LP の後ろでゆっくり回す景色・360 度だけの体験中の画面',
     ]) {
       expect(SYSTEM_PROMPT).toContain(text);
     }

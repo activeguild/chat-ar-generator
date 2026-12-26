@@ -851,6 +851,38 @@ describe('SceneInspector', () => {
     expect(field()).toBeNull();
   });
 
+  it('「物を順に線でつなぐ」を選べ、どう見えるかを添える（ar360-link-line.md の R10）', async () => {
+    const { unmount } = render(<Harness start={section('features')} />);
+    const field = () => screen.getByRole('checkbox', { name: '物を順に線でつなぐ' });
+    const note = '「体験の視点」で見えます。つなぐ順番は、左の一覧の順です';
+    expect(field()).not.toBeChecked();
+    expect(screen.queryByText(note)).toBeNull();
+    await userEvent.click(field());
+    expect(latest.features).toEqual({ ...editConfig.features, linkLine: true });
+    expect(screen.getByText(note)).toBeInTheDocument();
+    await userEvent.click(field());
+    expect(latest.features).toEqual({ ...editConfig.features, linkLine: false });
+    unmount();
+    const game = { ...gameConfig, features: { ...gameConfig.features, linkLine: true } };
+    const shown = render(<Harness initial={game} start={section('features')} />);
+    expect(
+      screen.getByText(
+        '「体験の視点」では、全部つながった形で見えます。書き出したページでは、見つけた物から順につながります',
+      ),
+    ).toBeInTheDocument();
+    shown.unmount();
+    const objects = editConfig.objects.map((o, i) =>
+      i > 0 ? { ...o, orbit: 'slow' as const } : o,
+    );
+    const alone = { ...editConfig, objects, features: { ...editConfig.features, linkLine: true } };
+    render(<Harness initial={alone} start={section('features')} />);
+    expect(
+      screen.getByText(
+        'つなげる物が 2 つ以上あるときに出ます（周りを回る物・はずれは、つなぎません）',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('見つけるゲームが ON なら手に取って見る欄は出さず、ON にしてあるときだけ、効かないことを添えて残す', async () => {
     const { unmount } = render(<Harness initial={gameConfig} start={section('features')} />);
     expect(screen.queryByRole('checkbox', { name: '手に取って見る' })).toBeNull();
@@ -1304,6 +1336,7 @@ describe('SceneInspector', () => {
       '見つけるゲーム',
       '手に取って見る',
       '触らないと自動で見回す',
+      '物を順に線でつなぐ',
       '立体音響',
       '花火',
       '歩いて近づく',
@@ -1543,6 +1576,7 @@ describe('SceneInspector', () => {
       '決めた順番で見つける',
       '見つけるまで名前を隠す',
       '見つからないときヒントを出す',
+      '物を順に線でつなぐ',
       'クリアのメッセージを出す',
       '立体音響',
       '花火',

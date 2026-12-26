@@ -20,6 +20,7 @@ import { createFindHint, nearestInView } from './find-hint.js';
 import { burstAxes, createFireworks, RISE_SECONDS, riseDirection } from './firework-shapes.js';
 import { startFoundList } from './found-list.js';
 import { createFramePace } from './frame-pace.js';
+import { createLinkLine, linkOrder } from './link-line.js';
 import { createLookHint } from './look-hint.js';
 import { startLpCompare } from './lp-compare.js';
 import { startLpCountdown } from './lp-countdown.js';
@@ -1055,6 +1056,23 @@ export function startAr360(THREE, config) {
         explained: null, // 押すと出る説明の相手（part-info.js の part）
       });
       addInfo(items[i], i);
+    });
+  }
+
+  // ---------- 物をつなぐ線（docs/specs/ar360-link-line.md） ----------
+  let linkLine = null;
+  function buildLinkLine() {
+    if (!features.linkLine) return;
+    linkLine = createLinkLine(THREE, world, {
+      order: linkOrder(config.objects, features.findGame),
+      place: (i) => {
+        const { holder, baseY, size } = items[i];
+        return { x: holder.position.x, y: baseY, z: holder.position.z, size };
+      },
+      color: (i) => items[i].color,
+      // 編集画面では見つけられないので、始めから全部つなぐ
+      ready: (i) => items[i].enterAt === null && (!features.findGame || editor || items[i].found),
+      still: reduceMotion || Boolean(editor),
     });
   }
 
@@ -2984,6 +3002,7 @@ export function startAr360(THREE, config) {
         o.mesh.scale.setScalar(1 + 0.45 * Math.sin((1 - o.bounce) * Math.PI));
       }
     }
+    linkLine?.update(dt);
     hand.update(dt);
     if (hand.item || photoBusy || infos.isOpen()) lookHint.end();
     lookHint.update(dt, fwd.set(0, 0, -1).applyQuaternion(camera.quaternion));
@@ -3186,6 +3205,7 @@ export function startAr360(THREE, config) {
   }
 
   buildObjects();
+  buildLinkLine();
 
   if (editor?.mode === 'lp') {
     // 直すたびにページを組み直すので、回すとそのたびに正面へ戻って落ち着かない

@@ -31,6 +31,7 @@ const SECTION_NAMES: Record<string, Names> = {
     pickUp: '手に取って見る',
     sceneTour: '景色めぐり',
     autoLook: '自動で見回す',
+    linkLine: '物をつなぐ線',
     spatialAudio: '立体音響',
     fireworks: '花火',
     foundLight: '見つけたときの光',

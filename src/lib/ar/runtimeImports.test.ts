@@ -69,6 +69,7 @@ describe('ランタイムが読むファイル', () => {
         'lp-start-button.js',
         'open-on-phone.js',
         'frame-pace.js',
+        'link-line.js',
         'look-hint.js',
         'part-info.js',
         'pick-up.js',
