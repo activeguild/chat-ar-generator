@@ -149,6 +149,7 @@ function imageFrame(props) {
 const VIEW_DISTANCE = 2.3;
 const MAX_VIEW_DISTANCE = 4;
 const FOV = 60;
+const START_ELEVATION = 50 * DEG;
 
 /**
  * 編集画面を開いたときの視点の遠さ。中央のビューが縦に細い窓（768px 前後）では、机に置いた画像の手前の辺まで
@@ -1671,13 +1672,14 @@ void main() {
     // ドラッグで回り込む（画像の中心のまわりを回る）。編集画面では組み直す前の視点から始める
     const orbit = editor?.orbit ?? null;
     let azimuth = orbit?.azimuth ?? 0;
-    let elevation = orbit?.elevation ?? 50 * DEG;
+    let elevation = orbit?.elevation ?? START_ELEVATION;
     let distance = orbit?.distance ?? VIEW_DISTANCE;
     // 遠さを自分で決めた後は、窓の大きさが変わっても動かさない
-    let ownDistance = orbit !== null;
+    let ownDistance = (orbit?.distance ?? null) !== null;
     function fitDistance() {
       if (!partsEditor || ownDistance) return;
-      distance = editorDistance(camera.aspect, frame.aspect, elevation);
+      // 回り込んだ高さでは決めない（部品を直して組み直すたびに、遠さが少しずつ跳ねるため）
+      distance = editorDistance(camera.aspect, frame.aspect, START_ELEVATION);
     }
     fitDistance();
     function place() {
@@ -1689,7 +1691,9 @@ void main() {
       camera.lookAt(0, 0.15, 0);
     }
     function tellOrbit() {
-      if (partsEditor) partsHost?.orbit({ azimuth, elevation, distance });
+      if (partsEditor) {
+        partsHost?.orbit({ azimuth, elevation, distance: ownDistance ? distance : null });
+      }
     }
     place();
     window.addEventListener('resize', () => {
