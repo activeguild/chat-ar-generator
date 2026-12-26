@@ -6,11 +6,10 @@
   width: rem($size-mascot);
   height: rem($size-mascot);
   box-sizing: border-box;
-  // 丸で切れないよう、キャラクターを丸の内側に収める
-  padding: rem($spacing-xs);
   border: 1px solid $color-gray-200;
   border-radius: 50%;
   // ページの背景（$color-gray-100）と見分けられるよう、AI の吹き出しと同じ白い地にする
   background: $color-white;
+  // 画像は、キャラクターを囲む円がちょうど内側に収まる正方形にしてある。余白を足すと帽子の分だけ顔が小さくなり、表情が読めない
   object-fit: contain;
 }
