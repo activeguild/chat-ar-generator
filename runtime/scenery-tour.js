@@ -69,11 +69,14 @@ export function createSceneTour({ count, load, show, light, tell, lost, instant 
   function arrive(i, kind, tex) {
     const place = places[i];
     place.asked.delete(kind);
-    if (kind === 'fine' && i !== chosen && i !== shown) {
+    const seen = i === chosen || i === shown;
+    // 始めの景色には粗い画像が無いこともある。どちらも無いうちは持っておき、一巡したら戻れるようにする
+    if (kind === 'fine' && !seen && (i > 0 || place.rough)) {
       tex.dispose();
       return;
     }
     place[kind] = tex;
+    if (kind === 'rough' && !seen) dropFine(i);
     if (i === shown && pictureOf(i) === tex) {
       show(tex, i, kind === 'fine');
       if (kind === 'fine') place.rough?.dispose();
@@ -109,16 +112,16 @@ export function createSceneTour({ count, load, show, light, tell, lost, instant 
      * 選んでから待つと、だれも押していないのに読み込み中・失敗の文が出る
      */
     advance() {
-      if (chosen !== shown) return;
-      // 読めなかった画像を頼み直す
-      if (prepared) prepare();
-      for (let step = 1; step < count; step++) {
-        const next = (shown + step) % count;
-        if (pictureOf(next)) {
-          moveTo(next, true);
-          return;
-        }
+      // 替わっている途中
+      if (chosen !== shown && pictureOf(chosen)) return;
+      // 読めなかった画像を頼み直す。始めの景色が読み終わるまでは、邪魔をしない
+      if (prepared) {
+        prepare();
+        if (!pictureOf(0)) askBoth(0);
       }
+      const order = places.map((_, step) => (chosen + step + 1) % count);
+      const next = order.find((i) => i !== chosen && pictureOf(i));
+      if (next !== undefined) moveTo(next, true);
     },
     update(dt) {
       const leaving = chosen !== shown && pictureOf(chosen) !== null;

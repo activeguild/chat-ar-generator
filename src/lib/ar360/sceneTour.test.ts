@@ -467,18 +467,55 @@ describe('触らないでいる間に、自動で次の景色へ進む（scene-t
     expect(asked).toEqual([]);
   });
 
-  it('押した景色の画像を待っている間は、進まない', () => {
-    const { scenes, view, told, arrive, fail } = start();
+  it('押した景色の画像が届かないまま、だれも触らなくなったら、届いている景色へ進む', () => {
+    const { scenes, view, arrive } = start();
     scenes.begin();
     arrive('0-fine');
     scenes.prepare();
-    arrive('2-rough');
-    fail('1-rough');
     scenes.go(1);
-    told.length = 0;
+    // ほかに届いている景色が無ければ、見えている景色に戻す
+    scenes.advance();
+    expect(view.chosen).toBe(0);
+    scenes.go(1);
+    arrive('2-rough');
+    scenes.advance();
+    expect(view.chosen).toBe(2);
+  });
+
+  it('替わっている途中なら、飛ばさずに待つ', () => {
+    const { scenes, view, ready } = start();
+    ready();
+    scenes.go(1);
+    scenes.update(0.1);
     scenes.advance();
     expect(view.chosen).toBe(1);
-    expect(told).toEqual([]);
+  });
+
+  it('始めの景色を 1 枚も読めなかったときも読み直し、届いたら一巡に戻す', () => {
+    const { scenes, view, asked, arrive, fail } = start();
+    scenes.begin();
+    fail('0-rough');
+    fail('0-fine');
+    scenes.prepare();
+    arrive('1-rough');
+    arrive('2-rough');
+    asked.length = 0;
+    scenes.advance();
+    scenes.update(1);
+    expect(view.chosen).toBe(1);
+    expect(asked).toEqual(['0-rough', '0-fine', '1-fine']);
+    // 粗い画像の無い景色（アップロードした古い画像など）でも、元の画像で戻れる
+    fail('0-rough');
+    const fine = arrive('0-fine');
+    expect(fine.dispose).not.toHaveBeenCalled();
+    scenes.advance();
+    scenes.update(1);
+    // 戻る前に粗い画像も届いたら、元の画像は手放す
+    arrive('0-rough');
+    expect(fine.dispose).toHaveBeenCalledTimes(1);
+    scenes.advance();
+    scenes.update(1);
+    expect(view).toMatchObject({ shown: '0-rough', chosen: 0 });
   });
 });
 

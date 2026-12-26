@@ -1862,7 +1862,8 @@ export function startAr360(THREE, config) {
   // しばらく触らないと、景色がゆっくり回る（docs/specs/ar360-auto-look.md）
   const autoLook =
     features.autoLook === true && !features.findGame && !reduceMotion && !editor
-      ? createAutoLook(window, () => sceneTour?.advance())
+      ? // 前に開いた端末では、advance の無い古い scenery-tour.js と混ざることがある（ar-page-file-versions.md の R5）
+        createAutoLook(window, () => sceneTour?.advance?.())
       : null;
   /** 操作の途中・読んでいる・撮っている間。カメラの映像の上では、物だけが流れて見えるので回さない */
   const holdsLook = () =>
