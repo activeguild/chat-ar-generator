@@ -326,6 +326,11 @@ describe('作りたいものを書いて始めたときの文', () => {
     expect(makesFromIdea(fresh, typed)).toBe(true);
     // 添付した画像は、用途を聞いてから使う
     expect(makesFromIdea(fresh, attached)).toBe(false);
+    // 届かずに失敗した添付が残っていれば、続きの文でも用途を聞けるようにする
+    const notice = { kind: 'notice', text: '画像（100×100）をアップロードしました' } as const;
+    expect(makesFromIdea(projectRecord({ timeline: [...timeline, notice] }), typed)).toBe(false);
+    expect(IDEA_START).toContain('用途');
+    expect(IDEA_START).toContain('添付した画像の用途は聞いてよい');
     const heard = [...timeline, { kind: 'assistant', text: 'はい' } as const];
     expect(makesFromIdea(projectRecord({ timeline: heard }), typed)).toBe(false);
     expect(makesFromIdea(projectRecord(), start)).toBe(false);

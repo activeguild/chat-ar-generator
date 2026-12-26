@@ -98,6 +98,7 @@ export const IDEA_START =
   '2. 店名・日付・期間・場所・料金・景品・URL などの事実は作らず、無くても成り立つ文にする。届いていない画像・動画・声は使わない（動画などの代わりは 3D の形や文字で組む）。先に同意が要る設定（環境音など）は、書いた文で頼まれているときだけ入れる\n' +
   '3. 書き出したら ask_user は呼ばず、何をどう決めたかと、どれも後から変えられることを 2〜3 文で伝えて終える。事実や素材が足りずに入れられなかったものがあれば、何があれば足せるかも伝える\n' +
   '質問してよいのは、書いた文が、ポスター・チラシ・商品のパッケージなど決めた画像にカメラをかざす AR を求めているときの、かざす画像だけです。書き出す前に ask_user を image: true・purpose: "target" で 1 回だけ呼んで頼み、届いたら、動画やリンクの URL など、ほかの素材・事実は聞かずに上の 1〜3 のとおり作りきる。画像を送る前に質問されたら、文で答えてから、同じカードをもう 1 度だけ出す。画像が無いと言われたら、カードは出さずに 360 度の AR で作りきり、画像があればかざす AR に作り直せると伝える。\n' +
+  'ユーザーがチャット欄から画像も添付していたら、添付した画像の用途は聞いてよい。\n' +
   '作りきった後にユーザーが何かを送ったら、この決まりは終わりで、いつもどおり質問してよい。\n' +
   '書いた文が無いとき・何を作りたいか読み取れないとき・使い方などの質問だけのときは、作らずに（質問には短く答えてから）、「進め方（共通）」の 1 の 4 問（用途・雰囲気・オブジェクト・機能）から始めてください。';
 
@@ -185,7 +186,9 @@ export function makesFromIdea(
   const { config, finishing, pendingQuestion } = record;
   const unmade = pendingQuestion === null || pendingQuestion.purpose === 'target';
   if (finishing === true && config === null && unmade) return true;
-  return ideaOf(record.timeline) !== null && !heardStart(record);
+  // 知らせは、添付したまま届いていない画像。用途を聞いてから使うので、質問できるようにする
+  const attached = record.timeline.some((item) => item.kind === 'notice');
+  return ideaOf(record.timeline) !== null && !heardStart(record) && !attached;
 }
 
 /** 開始の文としてこちらが作った文か（断られた送信を外すとき、こちらが作った文として残す） */

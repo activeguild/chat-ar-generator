@@ -588,6 +588,16 @@ describe('runClaudeCodeTurn', () => {
       expect(failed.needsRetry).toBe(true);
     });
 
+    it('形の合わない書き出しを SDK が断り、ツールに届かないまま文で終わっても、失敗にする（R5）', async () => {
+      const said = text('お任せで作りました');
+      const call = { type: 'tool_use', id: 't1', name: CLAUDE_CODE_TOOLS.setArConfig, input: {} };
+      const tried = { ...said, message: { ...said.message, id: 'msg0', content: [call] } };
+      const { sdk } = fakeSdk(() => reply(init, tried, said, success));
+      const failed = await runClaudeCodeTurn(started, { kind: 'start' }, deps(sdk));
+      expect(failed.needsRetry).toBe(true);
+      expect(failed.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
+    });
+
     it('かざす画像のカードに文を送ると、出し直しは 1 度だけで、画像が無ければ質問せずに作りきる（R10）', async () => {
       const target = { ...ask, allowText: false, image: true, purpose: 'target' };
       const showing = fakeSdk(async function* ({ callTool }) {

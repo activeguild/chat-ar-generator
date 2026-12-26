@@ -72,6 +72,11 @@ export const CLAUDE_CODE_TOOLS = {
   setImageTrackingConfig: `mcp__${SERVER}__${SET_IMAGE_TRACKING_CONFIG}`,
 } as const;
 
+const CONFIG_TOOLS = new Set<string>([
+  CLAUDE_CODE_TOOLS.setArConfig,
+  CLAUDE_CODE_TOOLS.setImageTrackingConfig,
+]);
+
 export const CLAUDE_CODE_PROMPT = `${SYSTEM_PROMPT}
 
 ## この環境の道具
@@ -329,6 +334,8 @@ export async function runClaudeCodeTurn(
     configTool(SET_IMAGE_TRACKING_CONFIG),
   );
 
+  // 書き出しのツールを呼んだ。形の合わない入力は SDK が断ってツールの処理に届かないので、返答の中身で見る
+  let tried = false;
   let crashed = false;
   let authFailed = false;
   let failed = false;
@@ -403,6 +410,11 @@ export async function runClaudeCodeTurn(
         }
         replyId = id;
         calls.set(id, maxUsage(calls.get(id) ?? EMPTY_USAGE, usageFromApi(usage)));
+        if (
+          message.message.content.some((b) => b.type === 'tool_use' && CONFIG_TOOLS.has(b.name))
+        ) {
+          tried = true;
+        }
         const { said, hidden: hid, shown } = assistantText(message.message.content);
         if (shown.length > 0) record.timeline.push({ kind: 'assistant', text: shown });
         if (said) wrote = true;
@@ -441,8 +453,8 @@ export async function runClaudeCodeTurn(
   // 誤りが届かないので、何も書き出せていなければ失敗にする（再送は、答えと指示を丸ごと送り直す）
   const published = record.publishedVersion > publishedBefore;
   // 書いた文から作りきる返答では、書き出せていないのに「作りました」という文で終わっても失敗にする
-  const unmade = record.finishing === true && record.config === null;
-  const unfixed = configFailed && (unmade || declined || (askedOnFailure && unexplained));
+  const unmade = record.finishing === true && record.config === null && (tried || configFailed);
+  const unfixed = unmade || (configFailed && (declined || (askedOnFailure && unexplained)));
   if (!unfixed && (published || (wrote && !declined))) return succeed();
   // 文も質問も書き出しも無いまま終わった
   return failTurn(record, MESSAGES.failed);
