@@ -1503,6 +1503,13 @@ void main() {
         })
       : null;
 
+  // 面はなぞって消すので、その音の準備を、先に押す開始ボタン（プレビューでは最初に離したとき）で済ませておく。
+  // 端末に残った前の press-sound.js には prepare が無い
+  if (scratch) {
+    const [from, type] = preview ? [window, 'pointerup'] : [$('go'), 'click'];
+    from.addEventListener(type, () => pressSound.prepare?.(), { once: true });
+  }
+
   if (hand) {
     followFingers($('gl'), hand, {
       dragPx: DRAG_PX,

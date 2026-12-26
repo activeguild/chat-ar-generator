@@ -94,7 +94,7 @@ const NESTED_SCRIPTS = [
   'pick-up.js',
   'press-sound.js',
   'scene-sound.js',
-  'scratch.js',
+  'scratch-surface.js',
   'shapes.js',
   'share-url.js',
   'spark-points.js',

@@ -630,6 +630,7 @@ const NESTED_SCRIPTS = [
   'photo-timer.js',
   'pick-up.js',
   'scenery-tour.js',
+  'scratch-surface.js',
   'scratch.js',
   'shapes.js',
   'share-url.js',

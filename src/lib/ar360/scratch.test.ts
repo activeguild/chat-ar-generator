@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createScratchGrid, startScratch } from '../../../runtime/scratch.js';
+import { startScratch } from '../../../runtime/scratch.js';
+import { createScratchGrid } from '../../../runtime/scratch-surface.js';
 
 const resized = vi.fn();
 const context = {
@@ -77,7 +78,7 @@ afterEach(() => {
 
 describe('createScratchGrid（こすった広さ。docs/specs/find-game-scratch-code.md の R4）', () => {
   it('なぞった帯の広さの割合を返し、同じ所を何度なぞっても増えない', () => {
-    const rub = createScratchGrid(240, 72);
+    const rub = createScratchGrid(240, 72, 14, 8);
     // 高さ 72 のうち、中央の 3 段（8px ずつの 9 段のうち）
     expect(rub(0, 36, 240, 36)).toBeCloseTo(1 / 3, 5);
     expect(rub(0, 36, 240, 36)).toBeCloseTo(1 / 3, 5);
@@ -86,16 +87,16 @@ describe('createScratchGrid（こすった広さ。docs/specs/find-game-scratch-
   });
 
   it('動かさずに押した 1 点だけでも、その周りを数える', () => {
-    const ratio = createScratchGrid(240, 72)(120, 36, 120, 36);
+    const ratio = createScratchGrid(240, 72, 14, 8)(120, 36, 120, 36);
     expect(ratio).toBeGreaterThan(0);
     expect(ratio).toBeLessThan(0.1);
   });
 
   it('速く斜めに動かしても、間が抜けない', () => {
-    const slow = createScratchGrid(240, 72);
+    const slow = createScratchGrid(240, 72, 14, 8);
     let ratio = 0;
     for (let i = 0; i < 24; i++) ratio = slow(i * 10, i * 3, (i + 1) * 10, (i + 1) * 3);
-    expect(createScratchGrid(240, 72)(0, 0, 240, 72)).toBeCloseTo(ratio, 5);
+    expect(createScratchGrid(240, 72, 14, 8)(0, 0, 240, 72)).toBeCloseTo(ratio, 5);
   });
 });
 

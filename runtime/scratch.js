@@ -1,61 +1,11 @@
-// クリアのカードのコードを隠し、指でこすると出てくる銀色の面（docs/specs/find-game-scratch-code.md）。
-// 面の描き方と数え方は、画像トラッキングの部品の面（part-scratch.js）と分け合う
+// クリアのカードのコードを隠し、指でこすると出てくる銀色の面（docs/specs/find-game-scratch-code.md）
+import { createScratchGrid, ENOUGH, paintSilver, TEXT } from './scratch-surface.js';
+
 /** なぞった所が消える幅の半分（CSS のピクセル） */
 const RADIUS = 14;
 /** こすった広さを数えるます目 */
 const CELL = 8;
-/** これだけこすったら、残りの面も消す */
-export const ENOUGH = 0.5;
-/** 面に出す文（13 文字） */
-export const TEXT = 'ここを指でこすってください';
 const TEXT_SIZE = 16;
-
-/** 点と線分の距離 */
-function distanceTo(px, py, x0, y0, x1, y1) {
-  const dx = x1 - x0;
-  const dy = y1 - y0;
-  const length = dx * dx + dy * dy;
-  const t = length === 0 ? 0 : ((px - x0) * dx + (py - y0) * dy) / length;
-  const at = Math.min(1, Math.max(0, t));
-  return Math.hypot(px - x0 - dx * at, py - y0 - dy * at);
-}
-
-/** こすった広さを数える（radius は消える幅の半分、cell はます目の大きさ）。返した関数に、なぞった線の両端を渡すと、これまでにこすった割合（0〜1）を返す */
-export function createScratchGrid(width, height, radius = RADIUS, cell = CELL) {
-  const cells = [];
-  for (let y = cell / 2; y < height; y += cell) {
-    for (let x = cell / 2; x < width; x += cell) cells.push({ x, y, rubbed: false });
-  }
-  let count = 0;
-  return (x0, y0, x1, y1) => {
-    for (const spot of cells) {
-      if (spot.rubbed || distanceTo(spot.x, spot.y, x0, y0, x1, y1) > radius) continue;
-      spot.rubbed = true;
-      count++;
-    }
-    return count / cells.length;
-  };
-}
-
-/** 銀色の面と文を描く。この後に描く線は、面を消す */
-export function paintSilver(ctx, width, height, { size, radius }) {
-  const silver = ctx.createLinearGradient(0, 0, width, height);
-  silver.addColorStop(0, '#c3c8cf');
-  silver.addColorStop(0.45, '#e9ebee');
-  silver.addColorStop(1, '#bcc2ca');
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = silver;
-  ctx.fillRect(0, 0, width, height);
-  ctx.font = `700 ${size}px "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#24272c';
-  ctx.fillText(TEXT, width / 2, height / 2);
-  // ここから先に描く線は、面を消す
-  ctx.globalCompositeOperation = 'destination-out';
-  ctx.lineWidth = radius * 2;
-  ctx.lineCap = 'round';
-}
 
 /**
  * 面をこすれるようにする。面の無いカードでは何もしない。全部出すとカードの中身が縮むので、resized で収め直してもらう。
@@ -105,7 +55,7 @@ export function startScratch(resized) {
     // 狭い枠でも 1 行に収める
     const textSize = Math.min(TEXT_SIZE, (width - 24) / TEXT.length);
     paintSilver(ctx, width, height, { size: textSize, radius: RADIUS });
-    rub = createScratchGrid(width, height);
+    rub = createScratchGrid(width, height, RADIUS, CELL);
   }
   function rubTo(e) {
     // カードは小さい所から広がって出るので、その途中は見えている大きさが違う

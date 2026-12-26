@@ -1,7 +1,7 @@
 // 画像トラッキングの画像・文字の部品を銀色の面で隠し、指でこすると出てくるようにする（docs/specs/part-scratch.md）。
 // 面を別の板にすると、描く順・影・手に取る動きのすべてで 2 枚の板をそろえることになるので、
 // 中身と面を 1 枚の絵に重ねて描き、部品の材質の絵と差し替える。こすり終えたら、元の絵に戻す
-import { createScratchGrid, ENOUGH, paintSilver, TEXT } from './scratch.js';
+import { createScratchGrid, ENOUGH, paintSilver, TEXT } from './scratch-surface.js';
 
 /** 重ねた絵の長い辺（px） */
 const LONG_SIDE = 1024;
