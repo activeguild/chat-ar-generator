@@ -2055,6 +2055,7 @@ describe('projectService（画像トラッキング）', () => {
     for (const name of [
       'index.html',
       'aim-guide.js',
+      'hand-fingers.js',
       'lp-compare.js',
       'lp-countdown.js',
       'lp-scroll-in.js',

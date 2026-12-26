@@ -45,6 +45,7 @@ beforeEach(async () => {
   await writeFile(join(root, 'runtime', 'press-sound.js'), '// press sound');
   await writeFile(join(root, 'runtime', 'scene-sound.js'), '// scene sound');
   await writeFile(join(root, 'runtime', 'found-light.js'), '// found light');
+  await writeFile(join(root, 'runtime', 'hand-fingers.js'), '// hand fingers');
   await writeFile(join(root, 'runtime', 'tap-sound.js'), '// tap sound');
   await writeFile(join(root, 'runtime', 'clear-sound.js'), '// clear sound');
   await writeFile(join(root, 'runtime', 'photo-timer.js'), '// photo timer');
@@ -103,6 +104,7 @@ describe('GET /editor/<ファイル>', () => {
       ['press-sound.js', '// press sound'],
       ['scene-sound.js', '// scene sound'],
       ['found-light.js', '// found light'],
+      ['hand-fingers.js', '// hand fingers'],
       ['tap-sound.js', '// tap sound'],
       ['clear-sound.js', '// clear sound'],
       ['photo-timer.js', '// photo timer'],

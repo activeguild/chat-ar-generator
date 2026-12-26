@@ -233,7 +233,7 @@ export const FOUND_LIGHT_DESCRIPTION =
 
 /** Claude に渡す features.pickUp の説明。zod の説明は Claude Code の経路、ツールの定義は API の経路で届く */
 export const PART_PICK_UP_DESCRIPTION =
-  '手に取って見る。true なら、押した 3D の形・画像（押すと出る説明（info）の無いもの）が画面の中央に大きく出て、なぞって回しながら見られ、もう一度押すと戻る。スマホをかざす画像から外しても見ていられる。文字・動画・解説カード・キャラクター・リンク・ページ送りは手に取れない。新しく作るときの省略は false。省くと前の値が残るので、やめるときは false を書く';
+  '手に取って見る。true なら、押した 3D の形・画像（押すと出る説明（info）の無いもの）が画面の中央に大きく出て、なぞって回し、2 本の指で大きくでき、もう一度押すと戻る。スマホをかざす画像から外しても見ていられる。文字・動画・解説カード・キャラクター・リンク・ページ送りは手に取れない。新しく作るときの省略は false。省くと前の値が残るので、やめるときは false を書く';
 
 /** Claude に渡す features.tapSound の説明。zod の説明は Claude Code の経路、ツールの定義は API の経路で届く */
 export const PART_TAP_SOUND_DESCRIPTION =
