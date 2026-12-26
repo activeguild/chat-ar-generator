@@ -733,6 +733,11 @@ function AutoLookField({
 }) {
   const { findGame, autoLook = false } = config.features;
   if (findGame && !autoLook) return null;
+  // 景色も自動で進む（docs/specs/scene-tour-auto.md）
+  const tours =
+    tourScenes(config).length > 0
+      ? '。景色めぐりも、回り始めてから 20 秒ごとに次の景色へ進みます'
+      : '';
   return (
     <>
       <CheckField label="触らないと自動で見回す" checked={autoLook} onChange={onChange} />
@@ -740,7 +745,7 @@ function AutoLookField({
         <p className={styles.note}>
           {findGame
             ? '見つけるゲームが ON の間は、自動で回りません'
-            : '編集画面では動きません。書き出したページを PC などで開き、6 秒触らないでいると、景色がゆっくり回ります'}
+            : `編集画面では動きません。書き出したページを PC などで開き、6 秒触らないでいると、景色がゆっくり回ります${tours}`}
         </p>
       )}
     </>

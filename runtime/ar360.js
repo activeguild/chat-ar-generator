@@ -818,7 +818,9 @@ export function startAr360(THREE, config) {
             },
           );
         },
-        tell(i, noPicture) {
+        tell(i, noPicture, auto) {
+          // だれも触っていない間の切り替えは、読み上げない（20 秒ごとに声が割り込む）
+          $('sceneName').setAttribute('aria-live', auto ? 'off' : 'polite');
           const [name, count] = $('sceneName').children;
           name.textContent = config.tour[i].name;
           count.textContent = `${i + 1} / ${config.tour.length}`;
@@ -1860,7 +1862,7 @@ export function startAr360(THREE, config) {
   // しばらく触らないと、景色がゆっくり回る（docs/specs/ar360-auto-look.md）
   const autoLook =
     features.autoLook === true && !features.findGame && !reduceMotion && !editor
-      ? createAutoLook(window)
+      ? createAutoLook(window, () => sceneTour?.advance())
       : null;
   /** 操作の途中・読んでいる・撮っている間。カメラの映像の上では、物だけが流れて見えるので回さない */
   const holdsLook = () =>

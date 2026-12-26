@@ -7,7 +7,7 @@ const BRIGHTEN_SECONDS = 0.5;
 /**
  * count は景色の数で、0 番が始めの景色。画像は粗いもの（rough。無いこともある）と元のもの（fine）の 2 つがある。
  * load(i, kind, done, failed) で画像を頼み（failed を呼ぶのは、頼んだ後にする）、show は球に貼る画像・景色の番号・元の画像か、
- * light は背景の明るさ（0〜1）、tell は選んでいる景色の番号と、まだ見せる画像が無いか、lost は読めなくて元の景色に戻ったことを渡して呼ぶ。
+ * light は背景の明るさ（0〜1）、tell は選んでいる景色の番号と、まだ見せる画像が無いかと、自動で進んだか、lost は読めなくて元の景色に戻ったことを渡して呼ぶ。
  * スマホの描画のメモリに大きな画像を何枚も載せないよう、元の画像を載せるのは見せている景色のものだけにする
  */
 export function createSceneTour({ count, load, show, light, tell, lost, instant }) {
@@ -19,6 +19,7 @@ export function createSceneTour({ count, load, show, light, tell, lost, instant 
   let chosen = 0; // 選んでいる景色
   let shown = 0; // 球に貼ってある景色
   let brightness = 1;
+  let prepared = false;
   const pictureOf = (i) => places[i].fine ?? places[i].rough;
 
   function dropFine(i) {
@@ -27,11 +28,11 @@ export function createSceneTour({ count, load, show, light, tell, lost, instant 
     // 代わりの粗い画像が無い景色では、描画のメモリからだけ下ろす（捨てると、通信が切れたときに戻れない）
     if (place.rough) place.fine = null;
   }
-  function choose(i) {
+  function choose(i, auto = false) {
     // 選んだだけで、まだ見せていない景色の画像は手放す
     if (chosen !== shown) dropFine(chosen);
     chosen = i;
-    tell(i, i !== shown && !pictureOf(i));
+    tell(i, i !== shown && !pictureOf(i), auto);
   }
   function swap() {
     const before = shown;
@@ -83,20 +84,41 @@ export function createSceneTour({ count, load, show, light, tell, lost, instant 
     ask(i, 'rough');
     ask(i, 'fine');
   }
+  function prepare() {
+    prepared = true;
+    for (let i = 1; i < count; i++) ask(i, 'rough');
+  }
+  function moveTo(i, auto) {
+    choose(i, auto);
+    askBoth(i);
+    settle(i);
+  }
   return {
     /** 始めの景色を読む */
     begin() {
       askBoth(0);
     },
     /** 粗い画像だけを、先に読んでおく */
-    prepare() {
-      for (let i = 1; i < count; i++) ask(i, 'rough');
-    },
+    prepare,
     /** 次（1）・前（-1）の景色へ */
     go(step) {
-      choose((chosen + step + count) % count);
-      askBoth(chosen);
-      settle(chosen);
+      moveTo((chosen + step + count) % count, false);
+    },
+    /**
+     * だれも触っていない間に、自動で次の景色へ（docs/specs/scene-tour-auto.md）。画像の届いていない景色は飛ばす。
+     * 選んでから待つと、だれも押していないのに読み込み中・失敗の文が出る
+     */
+    advance() {
+      if (chosen !== shown) return;
+      // 読めなかった画像を頼み直す
+      if (prepared) prepare();
+      for (let step = 1; step < count; step++) {
+        const next = (shown + step) % count;
+        if (pictureOf(next)) {
+          moveTo(next, true);
+          return;
+        }
+      }
     },
     update(dt) {
       const leaving = chosen !== shown && pictureOf(chosen) !== null;

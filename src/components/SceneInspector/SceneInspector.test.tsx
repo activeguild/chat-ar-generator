@@ -837,6 +837,32 @@ describe('SceneInspector', () => {
     expect(latest.features).toEqual({ ...editConfig.features, autoLook: false });
   });
 
+  it('景色めぐりがあるときだけ、自動で見回す間に景色も進むことを添える（scene-tour-auto.md の R6）', () => {
+    const note = /。景色めぐりも、回り始めてから 20 秒ごとに次の景色へ進みます$/;
+    const show = (features: Partial<Ar360Config['features']>) =>
+      render(
+        <Harness
+          initial={{
+            ...editConfig,
+            features: { ...editConfig.features, autoLook: true, ...features },
+          }}
+          start={section('features')}
+        />,
+      );
+    const { unmount } = show({ sceneTour: ['beach-day'] });
+    expect(screen.getByText(note)).toBeInTheDocument();
+    unmount();
+    for (const features of [
+      { sceneTour: [] },
+      { sceneTour: ['beach-day' as const], findGame: true },
+      { sceneTour: ['beach-day' as const], autoLook: false },
+    ]) {
+      const { unmount: close } = show(features);
+      expect(screen.queryByText(note)).toBeNull();
+      close();
+    }
+  });
+
   it('見つけるゲームが ON なら自動で見回す欄は出さず、ON にしてあるときだけ、効かないことを添えて残す（ar360-auto-look.md の R6）', async () => {
     const { unmount } = render(<Harness initial={gameConfig} start={section('features')} />);
     const field = () => screen.queryByRole('checkbox', { name: '触らないと自動で見回す' });
