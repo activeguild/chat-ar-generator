@@ -170,6 +170,13 @@ describe('resolveAnswer', () => {
     );
   });
 
+  it('見つけたときの光の見本を選んだ答えは、値を Claude にだけ添える（found-light-choice-samples.md の R4・R6）', () => {
+    const lights = { ...question, options: [{ label: '広がる輪', value: 'foundlight-ripple' }] };
+    const result = resolveAnswer(lights, { choices: ['foundlight-ripple'], text: '' }, config);
+    expect(result).toMatchObject({ ok: true, shown: '広がる輪' });
+    expect(result).toHaveProperty('sent', expect.stringContaining('features.foundLight: ripple。'));
+  });
+
   it('押したときの演出の見本を選んだ答えは、値を Claude にだけ添える（tap-choice-samples.md の R4・R6）', () => {
     const taps = { ...question, options: [{ label: '紙吹雪', value: 'tapburst-confetti' }] };
     const result = resolveAnswer(taps, { choices: ['tapburst-confetti'], text: '' }, config);
