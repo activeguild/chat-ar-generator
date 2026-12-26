@@ -22,6 +22,7 @@ export const LP_PART_TYPES: readonly NewBlockType[] = [
   'stats',
   'compare',
   'voices',
+  'logos',
 ];
 
 /**

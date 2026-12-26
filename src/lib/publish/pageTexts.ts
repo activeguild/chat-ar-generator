@@ -118,6 +118,11 @@ function blockTexts(block: LpBlock): PageText[] {
         entry(`お客様の声 ${i + 1}`, [text, '感想']),
         entry(`お客様の声 ${i + 1} の話した人`, [by]),
       ]);
+    case 'logos':
+      return [
+        entry('ロゴの並びの見出し', [block.title]),
+        ...block.logos.map(({ name }, i) => entry(`ロゴ ${i + 1} の読み上げの文`, [name])),
+      ];
     case 'compare':
       return [
         entry('見比べる写真の左の名前', [block.beforeLabel]),

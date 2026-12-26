@@ -139,6 +139,7 @@ describe('LpLayers', () => {
       stats: '数字',
       compare: '見比べる写真',
       voices: 'お客様の声',
+      logos: 'ロゴの並び',
     });
   });
 
@@ -215,6 +216,7 @@ describe('LpLayers', () => {
       '数字',
       '見比べる写真',
       'お客様の声',
+      'ロゴの並び',
     ]);
     expect(kind).toHaveValue('text');
     await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
@@ -378,6 +380,21 @@ describe('LpLayers', () => {
     );
     const types = latest.lp.blocks.map((b) => b.type);
     expect(types.indexOf('voices')).toBe(types.indexOf('button') - 1);
+  });
+
+  it('ロゴの並びは、開始ボタンの前に足され、一覧には見出しを添える。空なら個数を添える（lp-logos.md の R5）', async () => {
+    render(<Harness />);
+    await userEvent.selectOptions(screen.getByLabelText('足す部品'), 'logos');
+    await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
+    expect(screen.getByRole('button', { name: 'ロゴの並び: 協賛' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const made = latest.lp.blocks.find((b) => b.type === 'logos') as LpBlock;
+    expect(latest.lp.blocks.indexOf(made)).toBe(
+      latest.lp.blocks.findIndex((b) => b.type === 'button') - 1,
+    );
+    expect(blockSummary({ ...made, title: ' ' } as LpBlock)).toBe('ロゴの並び: 2 個');
   });
 
   it('写真の並びを足すと、開始ボタンの前に出て、一覧に枚数を添える（lp-photos.md の R4）', async () => {

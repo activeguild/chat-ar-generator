@@ -633,6 +633,72 @@ describe('LpInspector', () => {
     }
   });
 
+  it('ロゴの並び: 見出し・白い地・画像・名前を直し、ロゴを足す・消す・前後に動かす（lp-logos.md の R5）', async () => {
+    const uploads = ['image-2.png', 'image-3.png'].map((file) => ({
+      file,
+      width: 512,
+      height: 512,
+      bytes: 1000,
+    }));
+    const logo = (file: string, name = '') => ({ file, name });
+    render(
+      <Harness
+        uploads={uploads}
+        initial={withBlocks([
+          { type: 'button', text: '始める' },
+          {
+            type: 'logos',
+            title: '協賛',
+            logos: [logo('image-2.png', '山田商店'), logo('image-2.png')],
+            plate: true,
+          },
+        ])}
+        startSelected={1}
+      />,
+    );
+    const group = within(screen.getByRole('group', { name: '2 番目: ロゴの並び' }));
+    const block = () => latest.lp.blocks[1] as { title: string; plate: boolean; logos: object[] };
+    const add = () => group.getByRole('button', { name: 'ロゴを足す' });
+    const button = (name: string) => group.getByRole('button', { name });
+    for (const name of [
+      '1 つ目のロゴを消す',
+      '2 つ目のロゴを消す',
+      '1 つ目のロゴを前へ',
+      '2 つ目のロゴを後ろへ',
+    ]) {
+      expect(button(name)).toBeDisabled();
+    }
+    // 1 色の背景を透明にするボタンは、ロゴごとに出る
+    expect(group.getAllByRole('button', { name: '背景を透明にする' })).toHaveLength(2);
+
+    const title = group.getByLabelText('見出し（20 文字まで。空でもよい）');
+    fireEvent.change(title, { target: { value: 'あ'.repeat(21) } });
+    expect(title).toHaveAccessibleDescription('20 文字以下にしてください');
+    fireEvent.change(title, { target: { value: '協力' } });
+    await userEvent.click(group.getByLabelText('ロゴの後ろに白い地を敷く'));
+    expect(block()).toMatchObject({ title: '協力', plate: false });
+
+    fireEvent.change(group.getByLabelText('ロゴ 2'), { target: { value: 'image-3.png' } });
+    const name = group.getByLabelText('名前 2（読み上げ用。30 文字まで。空でもよい）');
+    fireEvent.change(name, { target: { value: 'あ'.repeat(31) } });
+    expect(name).toHaveAccessibleDescription('30 文字以下にしてください');
+    fireEvent.change(name, { target: { value: '川本' } });
+    const [first, second] = [logo('image-2.png', '山田商店'), logo('image-3.png', '川本')];
+    expect(block().logos).toEqual([first, second]);
+
+    await userEvent.click(button('2 つ目のロゴを前へ'));
+    expect(block().logos).toEqual([second, first]);
+    await userEvent.click(button('1 つ目のロゴを後ろへ'));
+    expect(block().logos).toEqual([first, second]);
+    await userEvent.click(add());
+    expect(block().logos).toEqual([first, second, logo('image-3.png')]);
+    await userEvent.click(button('1 つ目のロゴを消す'));
+    expect(block().logos).toEqual([second, logo('image-3.png')]);
+    for (let i = 0; i < 6; i++) await userEvent.click(add());
+    expect(block().logos).toHaveLength(8);
+    expect(add()).toBeDisabled();
+  });
+
   it('写真の並び: LP に使える画像が無くなっていれば、写真を足せない（lp-photos.md の R4）', async () => {
     const photo = { file: 'image-9.png', caption: '' };
     render(

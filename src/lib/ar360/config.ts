@@ -158,6 +158,10 @@ export const MAX_STATS = 4;
 /** お客様の声の数の上限（docs/specs/lp-voices.md） */
 export const MAX_VOICES = 4;
 
+/** ロゴの並びの数の下限と上限（docs/specs/lp-logos.md） */
+export const MIN_LOGOS = 2;
+export const MAX_LOGOS = 8;
+
 /** 紹介の一覧の印の見た目（docs/specs/lp-lineup-badge.md） */
 export const BADGE_LOOKS = ['filled', 'line'] as const;
 
@@ -330,6 +334,18 @@ const LpBlock = z.discriminatedUnion('type', [
         .array(z.object({ text: z.string().min(1).max(120), by: z.string().max(20) }).strict())
         .min(1)
         .max(MAX_VOICES),
+    })
+    .strict(),
+  // ロゴの並び。協賛・取扱ブランドなどのロゴを、切らずに格子に並べる（docs/specs/lp-logos.md）
+  z
+    .object({
+      type: z.literal('logos'),
+      title: z.string().max(20),
+      logos: z
+        .array(z.object({ file: ImageFile, name: z.string().max(30) }).strict())
+        .min(MIN_LOGOS)
+        .max(MAX_LOGOS),
+      plate: z.boolean(),
     })
     .strict(),
 ]);
