@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Info } from '../ar360/config';
-import { keepInfoPhotos } from './infoPhoto';
+import { keepInfoPhotos as keep } from './infoPhoto';
 
+/** 説明ごと省いた物が無いとき（戻す説明が無いとき）の呼び方 */
+const keepInfoPhotos = (before: object[], after: Item[]) => keep(before, after, after);
+
+type Item = { label: string; info?: Info | null };
 const PHOTO = 'image-1.jpg';
 const OTHER = 'image-2.png';
-type Item = { label: string; info?: Info | null };
 const item = (heading: string, photo?: string, text = ''): Item => ({
   label: heading,
   info: photo === undefined ? { heading, text } : { heading, text, photo },
@@ -79,5 +82,52 @@ describe('keepInfoPhotos（説明の写真。info-photo.md の R7）', () => {
       items: after,
       notice: '',
     });
+  });
+
+  it('説明ごと省いて戻した物の写真は、新しい説明を足しても、外れたとは知らせない', () => {
+    const plant = item('工場', PHOTO);
+    const added = item('本社');
+    const after = [plant, added];
+    expect(keep([plant], [{ label: '工場' }, added], after)).toEqual({ items: after, notice: '' });
+  });
+
+  it('説明ごと省いて戻した物と見出しが同じでも、ほかの物の説明に写真を付けない', () => {
+    const apple = { label: 'りんご', info: { heading: 'はずれ', text: 'a', photo: PHOTO } };
+    const banana = { label: 'バナナ', info: { heading: 'はずれ', text: 'b' } };
+    const after = [apple, banana];
+    expect(keep([apple], [{ label: 'りんご' }, banana], after)).toEqual({
+      items: after,
+      notice: '',
+    });
+  });
+
+  it('null で説明ごとやめた物の写真は、新しい説明を足しても、外れたとは知らせない', () => {
+    const added = item('本社');
+    const labeled = keep(
+      [item('工場', PHOTO)],
+      [added, { label: '工場', info: null }],
+      [added, { label: '工場' }],
+    );
+    expect(labeled.notice).toBe('');
+    const part = { type: 'shape' };
+    const plain = keep(
+      [{ ...part, info: item('工場', PHOTO).info }],
+      [{ ...part, info: null }, added],
+      [part, added],
+    );
+    expect(plain.notice).toBe('');
+    // 別の物をやめただけなら知らせる
+    const other = keep(
+      [item('工場', PHOTO), item('海外')],
+      [added, { label: '海外', info: null }],
+      [added, { label: '海外' }],
+    );
+    expect(other.notice).toContain('前の説明の写真（工場）は');
+  });
+
+  it('同じ写真を 2 つの説明で使っていて、片方が外れたら知らせる', () => {
+    const before = [item('工場', PHOTO), item('海外', PHOTO)];
+    const { notice } = keepInfoPhotos(before, [item('本社工場'), item('海外', PHOTO)]);
+    expect(notice).toContain('前の説明の写真（工場）は');
   });
 });

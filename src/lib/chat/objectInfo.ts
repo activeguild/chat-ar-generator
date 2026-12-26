@@ -6,13 +6,15 @@ type ObjectSpec = Ar360Config['objects'][number];
 type HasInfo = { info?: Info | null };
 const headings = (list: Info[]) => list.map((info) => info.heading).join('・');
 const withLabel = (list: ObjectSpec[], label: string) => list.filter((o) => o.label === label);
+/** 説明の見出しと文。写真だけの違い（info-photo.md）は、同じ説明とみなす */
+const wordsOf = ({ info }: HasInfo) => info && stableJson([info.heading, info.text]);
 /** before の説明のうち、after に無いもの。同じ文の説明は数も合わせる */
 function missingInfos(before: HasInfo[], after: HasInfo[]): Info[] {
-  const left = after.map((o) => stableJson(o.info));
-  return before.flatMap(({ info }) => {
-    if (!info) return [];
-    const index = left.indexOf(stableJson(info));
-    if (index === -1) return [info];
+  const left = after.map(wordsOf);
+  return before.flatMap((o) => {
+    if (!o.info) return [];
+    const index = left.indexOf(wordsOf(o));
+    if (index === -1) return [o.info];
     left.splice(index, 1);
     return [];
   });
@@ -60,9 +62,9 @@ function isRewritten(
   owners: (ObjectSpec | undefined)[],
   index: number,
 ): boolean {
-  const info = after[index]?.info;
-  if (before.length !== after.length || owners[index] || info === undefined) return false;
-  if (info && before.some((o) => stableJson(o.info) === stableJson(info))) return false;
+  const next = after[index];
+  if (before.length !== after.length || owners[index] || next?.info === undefined) return false;
+  if (next.info && before.some((o) => wordsOf(o) === wordsOf(next))) return false;
   const settings = settingsOf(before[index] as ObjectSpec);
   return !after.some((o, i) => o.info === undefined && (!owners[i] || settingsOf(o) === settings));
 }
@@ -87,7 +89,7 @@ export function keepObjectInfo(
     return info === null ? rest : o;
   });
   // 自分の説明のままの物は除いて比べる（同じ文の説明がほかで外れたのを、残っていると取り違えないように）
-  const others = objects.filter((o, i) => stableJson(o.info) !== stableJson(owners[i]?.info));
+  const others = objects.filter((o, i) => wordsOf(o) !== wordsOf(owners[i] ?? {}));
   const orphans = before.filter(
     (o, i) => !owners.includes(o) && !isRewritten(before, after, owners, i),
   );

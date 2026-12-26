@@ -7,7 +7,7 @@ import { sceneName } from '../ar360/scenes';
 import { checkImageTrackingAssets } from '../imageTracking/assets';
 import { parseImageTrackingConfig, unknownUrlErrors } from '../imageTracking/config';
 import type { ProjectRecord } from '../projects/store';
-import { keepInfoPhotos } from './infoPhoto';
+import { infoOf, keepInfoPhotos } from './infoPhoto';
 import { missingLineupBadges, withoutNoBadges } from './lineupBadges';
 import { lpNotice } from './lpNotice';
 import { keepLpOmitted } from './lpOmitted';
@@ -87,12 +87,15 @@ function sceneNotice(previous: Ar360Config | null, { background }: Ar360Config):
   return `背景は用意した景色の「${sceneName(background.scene)}」です。この名前で、どの景色にしたかをユーザーに伝えてください。ユーザーの話した場面とぴったり同じでなければ、ぴったりの景色が無いので近い景色にしたことと、自分の 360 度画像も使えることを必ず伝えてください。`;
 }
 
-/** 説明（info）を付けられる物・部品の一覧 */
-function itemsOf(config: ArConfig | null) {
+/** 置いた物・部品の一覧 */
+function itemsOf(config: ArConfig | null): object[] {
   if (config === null) return [];
-  const items = isImageTracking(config) ? config.parts : config.objects;
-  return items.map((item) => ('info' in item ? { info: item.info } : {}));
+  return isImageTracking(config) ? config.parts : config.objects;
 }
+
+/** 物・部品ごとの説明（info）。付けられない種類の部品は空にする */
+const infosOf = (config: ArConfig | null) =>
+  itemsOf(config).map((item) => ({ info: infoOf(item) }));
 
 /** ツールの入力を確かめ、種類（arType）を付けた設定にする。360 度は省いた項目に前の値を引き継ぐ */
 function parseInput(
@@ -112,24 +115,20 @@ function parseInput(
     const { target, notice } = keepShowOnPc(before?.target ?? null, parsed.config.target);
     const pickUp = keepPartPickUp(before?.features ?? null, parsed.config.features);
     const features = keepPartFeatures(before?.features ?? null, pickUp.features);
-    // 説明を比べる前に写真を補う（写真だけを省いた説明を、前と違う説明とみなさないように）
-    const photos = keepInfoPhotos(itemsOf(record.config), parsed.config.parts);
-    const motion = keepPartMotion(before?.parts ?? null, photos.items);
+    const motion = keepPartMotion(before?.parts ?? null, parsed.config.parts);
     const info = keepPartInfo(before?.parts ?? null, motion.parts);
-    const lost =
-      before === null
-        ? lostByKind(itemsOf(record.config), itemsOf({ ...parsed.config, parts: photos.items }))
-        : '';
+    const photos = keepInfoPhotos(itemsOf(record.config), parsed.config.parts, info.parts);
+    const lost = before === null ? lostByKind(infosOf(record.config), infosOf(parsed.config)) : '';
     return {
       ok: true,
-      config: { ...parsed.config, target, features: features.features, parts: info.parts },
+      config: { ...parsed.config, target, features: features.features, parts: photos.items },
       notice:
         notice +
         pickUp.notice +
         features.notice +
         motion.notice +
-        photos.notice +
         info.notice +
+        photos.notice +
         lost,
     };
   }
@@ -139,18 +138,18 @@ function parseInput(
   if (!parsed.ok) return parsed;
   const missing = missingSpiralHeights(previous, parsed.config);
   if (missing !== null) return { ok: false, errors: [missing] };
-  const photos = keepInfoPhotos(itemsOf(record.config), parsed.config.objects);
-  const info = keepObjectInfo(previous?.objects ?? [], photos.items);
-  const next = { ...parsed.config, objects: info.objects };
+  const info = keepObjectInfo(previous?.objects ?? [], parsed.config.objects);
+  const photos = keepInfoPhotos(itemsOf(record.config), parsed.config.objects, info.objects);
+  const next = { ...parsed.config, objects: photos.items };
   const heights = resetHeights(previous, keepOmitted(previous, next));
   return {
     ok: true,
     config: heights.config,
     notice:
       keptNotice(previous, parsed.config) +
-      photos.notice +
       info.notice +
-      (previous === null ? lostByKind(itemsOf(record.config), photos.items) : '') +
+      photos.notice +
+      (previous === null ? lostByKind(infosOf(record.config), infosOf(parsed.config)) : '') +
       heights.notice +
       sceneNotice(previous, heights.config),
   };

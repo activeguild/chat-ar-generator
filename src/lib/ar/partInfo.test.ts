@@ -822,6 +822,18 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       expect(loaded()).toEqual(['./image-1.jpg']);
     });
 
+    it('まだ開けない物（見つける前）でも、登場していれば先に読む（R4・R5）', () => {
+      const loaded = watchImages();
+      const { infos, add } = scene();
+      const part: { settled: boolean; arrived?: boolean } = add({ info: PLANT }).part;
+      Object.assign(part, { settled: false, arrived: false });
+      infos.update(0);
+      expect(loaded()).toEqual([]);
+      part.arrived = true;
+      infos.update(0);
+      expect(loaded()).toEqual(['./image-1.jpg']);
+    });
+
     it('読めなければ見出しと文だけにし、次に開いたときに読み直す（R4）', () => {
       const loaded = watchImages();
       const { infos, add } = scene();

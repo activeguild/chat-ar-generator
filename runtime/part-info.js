@@ -74,7 +74,7 @@ function keyedOut(video, uv) {
 /**
  * dock は説明と案内を出す領域（画面の下の .hud）、viewport は画面の大きさ（CSS の px）を返す関数。
  * 部品（part）は image-tracking.js のもの（360 度は ar360.js が同じ形で渡す）で、settled（登場し終えたか）と
- * place（holder・body・height）を読む。isShown が false の間は印と案内を隠す。
+ * place（holder・body・height）を読む。見つけるゲームのように、登場しても開けない間があるなら、登場し終えたかを arrived で渡す。isShown が false の間は印と案内を隠す。
  * hintsBehind なら、印がカメラの後ろにあっても案内を出す。
  * steps が false なら、説明のある部品が 2 つ以上でも「前へ」「次へ」と番号を出さない。
  * onStep は「前へ」「次へ」で開いた部品を受け取る。pointAt は、毎コマ、説明の出ている部品とカードの上の端の位置（px）を
@@ -244,7 +244,17 @@ export function createPartInfo(
     mark.renderOrder = 100;
     mark.visible = false;
     anchor.add(mark);
-    items.push({ part, solid, mark, x: 0, y: 0, radius: 0, appeared: false, photo: null });
+    items.push({
+      part,
+      solid,
+      mark,
+      x: 0,
+      y: 0,
+      radius: 0,
+      appeared: false,
+      preloaded: false,
+      photo: null,
+    });
   }
 
   /** 印の置き場所と大きさを、物とカメラに合わせる。画面での位置（px）も控える（押した所との比較に使う） */
@@ -414,8 +424,9 @@ export function createPartInfo(
       const shown = isShown();
       for (const item of items) {
         // かざす画像を見失うと、登場は始めに戻る。スマホを下ろして読んでいる間も移れるよう、別に覚える
-        if (!item.appeared && item.part.settled) {
-          item.appeared = true;
+        item.appeared ||= item.part.settled;
+        if (!item.preloaded && (item.part.arrived ?? item.part.settled)) {
+          item.preloaded = true;
           loadPhoto(item);
         }
         if (shown) placeMark(item, time);
