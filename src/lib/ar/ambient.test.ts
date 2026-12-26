@@ -1078,6 +1078,68 @@ describe('バラの花びらと羽（docs/specs/ambient-rose-feather.md）', () 
     expect(Math.min(...shaft)).toBeLessThan(Math.min(...vane));
   });
 
+  it('羽は、縁が毛より暗く、毛の束が 1 つおきに暗い（白い背景でも形が分かる。決定 8）', () => {
+    const feather = vertices('feathers');
+    const barbs = feather.filter((v) => Math.abs(v.x) > 0.02 && v.light > 0.85);
+    expect(barbs.length).toBeGreaterThan(40);
+    const open = barbs.filter(
+      (b) =>
+        !feather.some(
+          (v) =>
+            v.light < 0.8 &&
+            v.x * b.x > 0 &&
+            Math.abs(v.x) > Math.abs(b.x) &&
+            Math.hypot(v.x - b.x, v.y - b.y) < 0.025,
+        ),
+    );
+    expect(open).toEqual([]);
+    expect(span(barbs.map((v) => v.light))).toBeGreaterThan(0.05);
+  });
+
+  it('羽は、どの方角から見ても、揺れた側が上がるように 35 度まで傾く（R3・R4・決定 6）', () => {
+    const ambient = build('feathers', 'few');
+    const steps = Array.from({ length: 440 }, () => {
+      ambient.update(0.05, undefined);
+      return sheets(ambient);
+    });
+    const first = steps[0] as Sheet[];
+    let checked = 0;
+    let worst = 0;
+    first.forEach((_, k) => {
+      const path = steps.map((step) => step[k] as Sheet);
+      // 途中で上から出直した羽は除く
+      if (path.some((s, i) => i > 0 && s.y > (path[i - 1] as Sheet).y)) return;
+      checked += 1;
+      const xs = path.map((s) => s.x);
+      const zs = path.map((s) => s.z);
+      expect(span(xs)).toBeCloseTo(1.6, 1);
+      expect(span(zs)).toBeCloseTo(1.6, 1);
+      const [midX, midZ] = [Math.max(...xs) - span(xs) / 2, Math.max(...zs) - span(zs) / 2];
+      // 揺れの分の傾きを取り除くと、いつも同じ向きに戻る
+      const rest = path.map((s) => {
+        const [dx, dz] = [(s.x - midX) / 0.8, (s.z - midZ) / 0.8];
+        const lean = Math.hypot(dx, dz);
+        const axis = new THREE.Vector3(-dz / lean, 0, dx / lean);
+        const angle = -THREE.MathUtils.degToRad(35) * lean;
+        return new THREE.Quaternion()
+          .setFromAxisAngle(axis, angle)
+          .multiply(s.turn as InstanceType<typeof THREE.Quaternion>);
+      });
+      for (const q of rest) worst = Math.max(worst, q.angleTo(rest[0] as (typeof rest)[number]));
+    });
+    expect(checked).toBeGreaterThan(5);
+    expect(worst).toBeLessThan(THREE.MathUtils.degToRad(2));
+  });
+
+  it.each(['rosePetals', 'feathers'])('%s は、四方のどこを向いても降っている（R4）', (type) => {
+    const ambient = build(type, 'few');
+    ambient.update(0, undefined);
+    const sides = new Set(
+      sheets(ambient).map(({ x, z }) => Math.floor(Math.atan2(z, x) / (Math.PI / 2))),
+    );
+    expect([...sides].filter((side) => side < 2).sort()).toEqual([-1, -2, 0, 1]);
+  });
+
   it.each([
     ['rosePetals', 0.35, 0.6],
     ['feathers', 0.2, 0.35],
@@ -1095,25 +1157,28 @@ describe('バラの花びらと羽（docs/specs/ambient-rose-feather.md）', () 
     expect(Math.max(...fallen)).toBeLessThan(fast + 0.001);
   });
 
-  it.each(['rosePetals', 'feathers'])('%s は、降り続けても体験する人の周りから無くならない（R4）', (type) => {
-    const ambient = build(type, 'many');
-    let low = 0;
-    let high = 0;
-    let far = 0;
-    for (let i = 0; i < 4000; i++) {
-      ambient.update(0.05, undefined);
-      if (i % 40 !== 0) continue;
-      for (const { x, y, z } of sheets(ambient)) {
-        low = Math.min(low, y);
-        high = Math.max(high, y);
-        far = Math.max(far, Math.hypot(x, z));
+  it.each(['rosePetals', 'feathers'])(
+    '%s は、降り続けても体験する人の周りから無くならない（R4）',
+    (type) => {
+      const ambient = build(type, 'many');
+      let low = 0;
+      let high = 0;
+      let far = 0;
+      for (let i = 0; i < 4000; i++) {
+        ambient.update(0.05, undefined);
+        if (i % 10 !== 0) continue;
+        for (const { x, y, z } of sheets(ambient)) {
+          low = Math.min(low, y);
+          high = Math.max(high, y);
+          far = Math.max(far, Math.hypot(x, z));
+        }
       }
-    }
-    expect(low).toBeGreaterThan(-1.7);
-    expect(high).toBeLessThan(8.1);
-    expect(high).toBeGreaterThan(7);
-    expect(far).toBeLessThan(13.5);
-  });
+      expect(low).toBeGreaterThanOrEqual(-1.601);
+      expect(high).toBeLessThanOrEqual(8.001);
+      expect(high).toBeGreaterThan(7);
+      expect(far).toBeLessThan(13.5);
+    },
+  );
 
   it('羽は揺れに合わせて傾くだけで、回らない（R3・決定 6）。バラの花びらは回る（R2）', () => {
     const widest = (type: string) => {
@@ -1137,7 +1202,7 @@ describe('バラの花びらと羽（docs/specs/ambient-rose-feather.md）', () 
     const deg = THREE.MathUtils.degToRad;
     const feather = widest('feathers');
     expect(feather.least).toBeGreaterThan(deg(30));
-    expect(feather.most).toBeLessThan(deg(71));
+    expect(feather.most).toBeLessThan(deg(100));
     expect(feather.jump).toBeLessThan(deg(4));
     expect(widest('rosePetals').most).toBeGreaterThan(deg(150));
   });

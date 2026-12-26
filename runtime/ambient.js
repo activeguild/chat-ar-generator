@@ -395,6 +395,7 @@ function rosePetalGeometry(THREE) {
 // 羽: 軸の両側に、先へ斜めに伸びる毛の束を並べる（長さ 0.46 m）。束ごとに明るさを変えて、白い羽でも毛の筋が見えるようにする
 const FEATHER_BARBS = 16;
 const FEATHER_SPLITS = [6, -9]; // 割れ目の上の束の番号（負は反対側）
+const FEATHER_RIM = 0.8; // 軸からこの割合より外を縁とみなす
 
 function featherGeometry(THREE) {
   const position = [];
@@ -419,12 +420,16 @@ function featherGeometry(THREE) {
         const [x, y, z] = spine(v);
         return [x + side * reach(v), y + reach(v) * 0.75, z + reach(v) * 0.35];
       };
-      const tone = i % 2 === 0 ? 1 : 0.9;
       // 束の間を 2 か所だけ割って、葉ではなく羽に見せる
       const split = FEATHER_SPLITS.includes(side * i);
-      const start = split ? edge(from + (to - from) * 0.55) : edge(from);
-      const quad = [spine(from), start, edge(to), spine(from), edge(to), spine(to)];
-      add(quad, [0.86, tone, tone, 0.86, tone, 0.86].map((v) => v * (i % 2 === 0 ? 1 : 0.97)));
+      const [low, high] = [spine(from), spine(to)];
+      const [lowEdge, highEdge] = [edge(split ? from + (to - from) * 0.55 : from), edge(to)];
+      const inside = (a, b) => a.map((v, k) => v + (b[k] - v) * FEATHER_RIM);
+      const [lowIn, highIn] = [inside(low, lowEdge), inside(high, highEdge)];
+      const tone = i % 2 === 0 ? 1 : 0.88;
+      add([low, lowIn, highIn, low, highIn, high], [0.86, tone, tone, 0.86, tone, 0.86]);
+      // 白い背景でも輪郭が分かるように、縁へ向かって暗くする
+      add([lowIn, lowEdge, highEdge, lowIn, highEdge, highIn], [tone, 0.7, 0.7, tone, 0.7, tone]);
     }
   }
   for (let i = 0; i < 12; i++) {
@@ -1070,7 +1075,7 @@ export function createAmbient(THREE, ambient, { reduceMotion = false, place = 's
   group.add(mesh);
   const dummy = new THREE.Object3D();
   const tilt = new THREE.Quaternion();
-  const forward = new THREE.Vector3(0, 0, 1);
+  const hinge = new THREE.Vector3();
   const axis = new Float32Array(count * 3); // 粒ごとの回る向き
   for (let i = 0; i < count * 3; i++) axis[i] = between(-1, 1);
 
@@ -1085,16 +1090,21 @@ export function createAmbient(THREE, ambient, { reduceMotion = false, place = 's
         const j = i * 3;
         home[j + 1] -= fall[i] * dt;
         wrap(i);
+        const swayX = Math.sin(time * 0.9 + phase[i]);
+        const swayZ = Math.cos(time * 0.6 + phase[i]);
         dummy.position.set(
-          home[j] + Math.sin(time * 0.9 + phase[i]) * motion.sway,
+          home[j] + swayX * motion.sway,
           home[j + 1],
-          home[j + 2] + Math.cos(time * 0.6 + phase[i]) * motion.sway,
+          home[j + 2] + swayZ * motion.sway,
         );
         if (type === 'feathers') {
           // 水平に近いと横から線に見えるので、少し立てて寝かせる
           dummy.rotation.set(0.8 + 0.4 * axis[j], phase[i], 0.6 * axis[j + 1], 'YXZ');
-          const rock = Math.sin(time * 0.9 + phase[i]) * FEATHER_ROCK;
-          dummy.quaternion.premultiply(tilt.setFromAxisAngle(forward, rock));
+          // 揺れた側が上がるように傾ける。どの方角から見ても揺れと合うように、前後の揺れにも合わせる
+          hinge.set(-swayZ, 0, swayX);
+          const lean = hinge.length();
+          if (lean > 0) hinge.divideScalar(lean);
+          dummy.quaternion.premultiply(tilt.setFromAxisAngle(hinge, lean * FEATHER_ROCK));
         } else {
           const spin = time * motion.spin + phase[i];
           dummy.rotation.set(spin * axis[j], spin * axis[j + 1], spin * axis[j + 2]);
