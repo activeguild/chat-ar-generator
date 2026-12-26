@@ -39,8 +39,9 @@ function setup() {
     body.add(mesh);
     holder.add(body);
     anchor.add(holder);
-    shadow.add(spec, { holder, body, height, meshes: [mesh] });
-    return { mesh, holder, body };
+    const tilt = { rotation: { x: (spec.tilt * Math.PI) / 180 } };
+    shadow.add(spec, { holder, tilt, body, height, meshes: [mesh] });
+    return { mesh, holder, tilt, body };
   };
   const draws: { scene: { children: unknown[] }; camera: unknown; target: unknown }[] = [];
   let target: unknown = null;
@@ -158,12 +159,29 @@ describe('影を落とす部品（R1・R4・R5・R8）', () => {
     [{ type: 'text', tilt: 0, z: 0.02 }, false],
     [{ type: 'text', tilt: 0, z: 0.03 }, true],
     [{ type: 'card', tilt: 45, z: 0 }, true],
+    [{ type: 'character', tilt: 90, z: 0 }, true],
+    [{ type: 'slides', tilt: 90, z: 0 }, true],
+    [{ type: 'video', tilt: 90, z: 0 }, true],
     [{ type: 'link', tilt: 0, z: 0 }, false],
   ])('%j なら %s', (spec, casts) => {
     const { add, draw, shadow } = setup();
     add(spec);
     expect(draw().length > 0).toBe(casts);
     expect(shadow.object.visible).toBe(casts);
+  });
+
+  it('編集画面で動かしている間も、いまの角度と高さで決める', () => {
+    const { add, draw } = setup();
+    const spec = { type: 'image', tilt: 0, z: 0 };
+    const { tilt } = add(spec);
+    expect(draw()).toHaveLength(0);
+    spec.z = 0.5;
+    expect(draw()).toHaveLength(3);
+    spec.z = 0;
+    tilt.rotation.x = 0.5;
+    expect(draw()).toHaveLength(3);
+    tilt.rotation.x = 0;
+    expect(draw()).toHaveLength(0);
   });
 
   it('隠れている部品の影は写さず、1 つも出ていなければ描かない', () => {
@@ -196,7 +214,13 @@ describe('影を落とす部品（R1・R4・R5・R8）', () => {
     const body = new THREE.Group();
     holder.add(body.add(bubble));
     anchor.add(holder);
-    shadow.add(STANDING, { holder, body, height: 1, meshes: [bubble] });
+    shadow.add(STANDING, {
+      holder,
+      tilt: { rotation: { x: Math.PI / 2 } },
+      body,
+      height: 1,
+      meshes: [bubble],
+    });
     expect(seen()).toHaveLength(1);
   });
 });
@@ -212,6 +236,34 @@ describe('影の形（R3・R6・R7）', () => {
     expect(twin?.material.opacity).toBe(0.25);
     material.opacity = 1;
     expect(seen()[0]?.material.opacity).toBe(1);
+  });
+
+  it('重なった面の数だけ濃くならないよう、いちばん濃い所を残す', () => {
+    const { add, seen } = setup();
+    const green = new THREE.ShaderMaterial({ uniforms: {} });
+    add(STANDING, { material: new THREE.MeshStandardMaterial() });
+    add({ type: 'character', tilt: 90, z: 0 }, { material: green });
+    for (const { material } of seen()) {
+      expect(material.blending).toBe(THREE.CustomBlending);
+      expect(material.blendEquation).toBe(THREE.MaxEquation);
+    }
+  });
+
+  it.each([30, 45, 60, 70, 75, 76, 77, 80, 90])('角度 %i の板の影は、線につぶれない', (angle) => {
+    const { add, seen } = setup();
+    // 起こした板（板の上は、画像の面の上と手前の間を向く）
+    const { mesh } = add({ type: 'image', tilt: angle, z: 0 });
+    mesh.rotation.x = (angle * Math.PI) / 180;
+    const [twin] = seen();
+    const land = (y: number) => {
+      const at = new THREE.Vector3(0, y, 0).applyMatrix4(twin?.matrixWorld);
+      return at.y - 0.25 * at.z;
+    };
+    expect(Math.abs(land(0.5) - land(-0.5))).toBeGreaterThanOrEqual(0.2 - 1e-6);
+  });
+
+  it('黒の 34% の濃さで敷く', () => {
+    expect(setup().shadow.object.material.fragmentShader).toContain('* 0.34;');
   });
 
   it('グリーンバックは、緑を抜く描き方のまま写す', () => {
@@ -234,7 +286,8 @@ describe('影の形（R3・R6・R7）', () => {
     const { object } = shadow;
     expect(anchor.children).toContain(object);
     expect(object.renderOrder).toBeGreaterThan(-5);
-    expect(object.renderOrder).toBeLessThan(-4);
+    // 見つけたときの光（-4.5）より下
+    expect(object.renderOrder).toBeLessThan(-4.5);
     expect(object.material.depthWrite).toBe(false);
     anchor.updateMatrixWorld(true);
     const from = anchor.localToWorld(new THREE.Vector3(0, 0, 1));
@@ -272,10 +325,14 @@ describe('影の形（R3・R6・R7）', () => {
 
 describe('書き出すページと Claude への説明（R8・R9）', () => {
   it('ページが part-shadow.js を先に読む', () => {
-    expect(renderImageTrackingPage(itConfig)).toContain('./part-shadow.js');
+    expect(renderImageTrackingPage(itConfig)).toContain(
+      '<link rel="modulepreload" href="./part-shadow.js">',
+    );
   });
 
   it('影が自動で付き、設定が無いことを伝える', () => {
     expect(SYSTEM_PROMPT).toContain('影は自動で付く');
+    expect(SYSTEM_PROMPT).toContain('消す・濃さ・向きを変える設定は無い');
+    expect(SYSTEM_PROMPT).toContain('画像の面に寝かせた部品（tilt が 0 で z が 0.02 以下）');
   });
 });

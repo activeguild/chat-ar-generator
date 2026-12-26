@@ -4,6 +4,8 @@
 
 /** 高さ 1 につき、影がずれる幅（画像の面の x・y） */
 const SLANT = { x: -0.35, y: -0.25 };
+/** 立てた板の影の、いちばん薄い厚み（板の高さに対する割合） */
+const THIN = 0.2;
 /** いちばん濃い所の、黒の濃さ */
 const DARKNESS = 0.34;
 /** 影の絵の一辺（px） */
@@ -16,8 +18,8 @@ const RISE = 0.8;
 const TOP = 8;
 /** これより低い、寝かせた板は影を落とさない（part-appear.js の GROUND と同じ高さ） */
 const GROUND = 0.02;
-/** 画像に重ねた動画（-5）の後、花火（-4）の前に描く */
-const ORDER = -4.5;
+/** 画像に重ねた動画（-5）の後、見つけたときの光（-4.5）と花火（-4）の前に描く */
+const ORDER = -4.6;
 /** 敷く面の大きさを変える刻み。部品の動きで細かく変えると、影の縁がちらつく */
 const REACH_STEP = 0.25;
 
@@ -48,6 +50,9 @@ function silhouette(THREE, material) {
     transparent: true,
     depthTest: false,
     depthWrite: false,
+    // 面が重なる数だけ濃くすると、ふわっと出る途中の形より影が先に濃くなる。いちばん濃い所を残す
+    blending: THREE.CustomBlending,
+    blendEquation: THREE.MaxEquation,
   };
   if (!material.isShaderMaterial) return new THREE.MeshBasicMaterial(common);
   const { vertexShader, fragmentShader } = material;
@@ -55,6 +60,20 @@ function silhouette(THREE, material) {
   // 映像と透明度を、元の材質と分け合う
   copy.uniforms = material.uniforms;
   return copy;
+}
+
+/** 面からの角度 angle（ラジアン）と高さ z の部品が、影を落とすか */
+const casts = (type, angle, z) => type === 'shape' || angle > 1e-3 || z > GROUND;
+
+/**
+ * 板の影の、下へのずれに足す分（高さ 1 につき）。光が板とちょうど平行に当たる角度（76 度ほど）では、影が線に
+ * つぶれて見えなくなるので、板の角度に合わせて光を少しだけ起こすか寝かせる。厚みのある形には足さない
+ */
+function leanLight(type, angle) {
+  const [along, up] = [Math.cos(angle), Math.sin(angle)];
+  const thick = along + SLANT.y * up;
+  if (type === 'shape' || Math.abs(thick) >= THIN) return 0;
+  return ((thick < 0 ? -THIN : THIN) - thick) / up;
 }
 
 /**
@@ -113,7 +132,7 @@ export function createPartShadow(THREE, anchor) {
       const { position } = place.holder;
       const size = place.body.scale.x;
       const tall = size * Math.max(1, place.height);
-      const slide = Math.hypot(SLANT.x, SLANT.y) * (position.z + RISE + tall * 1.5);
+      const slide = Math.hypot(SLANT.x, SLANT.y - THIN) * (position.z + RISE + tall * 1.5);
       far = Math.max(
         far,
         Math.hypot(position.x, position.y) + Math.hypot(size, tall) + slide + BLUR_STEP * 4,
@@ -136,16 +155,20 @@ export function createPartShadow(THREE, anchor) {
   }
 
   const toImage = new THREE.Matrix4();
+  const lean = new THREE.Matrix4();
   function copyParts() {
     anchor.updateWorldMatrix(true, true);
     toImage.copy(anchor.matrixWorld).invert();
     let any = false;
-    for (const { twins } of casters) {
+    for (const { spec, place, twins } of casters) {
+      const angle = place.tilt.rotation.x;
+      const cast = casts(spec.type, angle, spec.z);
+      lean.elements[9] = leanLight(spec.type, angle);
       for (const { mesh, twin } of twins) {
-        twin.visible = isShown(mesh);
+        twin.visible = cast && isShown(mesh);
         if (!twin.visible) continue;
         any = true;
-        twin.matrixWorld.multiplyMatrices(toImage, mesh.matrixWorld);
+        twin.matrixWorld.multiplyMatrices(toImage, mesh.matrixWorld).premultiply(lean);
         if (twin.material.isShaderMaterial) continue;
         twin.material.map = mesh.material.map ?? null;
         twin.material.opacity = mesh.material.opacity;
@@ -165,8 +188,7 @@ export function createPartShadow(THREE, anchor) {
     /** 面に敷く影 */
     object,
     /** 部品の中身（place.meshes）が決まったときに呼ぶ */
-    add({ type, tilt, z }, place) {
-      if (type !== 'shape' && tilt === 0 && z <= GROUND) return;
+    add(spec, place) {
       const twins = place.meshes
         .filter((mesh) => !mesh.userData.noShadow)
         .map((mesh) => {
@@ -175,7 +197,7 @@ export function createPartShadow(THREE, anchor) {
           scene.add(twin);
           return { mesh, twin };
         });
-      casters.push({ place, twins });
+      casters.push({ spec, place, twins });
     },
     update(renderer) {
       object.visible = anchor.visible && copyParts();
