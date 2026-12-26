@@ -431,6 +431,26 @@ describe('runTurn', () => {
       expect(result.publishedVersion).toBe(1);
     });
 
+    it('再送も途中で失敗した後の文が断られても、書いた文は残る（R5）', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const broken = { ...config, layout: { type: 'ring', distance: 0 } };
+      const { deps: d, calls } = deps([
+        message([tool('toolu_1', 'set_ar_config', broken)], 'tool_use'),
+        message([text('お任せで作りました')]),
+        message([tool('toolu_2', 'set_ar_config', broken)], 'tool_use'),
+        new Error('500'),
+        message([], 'refusal'),
+        message([text('はい')]),
+      ]);
+      let record = await runTurn(started(), { kind: 'start' }, d);
+      record = await runTurn(record, { kind: 'retry' }, d);
+      record = await runTurn(record, { kind: 'text', text: '断られる文' }, d);
+      await runTurn(record, { kind: 'text', text: '青くして' }, d);
+      const told = JSON.stringify(calls[5]?.messages);
+      expect(told).toContain(idea);
+      expect(told).not.toContain('断られる文');
+    });
+
     it('書き出しに失敗した後の再送が断られたら、書いた文も会話から外す（R5）', async () => {
       const broken = { ...config, layout: { type: 'ring', distance: 0 } };
       const { deps: d, calls } = deps([

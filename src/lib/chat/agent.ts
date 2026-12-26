@@ -300,10 +300,13 @@ function mergeTarget(record: ProjectRecord) {
   return last?.role === 'user' ? last : undefined;
 }
 
-/** 最後の返答が、書き出しに失敗したまま文で終わったか（その後にまだ何も送っていない） */
-function endsUnmade(record: ProjectRecord): boolean {
-  const note = JSON.stringify(textBlocks([UNMADE_NOTE]));
-  return JSON.stringify(record.history.at(-1)?.content) === note;
+/** 失敗した送信の中で、書き出しに失敗したまま Claude が文で答えた所（UNMADE_NOTE のある発言。無ければ -1） */
+function answeredAt(record: ProjectRecord): number {
+  return record.history.findLastIndex(
+    ({ role, content }) =>
+      role === 'user' &&
+      (content as BetaContentBlockParam[]).some((b) => b.type === 'text' && b.text === UNMADE_NOTE),
+  );
 }
 
 /** この送信の発言を会話に足す。まとめる先（mergeTarget）があればそこへ、無ければ新しい発言として足す */
@@ -439,9 +442,11 @@ export async function runTurn(
 ): Promise<ProjectRecord> {
   const record = structuredClone(original);
   // 失敗した送信の続き（再送や、続けて送った発言）は、同じ送信として最初の位置を使い続ける
-  // ただし、Claude が文で答えた後の新しい発言は、断られてもその前の発言まで外さないよう、別の送信とする
-  const answered = input.kind !== 'retry' && endsUnmade(record);
-  if (answered || !(record.needsRetry && record.sendStart)) {
+  if (record.needsRetry && record.sendStart) {
+    // ただし、Claude が文で答えた後の新しい発言は、断られても、読み終えたその前の発言まで外さない
+    const at = input.kind === 'retry' ? -1 : answeredAt(record);
+    if (at > record.sendStart.from) record.sendStart = { from: at, answerId: null };
+  } else {
     // appendUser と同じ決まりで、この送信の発言が前の発言にまとめて入るかを決める
     const from = mergeTarget(record) ? record.history.length - 1 : record.history.length;
     record.sendStart = { from, answerId: record.pendingToolUseId };
