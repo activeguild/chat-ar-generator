@@ -386,14 +386,20 @@ describe('runTurn', () => {
       expect(retried.publishedVersion).toBe(1);
     });
 
-    it('質問を断られた後に文で聞いて終わっても、何も書き出していなければ失敗にする（R5）', async () => {
-      const { deps: d } = deps([
+    it('質問を断られた後に文で聞いて終わったら、その文を会話に残し、答えた後も質問せずに作りきる（R5）', async () => {
+      const { deps: d, calls } = deps([
         message([ask('toolu_1')], 'tool_use'),
-        message([text('どんな色がよいですか？')]),
+        message([text('和風と洋風のどちらにしますか？')]),
+        message([ask('toolu_2')], 'tool_use'),
+        message([tool('toolu_3', 'set_ar_config', config)], 'tool_use'),
+        message([text('できました')]),
       ]);
-      const failed = await runTurn(started(), { kind: 'start' }, d);
-      expect(failed.needsRetry).toBe(true);
-      expect(failed.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
+      const stopped = await runTurn(started(), { kind: 'start' }, d);
+      expect(stopped.needsRetry).toBe(false);
+      const result = await runTurn(stopped, { kind: 'text', text: '和風で' }, d);
+      expect(JSON.stringify(calls[2]?.messages)).toContain('和風と洋風のどちらにしますか？');
+      expect(result.pendingQuestion).toBeNull();
+      expect(result.publishedVersion).toBe(1);
     });
 
     it('書いた文が断られた後に内容を変えて送っても、質問せずに作りきる（R5）', async () => {
@@ -483,7 +489,7 @@ describe('runTurn', () => {
 
       it('画像の代わりに文を送っても、質問せずに作りきる', async () => {
         const { deps: d } = deps([
-          message([tool('toolu_1', 'ask_user', target)], 'tool_use'),
+          message([ask('toolu_1')], 'tool_use'),
           message([tool('toolu_2', 'set_ar_config', config)], 'tool_use'),
           message([text('作りました')]),
         ]);
@@ -491,6 +497,18 @@ describe('runTurn', () => {
         const result = await runTurn(asked, { kind: 'text', text: '画像はまだ無いです' }, d);
         expect(result.pendingQuestion).toBeNull();
         expect(result.publishedVersion).toBe(1);
+      });
+
+      it('カードに質問を書いたら、答えてからカードをもう 1 度だけ出せる', async () => {
+        const { deps: d } = deps([
+          message([text('大丈夫です'), tool('toolu_t2', 'ask_user', target)], 'tool_use'),
+          message([tool('toolu_t3', 'ask_user', target)], 'tool_use'),
+          message([text('360 度で作ります')]),
+        ]);
+        const typed: TurnInput = { kind: 'text', text: 'スマホの写真でもいい？' };
+        const again = await runTurn(await waiting(), typed, d);
+        expect(again.pendingQuestion?.id).toBe('toolu_t2');
+        expect((await runTurn(again, typed, d)).pendingQuestion).toBeNull();
       });
 
       it('届いた後の返答が失敗しても、再送・続きの文のどちらでも質問は断る', async () => {

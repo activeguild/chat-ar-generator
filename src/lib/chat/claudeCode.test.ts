@@ -529,14 +529,22 @@ describe('runClaudeCodeTurn', () => {
       expect(result.publishedVersion).toBe(1);
     });
 
-    it('質問を断られた後に文で聞いて終わっても、何も書き出していなければ失敗にする（R5）', async () => {
-      const { sdk } = fakeSdk(async function* ({ callTool }) {
+    it('質問を断られた後に文で聞いて終わったら、答えた後も質問せずに作りきる（R5）', async () => {
+      const first = fakeSdk(async function* ({ callTool }) {
         await callTool('ask_user', ask);
-        yield* reply(init, text('どんな色がよいですか？'), success);
+        yield* reply(init, text('和風と洋風のどちらにしますか？'), success);
       });
-      const result = await runClaudeCodeTurn(started, { kind: 'start' }, deps(sdk));
-      expect(result.needsRetry).toBe(true);
-      expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
+      const stopped = await runClaudeCodeTurn(started, { kind: 'start' }, deps(first.sdk));
+      expect(stopped.needsRetry).toBe(false);
+      const { sdk, calls } = fakeSdk(async function* ({ callTool }) {
+        await callTool('ask_user', ask);
+        await callTool('set_ar_config', config);
+        yield* reply(init, text('できました'), success);
+      });
+      const result = await runClaudeCodeTurn(stopped, { kind: 'text', text: '和風で' }, deps(sdk));
+      expect(calls[0]?.prompt).toBe('和風で');
+      expect(result.pendingQuestion).toBeNull();
+      expect(result.publishedVersion).toBe(1);
     });
 
     it('画像を送った返答が届かずに失敗し、再送せずに文を送っても、届いた画像を伝える（R10）', async () => {

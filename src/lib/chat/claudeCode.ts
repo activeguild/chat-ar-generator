@@ -253,8 +253,6 @@ export async function runClaudeCodeTurn(
   let asked = false;
   // 残りを任された返答で質問を断り、その後まだ文が無い
   let declined = false;
-  // 質問を断った。何も作らないまま文で聞いて終わった回を見分ける（declined は、後に文があると戻る）
-  let refusedQuestion = false;
   // 書き出しの失敗を理由に質問を断った
   let askedOnFailure = false;
   // 最後に失敗した書き出しの後に、まだ文が無い
@@ -278,7 +276,6 @@ export async function runClaudeCodeTurn(
       const barred = record.finishing ? refuseQuestion(original.config, record, parsed) : null;
       if (barred !== null) {
         declined = true;
-        refusedQuestion = true;
         return error(barred);
       }
       const unread = readFirst(configBefore, record.config, unreadFailure);
@@ -444,8 +441,7 @@ export async function runClaudeCodeTurn(
   // 質問を断った回は、断る前の文を仕上がりの説明とは数えない。形の合わない書き出しは SDK が断り、ここには
   // 誤りが届かないので、何も書き出せていなければ失敗にする（再送は、答えと指示を丸ごと送り直す）
   const published = record.publishedVersion > publishedBefore;
-  const unmade = refusedQuestion && record.config === null;
-  const unfixed = unmade || (configFailed && (declined || (askedOnFailure && unexplained)));
+  const unfixed = configFailed && (declined || (askedOnFailure && unexplained));
   if (!unfixed && (published || (wrote && !declined))) return succeed();
   // 文も質問も書き出しも無いまま終わった
   return failTurn(record, MESSAGES.failed);

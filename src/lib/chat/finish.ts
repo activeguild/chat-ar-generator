@@ -39,6 +39,9 @@ export const ONLY_QUESTIONS_FOR_IDEA = `${NO_QUESTIONS_FOR_IDEA}ただし、書�
 /** 書いた文から作って質問を断った後、Claude が何も言わずに終わったときに、代わりに出す締めの文 */
 export const IDEA_CLOSING = 'お任せで作りました。変えたいところがあれば、いつでも教えてください。';
 
+/** かざす画像のカードを出せる回数 */
+const MAX_TARGET_CARDS = 2;
+
 const OPENING_LABELS = ['用途', '雰囲気', 'オブジェクト', '機能'];
 
 /** 会話の最初にまとめて聞く 4 問のカードか */
@@ -55,13 +58,20 @@ function isOpening({ parts = [] }: Question): boolean {
  */
 export function refuseQuestion(
   before: ArConfig | null,
-  now: Pick<ProjectRecord, 'config' | 'timeline'>,
+  now: Pick<ProjectRecord, 'config' | 'timeline' | 'uploads'>,
   question: Question | null,
 ): string | null {
   if (before !== null) return NO_MORE_QUESTIONS;
-  // かざす画像のカードは 1 枚だけ。画像が届かず文で答えられても、聞き直さずに作りきる
-  const asked = now.timeline.some((t) => t.kind === 'question' && t.question.purpose === 'target');
-  if (now.config !== null || asked) return NO_QUESTIONS_FOR_IDEA;
+  if (now.config !== null) return NO_QUESTIONS_FOR_IDEA;
+  const cards = now.timeline.filter(
+    (t) => t.kind === 'question' && t.question.purpose === 'target',
+  ).length;
+  if (cards > 0) {
+    // 画像の代わりに質問を書かれたときに出し直せるよう、届くまでにもう 1 度だけ通す（文を送るとカードは閉じる）
+    const arrived = now.uploads.some((image) => image.target !== undefined);
+    const again = question?.purpose === 'target' && !arrived && cards < MAX_TARGET_CARDS;
+    return again ? null : NO_QUESTIONS_FOR_IDEA;
+  }
   const allowed = question !== null && (question.purpose === 'target' || isOpening(question));
   return allowed ? null : ONLY_QUESTIONS_FOR_IDEA;
 }

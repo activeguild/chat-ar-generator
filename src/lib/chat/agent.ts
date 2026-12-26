@@ -464,8 +464,6 @@ export async function runTurn(
   let hidden = false;
   // 残りを任された返答で質問を断り、その後まだ文が無い
   let declined = false;
-  // 質問を断った。何も作らないまま文で聞いて終わった回を見分ける（declined は、後に文があると戻る）
-  let refusedQuestion = false;
   // 書き出しの失敗を理由に質問を断った
   let askedOnFailure = false;
   // 最後に失敗した書き出しの後に、まだ文が無い
@@ -533,7 +531,6 @@ export async function runTurn(
         if (barred !== null) {
           refuse(barred);
           declined = true;
-          refusedQuestion = true;
           continue;
         }
         const unread =
@@ -572,7 +569,7 @@ export async function runTurn(
     if (results.length === 0) {
       const published = record.publishedVersion > publishedBefore;
       // 質問を断った回は、断る前の文を仕上がりの説明とは数えない。書き出しの誤りが残っていれば失敗にする
-      const unmade = refusedQuestion && record.config === null;
+      const unmade = declined && record.config === null;
       const unfixed = unmade || (configFailed && (declined || (askedOnFailure && unexplained)));
       if (!unfixed && (declined || published || wrote)) {
         // 思考だけ・空白だけの返答は、会話に残すと次の依頼を API が受け付けない
