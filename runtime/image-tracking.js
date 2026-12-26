@@ -1743,6 +1743,8 @@ void main() {
       'wheel',
       (e) => {
         e.preventDefault();
+        // 横へのスクロールだけでは、遠さを決めたことにしない
+        if (e.deltaY === 0) return;
         ownDistance = true;
         distance = Math.min(MAX_VIEW_DISTANCE, Math.max(0.8, distance * (1 + e.deltaY * 0.001)));
         place();
