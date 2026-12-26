@@ -736,7 +736,7 @@ export function nudgeObject(
   if (axis === 'y') {
     // 方角と距離は計算し直さない（丸めで X・Z がずれる）
     const height = round1(clamp(from.y + sign * NUDGE, MIN_HEIGHT, MAX_HEIGHT));
-    if ((height - from.y) * sign < NUDGE / 2) return config;
+    if ((height - from.y) * sign <= 0) return config;
     const objects = manual.objects.map((o, i) => (i === index ? { ...o, height } : o));
     return { ...manual, objects };
   }

@@ -921,6 +921,20 @@ describe('nudgeObject（editor-arrow-keys.md の R1・R3・R4）', () => {
     expect(nudgeObject(config, 0, 'y', 1).objects[0]).toEqual({ ...placed, height: 0.1 });
   });
 
+  it.each([
+    [0.25, -1, 0.2],
+    [-0.25, -1, -0.3],
+    [0.95, -1, 0.9],
+    [4.96, 1, 5],
+    [-1.98, -1, -2],
+  ])('高さが半端な %d でも、押した向き（%d）へ動く（R3）', (height, sign, expected) => {
+    const from = at(0, 0, -5);
+    const objects = from.objects.map((o) => ({ ...o, height }));
+    expect(nudgeObject({ ...from, objects }, 0, 'y', sign).objects[0]?.height).toBeCloseTo(
+      expected,
+    );
+  });
+
   it('方角と距離に丸めても、どこからでも 1 回ごとに動き、横にずれない（決定 5）', () => {
     const stops: string[] = [];
     let drift = 0;

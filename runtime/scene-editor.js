@@ -152,7 +152,7 @@ gizmo.addEventListener('dragging-changed', (e) => {
   if (e.value || heldState === null) return;
   state = heldState;
   heldState = null;
-  build();
+  show();
   buildAmbient();
 });
 
@@ -199,7 +199,49 @@ function emissiveOf(i) {
   return selected ? 0.6 : 0.12;
 }
 
+/** 場所・向き・大きさを、いまの state に合わせる */
+function pose({ holder, body }, i) {
+  const spec = state.objects[i];
+  const place = state.placements[i];
+  setPlace(holder, spec, place);
+  body.scale.setScalar(place.scale);
+  const turn = spec.rotation ?? { x: 0, y: 0, z: 0 };
+  body.rotation.set(turn.x * DEG, turn.y * DEG, turn.z * DEG);
+}
+
+function setPlace(holder, spec, place) {
+  const rad = place.azimuth * DEG;
+  holder.position.set(
+    Math.sin(rad) * place.distance,
+    place.height,
+    -Math.cos(rad) * place.distance,
+  );
+  faceViewer(spec.shape, holder);
+}
+
+/** 場所と向きのほかに、物を作り直す値（形・色・ラベル・大きさなど） */
+const partsOf = ({ objects, placements }) =>
+  JSON.stringify([
+    objects.map((o) => [o.shape, o.color, o.glow, o.label]),
+    placements.map((p) => p.scale),
+  ]);
+let builtParts = '';
+
+/** state を映す。場所や選択だけが変わったときは、物を作り直さない（矢印キーを押し続けると 1 秒に 30 回ほど届く） */
+function show() {
+  if (partsOf(state) !== builtParts) {
+    build();
+    return;
+  }
+  // 付け直すと、ギズモで掴んでいた物を離したことになる
+  gizmo.detach();
+  items.forEach(pose);
+  highlight();
+  attachGizmo();
+}
+
 function build() {
+  builtParts = partsOf(state);
   gizmo.detach();
   for (const o of items) {
     scene.remove(o.holder);
@@ -212,13 +254,6 @@ function build() {
   items = state.objects.map((spec, i) => {
     const place = state.placements[i];
     const holder = new THREE.Group();
-    const rad = place.azimuth * DEG;
-    holder.position.set(
-      Math.sin(rad) * place.distance,
-      place.height,
-      -Math.cos(rad) * place.distance,
-    );
-    faceViewer(spec.shape, holder);
     const color = new THREE.Color(spec.color);
     const mat = new THREE.MeshStandardMaterial({
       color,
@@ -231,9 +266,6 @@ function build() {
     addAccents(THREE, mesh, spec.color);
     mesh.userData.index = i;
     const body = new THREE.Group();
-    body.scale.setScalar(place.scale);
-    const turn = spec.rotation ?? { x: 0, y: 0, z: 0 };
-    body.rotation.set(turn.x * DEG, turn.y * DEG, turn.z * DEG);
     body.add(mesh);
     holder.add(body);
     // 編集中は形と位置を見るので、光の輪は明滅させない
@@ -246,6 +278,7 @@ function build() {
     scene.add(holder);
     return { holder, body, mesh, mat };
   });
+  items.forEach(pose);
   attachGizmo();
 }
 
@@ -412,11 +445,18 @@ window.addEventListener('message', (event) => {
   // 元に戻したとき（revision が違う）は、掴んだままにせず描き直す
   if (gizmo.dragging && data.state.revision === state.revision) {
     heldState = data.state;
+    // 向き・大きさを変えている間は、場所だけ先に合わせる（離したときに、古い場所を送り返さないように）
+    if (state.mode !== 'translate') {
+      items.forEach(({ holder }, i) => {
+        const place = heldState.placements[i];
+        if (place) setPlace(holder, state.objects[i], place);
+      });
+    }
     return;
   }
   heldState = null;
   state = data.state;
-  build();
+  show();
   buildAmbient();
 });
 
