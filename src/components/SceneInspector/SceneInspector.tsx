@@ -972,8 +972,8 @@ function CompletionFields({
           />
           <p className={styles.note}>
             {(completion.code ?? '').trim() === ''
-              ? 'クーポンコード・合言葉を書くと使えます'
-              : 'スクラッチのように、銀色の面を指でこすると出ます'}
+              ? 'コードを書くと使えます'
+              : '銀色の面を指でこすると出ます'}
           </p>
           {errorsFor(errors, 'features.completion', true).map((e) => (
             <p key={e} className={styles.error}>

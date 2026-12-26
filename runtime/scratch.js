@@ -114,7 +114,8 @@ export function startScratch(resized) {
     }
     const x = ((e.clientX - left) * canvas.offsetWidth) / width;
     const y = ((e.clientY - top) * canvas.offsetHeight) / height;
-    const from = finger ?? { x, y };
+    // 長さ 0 の線は描かれないので、押しただけの 1 点にもわずかな長さを付ける
+    const from = finger ?? { x: x - 0.01, y };
     finger = { id: e.pointerId, x, y };
     ctx.beginPath();
     ctx.moveTo(from.x, from.y);

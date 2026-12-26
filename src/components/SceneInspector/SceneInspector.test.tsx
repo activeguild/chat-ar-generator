@@ -1739,8 +1739,8 @@ describe('SceneInspector', () => {
     render(<Harness initial={initial} start={section('features')} />);
     const features = within(screen.getByRole('group', { name: '機能' }));
     const scratch = () => features.getByRole('checkbox', { name: 'コードをこすって出す' });
-    const EMPTY = 'クーポンコード・合言葉を書くと使えます';
-    const READY = 'スクラッチのように、銀色の面を指でこすると出ます';
+    const EMPTY = 'コードを書くと使えます';
+    const READY = '銀色の面を指でこすると出ます';
     expect(scratch()).not.toBeChecked();
     expect(features.getByText(EMPTY)).toBeInTheDocument();
     const code = features.getByLabelText('クーポンコード・合言葉（20 文字まで）');

@@ -153,6 +153,16 @@ describe('startScratch（コードを隠す銀色の面。同）', () => {
     expect(resized).not.toHaveBeenCalled();
   });
 
+  it('動かさずに押しただけでも、数えた分は見た目も消える（R3）', () => {
+    startScratch(resized).fit();
+    point('pointerdown', 40, 36);
+    // 長さ 0 の線は、canvas に何も描かれない
+    const [from] = context.moveTo.mock.lastCall as unknown as [number];
+    const [to] = context.lineTo.mock.lastCall as unknown as [number];
+    expect(from).not.toBe(to);
+    expect(Math.abs(from - to)).toBeLessThan(0.1);
+  });
+
   it('半分以上こすると残りも消え、カードを収め直す。その後はなぞっても何もしない（R4）', () => {
     startScratch(resized).fit();
     swipe(20);
