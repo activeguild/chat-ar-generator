@@ -46,9 +46,9 @@ export function keepInfoPhotos<T extends object>(
 }
 
 /**
- * 前の写真のうち、外れたもの。前の説明と後の説明を、同じ写真・同じ見出し・空の文字（やめる）の順に 1 つずつ組にし、組にできずに
- * 残ったものとする。物・部品に ID が無く、説明ごとわざとやめたのかは区別できないので、残ったものはすべて伝えて Claude に任せる
- * （黙って消えると、次の書き出しでは前の値が無く、だれも戻せない）
+ * 前の写真のうち、外れたもの。前の説明と後の説明を、見出しも写真も同じ・見出しが同じ（替えた・やめた）・写真が同じ（見出しを変えた）の順に
+ * 1 つずつ組にし、組にできずに残ったものとする。物・部品に ID が無く、わざとやめたのかは区別できないことがあるので、残ったものは
+ * すべて伝えて Claude に任せる （黙って消えると、次の書き出しでは前の値が無く、だれも戻せない）
  */
 function lostPhotos(before: Info[], after: Info[]): Info[] {
   const left = after.filter(({ photo }) => photo !== undefined);
@@ -62,7 +62,6 @@ function lostPhotos(before: Info[], after: Info[]): Info[] {
   return before
     .filter(({ photo }) => Boolean(photo))
     .filter(unpaired((from, to) => sameHeading(from, to) && samePhoto(from, to)))
-    .filter(unpaired(samePhoto))
     .filter(unpaired(sameHeading))
-    .filter(unpaired((_, to) => to.photo === ''));
+    .filter(unpaired(samePhoto));
 }

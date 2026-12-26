@@ -104,7 +104,15 @@ describe('keepInfoPhotos（説明の写真。info-photo.md の R7）', () => {
     expect(notice).toBe(LOST('はずれの image-2.png'));
   });
 
-  it('見出しを変えて空の文字を書いたら、わざとやめたとみなす', () => {
-    expect(keepInfoPhotos([item('工場', PHOTO)], [item('本社', '')]).notice).toBe('');
+  it('写真の無かった説明に空の文字を書いても、ほかの説明の外れた写真を知らせる', () => {
+    const before = [item('工場', PHOTO), item('海外')];
+    const { notice } = keepInfoPhotos(before, [item('本社工場'), item('海外', '')]);
+    expect(notice).toBe(LOST('工場の image-1.jpg'));
+  });
+
+  it('外れた写真をほかの説明の差し替えに使っても、外れたほうを知らせる', () => {
+    const before = [item('工場', PHOTO), item('海外', OTHER)];
+    const { notice } = keepInfoPhotos(before, [item('本社工場'), item('海外', PHOTO)]);
+    expect(notice).toBe(LOST('工場の image-1.jpg'));
   });
 });
