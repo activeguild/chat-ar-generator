@@ -1,4 +1,3 @@
-import { Plus, Trash2 } from 'lucide-react';
 import { type ComponentProps, Fragment, useState } from 'react';
 import { ambientSampleImage } from '../../lib/ar/ambientSamples';
 import {
@@ -9,7 +8,6 @@ import {
   type ClearSound,
   canLink,
   ENTRANCES,
-  HEX_COLOR,
   hasDecoys,
   MAX_TOUR_SCENES,
   OBJECT_MOTIONS,
@@ -43,19 +41,19 @@ import {
 import type { ImagePurpose, UploadedImage } from '../../lib/projects/types';
 import { inheritKey, itemKey } from '../../lib/ui/itemKey';
 import { AlignOthers } from '../AlignOthers/AlignOthers';
-import { Button } from '../Button/Button';
 import {
   CheckField,
   ColorField,
+  ColorListFields,
   FieldGroup,
   NumberField,
   SelectField,
   TextField,
 } from '../EditFields/EditFields';
 import { EntrancePicker } from '../EntrancePicker/EntrancePicker';
+import { FireworkFields } from '../FireworkFields/FireworkFields';
 import { FoldGroup } from '../FoldGroup/FoldGroup';
 import { FrontPicker } from '../FrontPicker/FrontPicker';
-import { IconButton } from '../IconButton/IconButton';
 import { ImagePicker } from '../ImagePicker/ImagePicker';
 import { INFO_NOTE, InfoFields } from '../InfoFields/InfoFields';
 import { KeepHeight } from '../KeepHeight/KeepHeight';
@@ -418,13 +416,24 @@ export function SceneInspector({
         <FieldGroup title="機能">
           {FEATURES.map((f) => (
             <Fragment key={f.key}>
-              <CheckField
-                label={f.label}
-                checked={config.features[f.key]}
-                onChange={(on) =>
-                  onChange({ ...config, features: { ...config.features, [f.key]: on } })
-                }
-              />
+              {f.key === 'fireworks' ? (
+                <FireworkFields
+                  features={config.features}
+                  note="3D ビューでは上がりません。書き出したページで空を押すと上がります"
+                  errorsAt={errorsAt}
+                  onChange={(patch) =>
+                    onChange({ ...config, features: { ...config.features, ...patch } })
+                  }
+                />
+              ) : (
+                <CheckField
+                  label={f.label}
+                  checked={config.features[f.key]}
+                  onChange={(on) =>
+                    onChange({ ...config, features: { ...config.features, [f.key]: on } })
+                  }
+                />
+              )}
               {/* 見つけるゲームのすぐ下に置く（決定 171） */}
               {f.key === 'findGame' && (
                 <>
@@ -998,50 +1007,14 @@ export function AmbientFields({
       <KeepHeight resetKey="ambient">
         {ambient.type === 'none' ? null : (
           <div className={styles.panel}>
-            {ambient.colors.map((color, i) => (
-              <ColorField
-                // biome-ignore lint/suspicious/noArrayIndexKey: 同じ色を 2 つ置けるので、並び順のほかに区別するものが無い
-                key={i}
-                label={`色 ${i + 1}`}
-                value={color}
-                errors={errorsAt(`features.ambient.colors.${i}`)}
-                onChange={(value) =>
-                  setAmbient({
-                    ...ambient,
-                    colors: ambient.colors.map((c, j) => (j === i ? value : c)),
-                  })
-                }
-                action={
-                  <IconButton
-                    variant="ghost"
-                    icon={Trash2}
-                    label={`色 ${i + 1} を消す`}
-                    disabled={ambient.colors.length <= 1}
-                    onClick={() =>
-                      setAmbient({ ...ambient, colors: ambient.colors.filter((_, j) => j !== i) })
-                    }
-                  />
-                }
-              />
-            ))}
-            <Button
-              variant="soft"
-              disabled={ambient.colors.length >= MAX_AMBIENT_COLORS}
-              onClick={() =>
-                setAmbient({
-                  ...ambient,
-                  // 打っている途中の色を写すと直す欄が増えるので、最後の正しい色（無ければ既定の色）を写す
-                  colors: [
-                    ...ambient.colors,
-                    ambient.colors.findLast((c) => HEX_COLOR.test(c)) ??
-                      (AMBIENT_DEFAULT_COLORS[ambient.type][0] as string),
-                  ],
-                })
-              }
-            >
-              <Plus size={16} aria-hidden="true" />
-              色を足す
-            </Button>
+            <ColorListFields
+              name="色"
+              colors={ambient.colors}
+              max={MAX_AMBIENT_COLORS}
+              fallback={AMBIENT_DEFAULT_COLORS[ambient.type][0] as string}
+              errorsAt={(i) => errorsAt(`features.ambient.colors.${i}`)}
+              onChange={(colors) => setAmbient({ ...ambient, colors })}
+            />
             <SelectField
               label="量"
               value={ambient.amount}

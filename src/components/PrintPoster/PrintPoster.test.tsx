@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createCards } from '../../lib/publish/printCards';
 import { createPop } from '../../lib/publish/printPop';
 import { createPoster, loadPicture, type PosterStyle } from '../../lib/publish/printPoster';
+import { createStickers } from '../../lib/publish/printStickers';
 import { createSnsPost } from '../../lib/publish/snsPost';
 import { createSnsStory } from '../../lib/publish/snsStory';
 import { createWideScreen } from '../../lib/publish/wideScreen';
@@ -15,6 +16,7 @@ vi.mock('../../lib/publish/printPoster', () => ({
 }));
 vi.mock('../../lib/publish/printCards', () => ({ createCards: vi.fn() }));
 vi.mock('../../lib/publish/printPop', () => ({ createPop: vi.fn() }));
+vi.mock('../../lib/publish/printStickers', () => ({ createStickers: vi.fn() }));
 vi.mock('../../lib/publish/snsPost', () => ({
   createSnsPost: vi.fn(),
   POST: { width: 1080, height: 1350 },
@@ -34,6 +36,7 @@ const POP_PNG = 'data:image/png;base64,CC';
 const POST_PNG = 'data:image/png;base64,DD';
 const STORY_PNG = 'data:image/png;base64,EE';
 const SCREEN_PNG = 'data:image/png;base64,FF';
+const STICKERS_PNG = 'data:image/png;base64,GG';
 const URL = 'https://example.com/ar/';
 const MESSAGE = 'アプリ不要・スマホのブラウザで AR を体験できます';
 const style = { title: 'みんなの宝探し', color: '#e52e2e', textColor: '#ffffff' } as const;
@@ -47,6 +50,7 @@ beforeEach(() => {
   vi.mocked(loadPicture).mockReset().mockResolvedValue(image);
   vi.mocked(createPoster).mockReset().mockReturnValue(PNG);
   vi.mocked(createCards).mockReset().mockReturnValue(CARDS_PNG);
+  vi.mocked(createStickers).mockReset().mockReturnValue(STICKERS_PNG);
   vi.mocked(createPop).mockReset().mockReturnValue(POP_PNG);
   vi.mocked(createSnsPost).mockReset().mockReturnValue(POST_PNG);
   vi.mocked(createSnsStory).mockReset().mockReturnValue(STORY_PNG);
@@ -64,6 +68,7 @@ function setup(url: string | null = URL, first: PosterStyle = scene) {
     message: () => screen.getByRole('textbox', { name: '案内の文（60 文字まで）' }),
     create: () => user.click(screen.getByRole('button', { name: 'ポスターを作る' })),
     createCards: () => user.click(screen.getByRole('button', { name: '配るカードを作る' })),
+    createStickers: () => user.click(screen.getByRole('button', { name: 'シールを作る' })),
     createPop: () => user.click(screen.getByRole('button', { name: '卓上 POP を作る' })),
     createPost: () => user.click(screen.getByRole('button', { name: 'SNS の画像を作る' })),
   };
@@ -72,9 +77,7 @@ function setup(url: string | null = URL, first: PosterStyle = scene) {
 describe('PrintPoster', () => {
   it('URL が無い間は欄を出さない', () => {
     setup(null);
-    expect(
-      screen.queryByRole('region', { name: 'ポスター・カード・卓上 POP・SNS の画像' }),
-    ).toBeNull();
+    expect(screen.queryByRole('region', { name: '印刷する紙と SNS の画像' })).toBeNull();
   });
 
   it('見出しはタイトル、案内の文は決まった文から始まり、ポスターを作って保存できる', async () => {
@@ -252,6 +255,94 @@ describe('PrintPoster', () => {
     expect(log).toHaveBeenCalledWith(failure);
     expect(screen.getByRole('img', { name: 'A4 のポスターの見本' })).toBeInTheDocument();
     await cards();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getAllByRole('img')).toHaveLength(2);
+  });
+
+  it('同じ見出しでシールを作って保存でき、先に作ったポスターも残る', async () => {
+    const { create, createStickers: stickers } = setup();
+    await create();
+    await stickers();
+    expect(createStickers).toHaveBeenCalledExactlyOnceWith({
+      heading: 'みんなの宝探し',
+      url: URL,
+      color: '#e52e2e',
+      textColor: '#ffffff',
+    });
+    expect(screen.getByRole('img', { name: 'A4 のポスターの見本' })).toHaveAttribute('src', PNG);
+    const preview = screen.getByRole('img', { name: 'シールを並べた紙の見本' });
+    expect(preview).toHaveAttribute('src', STICKERS_PNG);
+    expect([preview.getAttribute('width'), preview.getAttribute('height')]).toEqual(['240', '340']);
+    const save = screen.getByRole('link', { name: 'シールを保存（PNG）' });
+    expect(save).toHaveAttribute('href', STICKERS_PNG);
+    expect(save).toHaveAttribute('download', 'ar-p1-stickers.png');
+    expect(
+      screen.getByText(
+        '用紙サイズを A4 にして、切れ目の無い A4 のシール用紙に印刷し、「＋」の印に合わせて切ってください。貼る前にスマホで読み取れることを確かめてください。案内の文は入りません',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('シールは、入らない案内の文と絵のチェックを変えても残り、見出し・URL・色を変えると消える', async () => {
+    const { user, heading, message, createStickers: stickers, update } = setup();
+    const preview = () => screen.queryByRole('img', { name: 'シールを並べた紙の見本' });
+    await stickers();
+    await user.type(message(), '！');
+    await user.click(screen.getByRole('checkbox', { name: SCENE_CHECK }));
+    expect(preview()).toBeInTheDocument();
+    await user.type(heading(), '！');
+    expect(preview()).toBeNull();
+    await stickers();
+    update('https://example.com/new/');
+    expect(preview()).toBeNull();
+    await stickers();
+    update('https://example.com/new/', { ...scene, color: '#000000' });
+    expect(preview()).toBeNull();
+  });
+
+  it('シールにも QR コードのロゴが入り、ロゴが変わると消える。Enter では作らない', async () => {
+    const user = userEvent.setup();
+    const logo = { file: 'logo.png', image, ground: '#ffffff' };
+    const paper = (nextLogo: typeof logo) => (
+      <PrintPoster projectId="p1" url={URL} style={scene} logo={nextLogo} />
+    );
+    const { rerender } = render(paper(logo));
+    const make = () => user.click(screen.getByRole('button', { name: 'シールを作る' }));
+    await make();
+    expect(createStickers).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ qrLogo: logo }),
+    );
+    rerender(paper({ ...logo, ground: '#e52e2e' }));
+    expect(screen.queryByRole('img')).toBeNull();
+    await make();
+    rerender(paper({ ...logo, file: 'logo-2.png', ground: '#e52e2e' }));
+    expect(screen.queryByRole('img')).toBeNull();
+    await user.type(screen.getByRole('textbox', { name: '見出し（40 文字まで）' }), '{Enter}');
+    expect(await screen.findByRole('img', { name: 'A4 のポスターの見本' })).toBeInTheDocument();
+    expect(createStickers).toHaveBeenCalledTimes(2);
+  });
+
+  it('シールも見出しが空なら作らず、作れなければ理由を出して先に作ったポスターを残す', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failure = new Error('canvas');
+    const { user, heading, create, createStickers: stickers } = setup();
+    await user.clear(heading());
+    await stickers();
+    expect(createStickers).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('見出しを入れてください');
+    await user.type(heading(), '宝探し');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await create();
+    vi.mocked(createStickers).mockImplementationOnce(() => {
+      throw failure;
+    });
+    await stickers();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'シールを作れませんでした。もう一度お試しください',
+    );
+    expect(log).toHaveBeenCalledWith(failure);
+    expect(screen.getAllByRole('img')).toHaveLength(1);
+    await stickers();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getAllByRole('img')).toHaveLength(2);
   });
@@ -514,6 +605,7 @@ describe('PrintPoster', () => {
     expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
       'ポスターを作る',
       '配るカードを作る',
+      'シールを作る',
       '卓上 POP を作る',
       'SNS の画像を作る',
     ]);
@@ -743,6 +835,7 @@ describe('PrintPoster', () => {
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
       'ポスターを作る',
       '配るカードを作る',
+      'シールを作る',
       '卓上 POP を作る',
       'SNS の画像を作る',
     ]);

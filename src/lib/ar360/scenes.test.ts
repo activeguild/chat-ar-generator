@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import jpeg from 'jpeg-js';
 import { describe, expect, it } from 'vitest';
 import { imageInfo } from '../images/imageInfo';
 import {
@@ -18,6 +19,27 @@ import {
 } from './scenes';
 
 const filesIn = (dir: string) => readdirSync(join(process.cwd(), dir)).sort();
+const pixels = (path: string) => jpeg.decode(readFileSync(join(process.cwd(), path)));
+/** 横:縦が 2:1 の範囲を 40×20 のマスに分けた、マスごとの色の平均。細かい模様の粗さの差をならす */
+function blocks(
+  image: { width: number; data: Uint8Array },
+  range: { left: number; top: number; width: number },
+): number[] {
+  const sums = new Array<number>(40 * 20 * 3).fill(0);
+  for (let y = 0; y < 160; y++) {
+    for (let x = 0; x < 320; x++) {
+      const sx = Math.floor(range.left + ((x + 0.5) * range.width) / 320);
+      const sy = Math.floor(range.top + ((y + 0.5) * range.width) / 320);
+      for (let c = 0; c < 3; c++) {
+        const block = (Math.floor(y / 8) * 40 + Math.floor(x / 8)) * 3 + c;
+        sums[block] =
+          (sums[block] as number) + (image.data[(sy * image.width + sx) * 4 + c] as number) / 64;
+      }
+    }
+  }
+  return sums;
+}
+
 const expected = SCENE_IDS.map((id) => `${id}.jpg`).sort();
 
 describe('景色の一覧', () => {
@@ -46,6 +68,24 @@ describe('景色の一覧', () => {
       expect(data.length).toBeLessThanOrEqual(60 * 1024);
     },
   );
+
+  it.each(SCENE_IDS)('%s の見本は 320×160 で、景色の正面を切り抜いた絵', (id) => {
+    const sample = pixels(`public/scenes/${id}.jpg`);
+    expect([sample.width, sample.height]).toEqual([320, 160]);
+    // 元の景色は 1 枚を読むのに数秒かかるので、同じ絵の粗い景色から切り抜いて比べる
+    const scene = pixels(`assets/scenes/${id}-preview.jpg`);
+    const width = scene.width * 0.36;
+    const front = {
+      left: (scene.width - width) / 2,
+      top: scene.height * 0.45 - width / 4,
+      width,
+    };
+    const actual = blocks(sample, { left: 0, top: 0, width: sample.width });
+    const wanted = blocks(scene, front);
+    const gap = actual.reduce((sum, v, i) => sum + Math.abs(v - (wanted[i] as number)), 0);
+    // 60 枚で計算すると、正しい切り抜きは 3 以下、全体を縮めた絵は 16 以上になる
+    expect(gap / actual.length).toBeLessThan(10);
+  });
 
   it('Claude に渡す説明に、全部の景色の id・名前・見えるもの・使いみちを 1 行ずつ書く', () => {
     const lines = sceneGuide().split('\n');

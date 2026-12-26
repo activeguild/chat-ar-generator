@@ -111,14 +111,23 @@ export function fireworkSparks(shape, random) {
   }));
 }
 
-/** 上げるたびに、次の花火（形・色・粒）を渡す */
-export function createFireworks(random = Math.random) {
+/**
+ * 上げるたびに、次の花火（形・色・粒）を渡す。chosen は選んだ色（#RRGGBB。docs/specs/firework-colors.md）で、
+ * くじにすると数発しか上げない人に 1 色しか出ないことがあるので、書いた順に使う。空なら 7 色から選ぶ
+ */
+export function createFireworks(random = Math.random, chosen = []) {
+  const picked = chosen.map((color) => Number.parseInt(color.slice(1), 16));
+  let shots = 0;
   let rest = [];
   return {
     next() {
       if (rest.length === 0) rest = [...SET];
       const [shape] = rest.splice(Math.floor(random() * rest.length), 1);
-      const color = OWN_COLORS[shape] ?? COLORS[Math.floor(random() * COLORS.length)];
+      const color =
+        picked.length > 0
+          ? picked[shots % picked.length]
+          : (OWN_COLORS[shape] ?? COLORS[Math.floor(random() * COLORS.length)]);
+      shots += 1;
       return { shape, color, sparks: fireworkSparks(shape, random) };
     },
   };

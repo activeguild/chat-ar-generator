@@ -54,7 +54,7 @@ describe('SeasonPicker', () => {
     // 絵が読めないと画像ごと消えて気づきにくい
     for (const image of images) expect(existsSync(`public${image}`)).toBe(true);
     expect(pressed()).toEqual([]);
-    expect(screen.getByText(/物の形・場所・文字は変わりません/)).toBeInTheDocument();
+    expect(screen.getByText(/物の形・場所・文字と、花火は変わりません/)).toBeInTheDocument();
   });
 
   it('押すと、元に戻す 1 回分として設定を渡し、選んだ見た目になる。押し直しても渡さない', async () => {

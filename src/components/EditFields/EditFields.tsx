@@ -1,6 +1,8 @@
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Plus, Trash2 } from 'lucide-react';
 import { type ComponentProps, type ReactNode, useId, useState } from 'react';
 import { HEX_COLOR } from '../../lib/ar360/config';
+import { Button } from '../Button/Button';
+import { IconButton } from '../IconButton/IconButton';
 import styles from './EditFields.module.scss';
 
 type FieldProps = { label: string; errors?: string[] };
@@ -172,6 +174,58 @@ export function ColorField({
         </div>
       )}
     </Field>
+  );
+}
+
+/** 1〜max 色の色の欄。それぞれの右の「消す」と、下の「足す」で数を変える */
+export function ColorListFields({
+  name,
+  colors,
+  max,
+  fallback,
+  errorsAt,
+  onChange,
+}: {
+  /** 欄の名前（「花火の色」なら「花火の色 1」「花火の色を足す」） */
+  name: string;
+  colors: string[];
+  max: number;
+  /** 足すときに写せる正しい色が無ければ使う色 */
+  fallback: string;
+  errorsAt: (index: number) => string[];
+  onChange: (colors: string[]) => void;
+}) {
+  return (
+    <>
+      {colors.map((color, i) => (
+        <ColorField
+          // biome-ignore lint/suspicious/noArrayIndexKey: 同じ色を 2 つ置けるので、並び順のほかに区別するものが無い
+          key={i}
+          label={`${name} ${i + 1}`}
+          value={color}
+          errors={errorsAt(i)}
+          onChange={(value) => onChange(colors.map((c, j) => (j === i ? value : c)))}
+          action={
+            <IconButton
+              variant="ghost"
+              icon={Trash2}
+              label={`${name} ${i + 1} を消す`}
+              disabled={colors.length <= 1}
+              onClick={() => onChange(colors.filter((_, j) => j !== i))}
+            />
+          }
+        />
+      ))}
+      <Button
+        variant="soft"
+        disabled={colors.length >= max}
+        // 打っている途中の色を写すと直す欄が増えるので、最後の正しい色を写す
+        onClick={() => onChange([...colors, colors.findLast((c) => HEX_COLOR.test(c)) ?? fallback])}
+      >
+        <Plus size={16} aria-hidden="true" />
+        {name}を足す
+      </Button>
+    </>
   );
 }
 

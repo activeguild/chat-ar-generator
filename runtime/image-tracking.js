@@ -1081,7 +1081,7 @@ void main() {
   const fwLife = new Float32Array(FW_MAX);
   const fwMax = new Float32Array(FW_MAX);
   const fwFall = new Float32Array(FW_MAX);
-  const nextShape = createFireworks();
+  const nextShape = createFireworks(Math.random, config.features.fireworkColors);
   anchor.add(fwPoints.object);
   pointMaterials.push({ material: fwPoints.object.material, base: FW_SIZE, scale: 1 });
   let fwNext = 0;

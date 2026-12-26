@@ -1762,6 +1762,21 @@ describe('SceneInspector', () => {
     ).toBeNull();
   });
 
+  it('花火の色を選べ、打っている途中は確定できない。花火を OFF にすれば確定できる（firework-colors.md の R3・R6）', async () => {
+    render(<Harness start={section('features')} />);
+    const features = within(screen.getByRole('group', { name: '機能' }));
+    await userEvent.click(features.getByRole('checkbox', { name: '花火' }));
+    await userEvent.selectOptions(features.getByLabelText('花火の色'), '色を選ぶ');
+    expect(latest.features.fireworkColors).toEqual(['#E60012', '#FFFFFF']);
+    expect(features.getByText(/書き出したページで空を押すと上がります/)).toBeInTheDocument();
+    await userEvent.type(features.getByLabelText('花火の色 2'), '{Backspace}');
+    expect(features.getByLabelText('花火の色 2')).toHaveAttribute('aria-invalid', 'true');
+    expect(draftErrors(latest, editUploads, [])).not.toEqual([]);
+    await userEvent.click(features.getByRole('checkbox', { name: '花火' }));
+    expect(latest.features).toMatchObject({ fireworks: false, fireworkColors: ['#E60012'] });
+    expect(draftErrors(latest, editUploads, [])).toEqual([]);
+  });
+
   it('「色を足す」は、打っている途中の色ではなく最後の正しい色（無ければ既定の色）を写す', async () => {
     render(<Harness start={section('features')} />);
     const features = () => screen.getByRole('group', { name: '機能' });

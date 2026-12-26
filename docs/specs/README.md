@@ -43,6 +43,7 @@
 | [print-poster.md](./print-poster.md) | 印刷用の QR コードに見出しと案内を入れた、A4 のポスター（PNG）を作る | 確定 |
 | [print-poster-picture.md](./print-poster-picture.md) | 印刷するポスターに、背景の景色・かざす画像を入れる（360 度・画像トラッキング） | 確定 |
 | [print-cards.md](./print-cards.md) | 印刷用の QR コードから、名刺サイズの配るカード（A4 に 10 枚。PNG）を作る | 確定 |
+| [print-stickers.md](./print-stickers.md) | 印刷用の QR コードから、商品やテーブルに貼る 6 cm 角のシール（A4 に 12 枚。PNG）を作る | 確定 |
 | [print-pop.md](./print-pop.md) | 印刷用の QR コードから、折って立てる卓上 POP（A4 の PNG）を作る | 確定 |
 | [sns-post-image.md](./sns-post-image.md) | QR コードと AR の絵の入った、SNS に投稿できる告知の画像（PNG）を作る（360 度・画像トラッキング） | 確定 |
 | [announce-text.md](./announce-text.md) | AR ページの内容から、SNS・LINE・メールに貼る告知の文を作ってコピーする（360 度・画像トラッキング） | 確定 |
@@ -152,6 +153,7 @@
 | [ar360-ambient-sound.md](./ar360-ambient-sound.md) | 360 度の体験で、景色に合う環境音（波・雨・風・小鳥・虫の声・水の中）を流す | 確定 |
 | [lp-pattern.md](./lp-pattern.md) | LP（開始画面）の背景に、水玉・青海波などの模様を敷く（360 度・画像トラッキング） | 確定 |
 | [firework-shapes.md](./firework-shapes.md) | 花火を、空へ昇ってから、輪・しだれ・ハート・星も混ぜて開かせる（360 度・画像トラッキング） | 確定 |
+| [firework-colors.md](./firework-colors.md) | 花火の色を 1〜3 色選ぶ（360 度・画像トラッキング） | 確定 |
 | [firework-on-bright.md](./firework-on-bright.md) | 花火を、明るい背景の上でも色のまま見せる（360 度・画像トラッキング） | 確定 |
 | [part-orbit-heading.md](./part-orbit-heading.md) | 画像の周りを回る車・魚・鳥が、進む向きを向く（画像トラッキング） | 確定 |
 | [part-pick-up.md](./part-pick-up.md) | 画像トラッキングで、押した 3D の形・画像を手に取り、なぞって回しながら大きく見る | 確定 |

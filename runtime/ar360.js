@@ -738,6 +738,8 @@ export function startAr360(THREE, config) {
     show(tex) {
       if (tex) {
         tex.colorSpace = THREE.SRGBColorSpace;
+        // 真上・真下では画像の横だけが極端に縮むので、既定のままだと粗い縮小画像が使われ、放射状ににじむ
+        tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
         sky.rotation.y = skyAngle(tex.userData.turn);
       }
       skyMat.map = tex;
@@ -2707,7 +2709,7 @@ export function startAr360(THREE, config) {
   const TRAIL_SPARKS = 110;
   // 花火と同じ粒では太い数珠に見えるので、小さい粒を細かく並べる
   const trail = particleSystem(1200, 0.6, 2.2, { order: -4, hot: true });
-  const shapes = createFireworks();
+  const shapes = createFireworks(Math.random, features.fireworkColors);
   /** 昇っている途中の花火。k は昇った割合（0〜1） */
   const rising = [];
   function launchFirework(dir, view) {
