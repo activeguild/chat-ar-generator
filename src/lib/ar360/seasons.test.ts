@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { editConfig } from '../../../test/editConfig';
 import { type Ar360Config, HEX_COLOR, parseAr360Config } from './config';
 import { LP_SEASON_THEMES } from './lpThemes';
+import { AMBIENT_DEFAULT_COLORS } from './presets';
 import { applySeason, SEASONS, type Season, seasonOf } from './seasons';
 
 const season = (id: string) => SEASONS.find((s) => s.id === id) as Season;
@@ -109,6 +110,14 @@ describe('SEASONS', () => {
       colors: ['#FF9A3C', '#C08BFF'],
       amount: 'normal',
     });
+  });
+
+  it('お正月とハロウィンのほかは、周囲の演出の既定の色と「ふつう」の量', () => {
+    for (const { id, ambient } of SEASONS) {
+      if (id === 'newYear' || id === 'halloween' || ambient.type === 'none') continue;
+      expect(ambient.colors).toEqual(AMBIENT_DEFAULT_COLORS[ambient.type]);
+      expect(ambient.amount).toBe('normal');
+    }
   });
 
   it('LP の季節・行事のセットと、id・名前・順がそろっている', () => {

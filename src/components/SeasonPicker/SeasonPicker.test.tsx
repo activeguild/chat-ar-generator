@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -46,10 +47,10 @@ describe('SeasonPicker', () => {
       'クリスマス',
       '雪',
     ]);
-    expect(buttons()[4]?.querySelector('img')).toHaveAttribute(
-      'src',
-      '/scenes/summer-festival-night.jpg',
-    );
+    const images = buttons().map((b) => b.querySelector('img')?.getAttribute('src'));
+    expect(images[4]).toBe('/scenes/summer-festival-night.jpg');
+    // 絵が読めないと画像ごと消えて気づきにくい
+    for (const image of images) expect(existsSync(`public${image}`)).toBe(true);
     expect(pressed()).toEqual([]);
     expect(screen.getByText(/物の形・場所・文字は変わりません/)).toBeInTheDocument();
   });
@@ -104,15 +105,18 @@ describe('SeasonPicker', () => {
     expect(box).toHaveStyle({ minHeight: '60px' });
   });
 
-  it('全部見つけたときの景色があるときも、同じ景色が外れることを出す', () => {
-    render(
-      <Harness
-        start={{
-          ...editConfig,
-          features: { ...editConfig.features, findGame: true, clearScene: 'candy-land' },
-        }}
-      />,
-    );
-    expect(screen.getByText(SAME_SCENE)).toBeInTheDocument();
-  });
+  it.each([true, false])(
+    '全部見つけたときの景色があるときも（見つけるゲーム: %s）、同じ景色が外れることを出す',
+    (findGame) => {
+      render(
+        <Harness
+          start={{
+            ...editConfig,
+            features: { ...editConfig.features, findGame, clearScene: 'candy-land' },
+          }}
+        />,
+      );
+      expect(screen.getByText(SAME_SCENE)).toBeInTheDocument();
+    },
+  );
 });

@@ -1,5 +1,5 @@
 import type { Ar360Config } from '../../lib/ar360/config';
-import { clearSceneOf, tourScenes } from '../../lib/ar360/config';
+import { tourScenes } from '../../lib/ar360/config';
 import { panoramaLpName } from '../../lib/ar360/editing';
 import { applySeason, SEASONS, type Season, seasonOf } from '../../lib/ar360/seasons';
 import { KeepHeight } from '../KeepHeight/KeepHeight';
@@ -22,7 +22,9 @@ const OPTIONS = SEASONS.map(({ id, name, scene }) => ({
 export function SeasonPicker({ config, onChange }: Props) {
   const current = seasonOf(config);
   const lpBackgroundName = panoramaLpName(config.lp);
-  const otherScenes = tourScenes(config).length > 0 || clearSceneOf(config) !== null;
+  // 見つけるゲームが OFF でも、選んである「全部見つけたときの景色」は「機能」の欄に出ていて、同じ景色なら外れる
+  const otherScenes =
+    tourScenes(config).length > 0 || (config.features.clearScene ?? 'none') !== 'none';
   const needsMute =
     (config.features.ambientSound ?? 'none') !== 'none' && config.ui.sound === 'none';
   return (

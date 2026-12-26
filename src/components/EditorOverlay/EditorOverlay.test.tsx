@@ -830,14 +830,17 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(screen.getByText(hint)).toBeInTheDocument();
   });
 
-  it('打ちかけの色の誤りは、配色を選ぶと消えて確定できる', async () => {
+  it.each([
+    ['配色', '海'],
+    ['季節・行事', 'あじさい'],
+  ])('打ちかけの色の誤りは、%sを選ぶと消えて確定できる', async (section, set) => {
     stubMatchMedia(true);
     const [first, ...rest] = editConfig.objects;
     const typing = { ...editConfig, objects: [{ ...first, color: '#FF' }, ...rest] };
     setup({ target: 'scene', config: typing as typeof editConfig });
     expect(screen.getByText('確定する前に直してください')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: '配色' }));
-    await userEvent.click(screen.getByRole('button', { name: '海' }));
+    await userEvent.click(screen.getByRole('button', { name: section }));
+    await userEvent.click(screen.getByRole('button', { name: set }));
     expect(screen.queryByText('確定する前に直してください')).toBeNull();
     expect(screen.getByRole('button', { name: '確定' })).toBeEnabled();
   });
