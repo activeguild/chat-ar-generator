@@ -738,6 +738,8 @@ export function startAr360(THREE, config) {
     show(tex) {
       if (tex) {
         tex.colorSpace = THREE.SRGBColorSpace;
+        // 真上・真下では画像の横だけが極端に縮むので、既定のままだと粗い縮小画像が使われ、放射状ににじむ
+        tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
         sky.rotation.y = skyAngle(tex.userData.turn);
       }
       skyMat.map = tex;
