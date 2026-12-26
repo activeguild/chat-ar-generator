@@ -7,7 +7,6 @@ const JST_OFFSET_MS = 9 * 3_600_000;
 const WEEKDAYS = '日月火水木金土';
 /** 過ぎてから、終わったばかりの催しとも読む日数（docs/specs/publish-date-check.md の決定 3） */
 const RECENT_DAYS = 120;
-const YEAR_DAYS = 366;
 const LEAP_YEAR = 2028;
 const COMMON_YEAR = 2027;
 /** うるう日が次に来るまでの最大の年数（2096 年の次は 2104 年） */
@@ -152,7 +151,8 @@ function readWritten(text: string): Written[] {
     const month = Number(g.month ?? g.numMonth ?? g.isoMonth ?? g.slashMonth);
     const date = Number(g.date ?? g.numDate ?? g.isoDate ?? g.slashDate);
     // 「12/31」は、「（木）」が続くか、期間の終わりのときだけ（分数や「第2/4土曜」と見分けられないため）
-    if (g.slashMonth !== undefined && after?.[1] === undefined && !ranged) continue;
+    if (g.slashMonth !== undefined && (after === null || after[2] !== undefined) && !ranged)
+      continue;
     if (g.month === undefined && isCode(year, month, date)) continue;
     all.push({ ...at, year, month, date });
   }
@@ -285,26 +285,29 @@ export function dateNotes(source: string, now: number, years: number[] = []): st
   const today = todayOf(now);
   const vague = isVague(all, restOf(text, all));
   const textYears = all.flatMap(({ year }) => (year === null ? [] : [year]));
-  // 昔の日付と並べた文では、今回の催しがいつかは分からない。近ごろの日付なら、1 年後の同じ日とは比べない
-  const old = Math.max(...textYears) <= partsOf(today).year - 2;
-  const notes = resolve(all, today).flatMap(([read], i) => {
+  const isOld = (year: number) => year <= partsOf(today).year - 2;
+  // 「創業1950年 12月31日（木）まで」のように、昔の年と今回の月日が並んでいるだけかもしれない
+  const isStray = ({ year, loose }: Written) => year !== null && loose && isOld(year);
+  const notes = resolve(all, today).flatMap(([day], i) => {
     const written = all[i] as Written;
-    const { year, month, date } = written;
-    let day = read;
+    const { year, month, date, weekday } = written;
     if (vague && year === null && exists(LEAP_YEAR, month, date)) return [];
     // 始まりに年が書いてある期間の終わりは、その年から決まる
     const start = written.ranged ? all[i - 1] : undefined;
-    const settled = start !== undefined && start.year !== null && !start.loose;
-    if ((year === null || written.loose) && !fits(day, written)) {
-      // 同じ文の年とは別の年の日付（ほかの文にある年・昔の開店の日と並べた今回の日）かもしれない
-      const onPage = daysIn(years, written);
+    const settled = start !== undefined && start.year !== null && !isStray(start);
+    if (weekday !== undefined && (year === null || isStray(written))) {
+      // 同じ文の年とは別の年の日付（ほかの文にある年・昔の開店の日と並べた今回の日）かもしれない。
+      // 1 年後の同じ日とも比べるのは、昔の日付だけと並べた文のとき
       const near = textYears.length > 0 && !settled ? nearToday(written, today) : [];
-      const others = [...onPage, ...(old ? near : near.slice(0, 1))];
-      if (written.weekday !== undefined && others.some((other) => fits(other, written))) return [];
-      // うるう年の「2月29日」
-      if (!settled) day ??= others.find((other) => onPage.length > 0 || other <= today + YEAR_DAYS);
+      const others = [
+        ...daysIn(years, written),
+        ...(textYears.every(isOld) ? near : near.slice(0, 1)),
+      ];
+      if (others.some((other) => fits(other, written))) return [];
     }
     if (day === undefined) {
+      // 年の無い「2月29日」は、どの年かが始まりから決まるときだけ知らせる
+      if (year === null && !settled && exists(LEAP_YEAR, month, date)) return [];
       return [`${year === null ? '' : `${year}年`}${month}月${date}日という日付はありません`];
     }
     return fits(day, written)
