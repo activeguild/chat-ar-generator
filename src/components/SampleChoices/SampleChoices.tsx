@@ -156,7 +156,8 @@ export function FoundLight({ light }: { light: string }) {
         {light === 'ripple' &&
           LIGHT_RINGS.map((i) => <span key={i} className={styles.lightRing} />)}
       </span>
-      <Gift />
+      {/* 光が替わったら作り直す。使い回すと、中身の動きだけが前の続きから始まり、光とずれる */}
+      <Gift key={light} />
     </span>
   );
 }

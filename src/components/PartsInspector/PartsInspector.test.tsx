@@ -1381,7 +1381,11 @@ describe('PartsInspector', () => {
       features: { ...itConfig.features, foundLight: 'ripple' },
     };
     expect(onChange).toHaveBeenCalledExactlyOnceWith(ripple, true);
+    const content = toggle.querySelector('.lucide-gift');
+    expect(content).not.toBeNull();
     rerender(inspector(ripple));
+    // 使い回すと、中身の動きだけが前の続きから始まり、光とずれる
+    expect(content?.isConnected).toBe(false);
     expect(screen.getByLabelText('見つけたときの光')).toHaveValue('ripple');
     expect(lightOf(toggle)).toBe('ripple');
     expect(samples().map(([, , pressed]) => pressed)).toEqual(['false', 'false', 'false', 'true']);
