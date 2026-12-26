@@ -44,6 +44,27 @@ describe('Mascot', () => {
     },
   );
 
+  it.each(['normal', 'thinking', 'wink'])(
+    '表情 %s の画像は、顔の輪郭から中央までが透けていない（奥の白目が背景と一緒に抜けない）',
+    (expression) => {
+      const { width, height, data } = PNG.sync.read(
+        readFileSync(`public/mascot/${expression}.png`),
+      );
+      const holes: string[] = [];
+      // 顔のある高さだけを見る（上は帽子、下は足の間に、抜けていてよい隙間がある）
+      for (let y = Math.round(height * 0.45); y < height * 0.68; y++) {
+        let entered = false;
+        for (let x = 0; x < width / 2; x++) {
+          const opaque = data.readUInt8((y * width + x) * 4 + 3) >= 128;
+          if (entered && !opaque) holes.push(`${x},${y}`);
+          entered ||= opaque;
+        }
+        expect(entered).toBe(true);
+      }
+      expect(holes).toEqual([]);
+    },
+  );
+
   it('呼び出し側のクラスを足せる', () => {
     const { container } = render(<Mascot expression="normal" className="extra" />);
     expect(container.querySelector('img')?.className).toBe('mascot extra');
