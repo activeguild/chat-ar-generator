@@ -20,6 +20,7 @@ import { partName, setPart, setPartSound } from '../../lib/imageTracking/editing
 import { imagePlaces } from '../../lib/imageTracking/placement';
 import { TAP_DEFAULT_COLORS } from '../../lib/imageTracking/presets';
 import type { ImagePurpose, UploadedImage, UploadedMedia } from '../../lib/projects/types';
+import { inheritKey, itemKey } from '../../lib/ui/itemKey';
 import { AlignParts } from '../AlignParts/AlignParts';
 import { Button } from '../Button/Button';
 import {
@@ -269,8 +270,11 @@ function PartFields(props: PartProps) {
   const { config, index, part, uploads, errors, onChange } = props;
   const places = imagePlaces(config, uploads);
   const path = `parts.${index}`;
-  const set = (patch: Record<string, unknown>, separate?: boolean) =>
-    onChange(setPart(config, index, patch), separate);
+  const set = (patch: Record<string, unknown>, separate?: boolean) => {
+    const next = setPart(config, index, patch);
+    inheritKey(part, next.parts[index] as ImageTrackingPart);
+    onChange(next, separate);
+  };
   const errorsAt = (key: string) => errorsFor(errors, `${path}.${key}`);
   const fitted = part.type === 'video' && part.fitImage;
   // 3D の形は、傾きによらずいつも立つ
@@ -286,9 +290,9 @@ function PartFields(props: PartProps) {
       <FieldGroup title={partName(part, index)}>
         <KindFields {...props} set={set} errorsAt={errorsAt} />
         {(part.type === 'shape' || part.type === 'image' || part.type === 'text') && (
-          // 選び替えたら、前の部品のアップロードの誤りを残さない
+          // 選び替えた・消したら、前の部品のアップロードの誤りを残さない
           <InfoFields
-            key={index}
+            key={itemKey(part)}
             info={part.info ?? null}
             note={INFO_NOTE}
             uploads={uploads}

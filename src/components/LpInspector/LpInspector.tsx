@@ -29,6 +29,7 @@ import {
   textProblem,
 } from '../../lib/ar360/readability';
 import type { ImagePurpose, UploadedImage } from '../../lib/projects/types';
+import { inheritKey, itemKey } from '../../lib/ui/itemKey';
 import { Button } from '../Button/Button';
 import {
   CheckField,
@@ -1131,21 +1132,6 @@ function CompareFields({
 type LineupBlock = Extract<LpBlock, { type: 'lineup' }>;
 type LineupEntry = LineupBlock['entries'][number];
 
-/**
- * 組の ID。設定には無いので、画面の中だけで付ける。写真の欄は送信に失敗した理由を覚えているので、
- * 並べ替え・「元に戻す」で別の組が来たら作り直す。文を直した組には、直す前の組の ID を引き継ぐ
- */
-const entryKeys = new WeakMap<LineupEntry, number>();
-let lastEntryKey = 0;
-
-function entryKey(entry: LineupEntry): number {
-  const known = entryKeys.get(entry);
-  if (known !== undefined) return known;
-  lastEntryKey += 1;
-  entryKeys.set(entry, lastEntryKey);
-  return lastEntryKey;
-}
-
 /** 文を空にしたら印ごと外す */
 function withBadge({ badge, ...entry }: LineupEntry, text: string): LineupEntry {
   return text === '' ? entry : { ...entry, badge: { text, look: badge?.look ?? 'filled' } };
@@ -1187,8 +1173,10 @@ function LineupFields({
 }) {
   const { entries } = block;
   const replace = (index: number, entry: LineupEntry) => {
-    entryKeys.set(entry, entryKey(entries[index] as LineupEntry));
-    onChange({ ...block, entries: entries.map((e, i) => (i === index ? entry : e)) });
+    onChange({
+      ...block,
+      entries: entries.map((e, i) => (i === index ? inheritKey(e, entry) : e)),
+    });
   };
   const move = (from: number, to: number) => {
     const next = [...entries];
@@ -1233,7 +1221,7 @@ function LineupFields({
             onChange={(detail) => replace(i, { ...entry, detail })}
           />
           <ImagePicker
-            key={entryKey(entry)}
+            key={itemKey(entry)}
             label={`写真 ${i + 1}（無くてもよい）`}
             purpose="lp"
             uploads={uploads}
