@@ -189,17 +189,18 @@ describe('createTapBurst（押したときの演出。ar360-tap-burst.md）', ()
 
   it.each([
     { distance: 1, size: 1, above: 0 },
+    { distance: 1, size: 1, above: 0, kind: 'notes', wide: 0.26 },
     { distance: 1.5, size: 1, above: 0 },
     { distance: 1, size: 0.2, above: 0 },
     { distance: 3, size: 3, above: 0 },
     // 頭の上の大きい物。落ちてくる粒が目の前を通る
     { distance: 0.2, size: 3, above: 2.5 },
   ])(
-    '近い物（$distance m・大きさ $size / 高さ $above m）から出ても、粒が目の前まで来て画面をふさがない（R5）',
-    ({ distance, size, above }) => {
+    '近い物（$distance m・大きさ $size / 高さ $above m）から出ても、粒が目の前まで来て画面をふさがない（R5。$kind）',
+    ({ distance, size, above, kind = 'hearts', wide = 0.24 }) => {
       const viewer = from(distance, 0, -above);
       // 落ちる速さは紙吹雪が一番速い
-      const [type, width] = above ? ['confetti', 0.15] : ['hearts', 0.24];
+      const [type, width] = above ? ['confetti', 0.15] : [kind, wide];
       let widest = 0;
       for (let k = 0; k < 120; k++) {
         const burst = make(type as string);
@@ -271,7 +272,7 @@ describe('createTapBurst（押したときの演出。ar360-tap-burst.md）', ()
     expect(colors.toSorted()).toEqual(['#ff8fab', '#ffb7c5', '#ffd9e2']);
   });
 
-  it('桜の花びらは、回りながら、紙吹雪よりゆっくり落ちる（ar360-tap-petals-notes.md の R3）', () => {
+  it('桜の花びらは、回りながら、紙吹雪よりゆっくり落ちる。音符はほとんど落ちない（ar360-tap-petals-notes.md の R3・R4）', () => {
     const fall = (type: string) => {
       const burst = make(type);
       burst.burst(at(0), RED, 1, from(5));
@@ -281,9 +282,11 @@ describe('createTapBurst（押したときの演出。ar360-tap-burst.md）', ()
       run(burst, 0.6);
       return { down: high - height(), turned: rotationOf(burst).angleTo(before) };
     };
-    const [petals, confetti] = [fall('petals'), fall('confetti')];
+    const [petals, confetti, notes] = [fall('petals'), fall('confetti'), fall('notes')];
     expect(petals.down).toBeGreaterThan(0.05);
     expect(petals.down).toBeLessThan(confetti.down * 0.7);
     expect(petals.turned).toBeGreaterThan(0.3);
+    // 音符はほとんど落ちない（同 R4）
+    expect(Math.abs(notes.down)).toBeLessThan(confetti.down * 0.2);
   });
 });

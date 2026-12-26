@@ -1787,7 +1787,7 @@ describe('TOOLS', () => {
                   type: 'string',
                   enum: ['none', 'confetti', 'sparkle', 'hearts', 'stars', 'petals', 'notes'],
                   description:
-                    '押したときの演出。オブジェクトを押すと（見つけるゲームでは、見つめて・近づいて見つけたときも）その物から粒が弾ける。none（出さない）/ confetti（紙吹雪）/ sparkle（きらめき）/ hearts（ハート）/ stars（星）/ petals（桜の花びら。いつも桜色）/ notes（音符）。色は置いたオブジェクトの色から自動で決まり、選べない。省くと前の値が残る（消すときは none を書く）',
+                    '押したときの演出。オブジェクトを押すと（見つけるゲームでは、見つめて・近づいて見つけたときも）その物から粒が弾ける。none（出さない）/ confetti（紙吹雪）/ sparkle（きらめき）/ hearts（ハート）/ stars（星）/ petals（桜の花びら）/ notes（音符）。色は自動で決まり（petals はいつも桜色、ほかは置いたオブジェクトの色）、選べない。省くと前の値が残る（消すときは none を書く）',
                 },
                 entrance: {
                   type: 'string',
