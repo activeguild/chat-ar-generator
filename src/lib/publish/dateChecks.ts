@@ -8,6 +8,7 @@ const WEEKDAYS = '日月火水木金土';
 /** 過ぎてから、終わったばかりの催しとも読む日数（docs/specs/publish-date-check.md の決定 3） */
 const RECENT_DAYS = 120;
 const LEAP_YEAR = 2028;
+const COMMON_YEAR = 2027;
 /** うるう日が次に来るまでの最大の年数（2096 年の次は 2104 年） */
 const LEAP_GAP_YEARS = 8;
 
@@ -128,7 +129,7 @@ function readWritten(text: string): Written[] {
       if (
         weekday === undefined &&
         range?.groups?.mark === undefined &&
-        !exists(year ?? LEAP_YEAR, month, date)
+        !exists(year ?? COMMON_YEAR, month, date)
       )
         continue;
       all.push({ ...at, joined: true, year, month, date });
@@ -248,9 +249,13 @@ const isVague = (all: Written[], rest: string) =>
 
 const textOf = (source: string) => evened(source.replace(ENCLOSED, ' '));
 
-/** 文に書いてある日付の年 */
+const YEAR_ONLY = new RegExp(
+  `(?<![\\d-])(?<year>(?:19|20)\\d{2})(?!\\d)|(?<era>${Object.keys(ERAS).join('|')}) ?(?<eraYear>元|\\d{1,2}) ?年`,
+  'g',
+);
+/** 文に書いてある年。「2028」「令和10年」のような、月日の無いものも */
 const yearsIn = (source: string) =>
-  readWritten(textOf(source)).flatMap(({ year }) => (year === null ? [] : [year]));
+  [...textOf(source).matchAll(YEAR_ONLY)].map((match) => yearOf(match.groups as Groups) as number);
 
 /** 今日から見て、終わったばかりか、これからのいちばん早い日 */
 function nearToday(written: Written, today: Day): Day | undefined {
@@ -259,7 +264,7 @@ function nearToday(written: Written, today: Day): Day | undefined {
   return daysIn(years, written).find((day) => day >= today - RECENT_DAYS);
 }
 
-/** 日付と曜日の食い違いと、暦に無い日付。years は、ページのほかの文に書いてある年 */
+/** 日付と曜日の食い違いと、暦に無い日付。years は、ページのどこかに書いてある年 */
 export function dateNotes(source: string, now: number, years: number[] = []): string[] {
   const text = textOf(source);
   const all = readWritten(text);
@@ -286,13 +291,17 @@ export function dateNotes(source: string, now: number, years: number[] = []): st
 }
 
 /** 開催概要の 1 行が、終わった催しのままかもしれないか。読み切れない書き方では、知らせない */
-function isOver(label: string, value: string, today: Day): boolean {
+function isOver(label: string, value: string, today: Day, years: number[]): boolean {
   if (PAST_BY_NATURE.test(label)) return false;
   const text = textOf(value);
   const all = readWritten(text);
   const rest = restOf(text, all);
   const days = resolve(all, today).flat();
   if (days.length === 0 || rest.replace(PLAIN, '') !== '' || isVague(all, rest)) return false;
+  const upcoming = all.some(
+    (written) => written.year === null && daysIn(years, written).some((day) => day >= today),
+  );
+  if (upcoming) return false;
   const last = Math.max(...days);
   const { year, month, date } = partsOf(today);
   return last < today && last >= dayOf(year - 2, month, date);
@@ -318,12 +327,17 @@ export type DateMark = { heading: string; index: number; notes: string[] };
 export function dateMarks(config: ArConfig, now: number): DateMark[] {
   const today = todayOf(now);
   const groups = pageTexts(config);
-  const years = groups.flatMap(({ items }) => items.flatMap(({ text }) => yearsIn(text)));
+  const years = groups.flatMap(({ items }) =>
+    items.flatMap(({ name, text }) => yearsIn(`${name} ${text}`)),
+  );
   return groups.flatMap(({ heading, items }) =>
     items.flatMap(({ name, text }, index) => {
       const notes = dateNotes(text, now, years);
       if (name === COUNTDOWN_AT_NAME && isPassed(text, now)) notes.unshift(COUNTDOWN_NOTE);
-      if (name.startsWith(OVERVIEW_NAME) && isOver(name.slice(OVERVIEW_NAME.length), text, today)) {
+      if (
+        name.startsWith(OVERVIEW_NAME) &&
+        isOver(name.slice(OVERVIEW_NAME.length), text, today, years)
+      ) {
         notes.unshift(PAST_NOTE);
       }
       return notes.length === 0 ? [] : [{ heading, index, notes }];
