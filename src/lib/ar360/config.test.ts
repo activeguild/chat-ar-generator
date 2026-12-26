@@ -1303,9 +1303,12 @@ describe('押したときの演出（ar360-tap-burst.md）', () => {
   const NOTICE =
     'features.tap（hearts）は書かれていなかったので、前の値を残しました。押したときの演出を消すときは features.tap に "none" を書いてください。';
 
-  it.each(['none', 'confetti', 'sparkle', 'hearts', 'stars'])('%s を選べる（R1）', (tap) => {
-    expect(parseAr360Config(withTap(tap))).toEqual({ ok: true, config: withTap(tap) });
-  });
+  it.each(['none', 'confetti', 'sparkle', 'hearts', 'stars', 'petals', 'notes'])(
+    '%s を選べる（R1）',
+    (tap) => {
+      expect(parseAr360Config(withTap(tap))).toEqual({ ok: true, config: withTap(tap) });
+    },
+  );
 
   it('決まった種類のほかは断る（R1）', () => {
     const result = parseAr360Config(withTap('snow'));

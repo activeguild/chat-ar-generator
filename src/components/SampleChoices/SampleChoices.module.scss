@@ -692,6 +692,28 @@
   > [data-piece="sparkle"] {
     background: radial-gradient(closest-side, $color-primary 35%, transparent);
   }
+
+  // 音符の線は開いた形なので、塗ると旗の内側まで埋まる。塗るのは玉だけにする
+  > [data-piece="notes"] path {
+    fill: none;
+  }
+
+  > [data-piece="petals"] {
+    background: rgb($color-error, 55%);
+    // 先に切れ込みのある、桜の花びらの形
+    clip-path: polygon(
+      50% 100%,
+      18% 74%,
+      6% 42%,
+      16% 12%,
+      32% 0,
+      50% 16%,
+      68% 0,
+      84% 12%,
+      94% 42%,
+      82% 74%
+    );
+  }
 }
 
 // 弾ける粒が枠の中に均等に広がるように、箱の印を中央に置く
@@ -826,14 +848,14 @@
   }
 }
 
-// 四角い紙だけは、向きをばらばらにする
+// 四角い紙と花びらは、向きをばらばらにする
 .tapBurst,
 .tapFall {
-  > [data-piece="confetti"]:nth-child(even) {
+  > :is([data-piece="confetti"], [data-piece="petals"]):nth-child(even) {
     --turn: 35deg;
   }
 
-  > [data-piece="confetti"]:nth-child(odd) {
+  > :is([data-piece="confetti"], [data-piece="petals"]):nth-child(odd) {
     --turn: -50deg;
   }
 }

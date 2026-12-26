@@ -1841,7 +1841,15 @@ describe('SceneInspector', () => {
     const features = within(screen.getByRole('group', { name: '機能' }));
     const field = features.getByLabelText('押したときの演出');
     const note = '3D ビューでは出ません。書き出したページでオブジェクトを押すと出ます';
-    expect(optionTexts(field)).toEqual(['出さない', '紙吹雪', 'きらめき', 'ハート', '星']);
+    expect(optionTexts(field)).toEqual([
+      '出さない',
+      '紙吹雪',
+      'きらめき',
+      'ハート',
+      '星',
+      '桜の花びら',
+      '音符',
+    ]);
     expect(field).toHaveValue('none');
     expect(features.queryByText(note)).toBeNull();
     await userEvent.selectOptions(field, 'ハート');
@@ -1865,6 +1873,8 @@ describe('SceneInspector', () => {
       'きらめき',
       'ハート',
       '星',
+      '桜の花びら',
+      '音符',
     ]);
     expect(samples.getByRole('button', { pressed: true })).toHaveTextContent('出さない');
     await userEvent.click(samples.getByRole('button', { name: '星' }));
