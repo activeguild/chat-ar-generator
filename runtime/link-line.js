@@ -1,10 +1,10 @@
 // 置いた物どうしを順につなぐ点の線（docs/specs/ar360-link-line.md）
 const TAU = Math.PI * 2;
 const STEP = 0.042; // 点の間隔。始めの位置から見た角度（ラジアン）
-const TIGHT_STEP = 0.028; // 物の間が狭いときに詰めてよい間隔。これより狭いと、白い縁がくっつく
 const FEWEST = 3; // 間が狭くても、線に見えるように出したい点の数
 const DOT = 0.0075; // 点の半径（距離に対する割合）。遠い所でも同じ大きさに見せる
 const RIM = 1.5; // 白い縁の、点に対する大きさ
+const SMALLEST = 0.4; // 点を小さくする限り。同じ方角に重なる 2 つでも、「歩いて近づく」で横から見える
 const GROW_SECONDS = 0.8;
 const FLOW_SECONDS = 1.6; // 点が、次の点の場所まで流れる時間
 const MAX_DOTS = 75;
@@ -42,6 +42,9 @@ const toward = (p) => {
   return { x: p.x / d, y: p.y / d, z: p.z / d };
 };
 
+/** 始めの位置から見た、2 つの場所の角度 */
+const turnBetween = (p, q) => 2 * Math.asin(Math.min(1, apart(toward(p), toward(q)) / 2));
+
 /**
  * a から b への点。a・b は { x, y, z, size }（size は物の大きさの倍率）。
  * flow は点の間隔に対する流れた割合（0〜1）、grown は線の伸びた割合（0〜1）。
@@ -55,7 +58,7 @@ export function linkDots(a, b, flow = 0, grown = 1) {
   for (let i = 0; i < SAMPLES; i++) {
     length += apart(points[i], points[i + 1]);
     // 奥行きの向きに進む分は、見た目の長さに入れない（入れると、点が詰まってくっつく）
-    seen += 2 * Math.asin(apart(toward(points[i]), toward(points[i + 1])) / 2);
+    seen += turnBetween(points[i], points[i + 1]);
   }
   if (length === 0) return [];
   const [before, after] = [0.6 * a.size + 0.12, 0.6 * b.size + 0.12];
@@ -63,10 +66,10 @@ export function linkDots(a, b, flow = 0, grown = 1) {
   const fit = Math.min(1, (length * 0.5) / (before + after));
   const start = (before * fit) / length;
   const end = 1 - (after * fit) / length;
-  const wanted = Math.min(Math.ceil((FEWEST + 1) / (end - start)), Math.round(seen / TIGHT_STEP));
-  // 同じ方角に重なる 2 つでは seen がほぼ 0 になる。「歩いて近づく」で横から見えるので、点は残す
-  const least = Math.ceil(FEWEST / (end - start));
-  const count = Math.min(MAX_DOTS, Math.max(least, wanted, Math.round(seen / STEP)));
+  const count = Math.min(
+    MAX_DOTS,
+    Math.max(Math.ceil(FEWEST / (end - start)), Math.round(seen / STEP)),
+  );
   const tip = Math.min(end, start + (end - start) * grown);
   const dots = [];
   for (let i = 0; i < count; i++) {
@@ -74,7 +77,10 @@ export function linkDots(a, b, flow = 0, grown = 1) {
     const edge = Math.min(k - start, tip - k) * count;
     if (edge <= 0) continue;
     const p = at(k);
-    dots.push({ ...p, k, radius: DOT * away(p) * Math.min(1, edge) });
+    // 見た目の間隔が狭い所では、隣の点と白い縁がくっつかない大きさまで小さくする
+    const room = turnBetween(at(k - 0.5 / count), at(k + 0.5 / count)) / (2 * DOT * RIM * 1.2);
+    const size = DOT * Math.min(1, Math.max(SMALLEST, room));
+    dots.push({ ...p, k, radius: size * away(p) * Math.min(1, edge) });
   }
   return dots;
 }

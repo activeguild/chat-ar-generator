@@ -165,6 +165,16 @@ describe('linkPath（R3）', () => {
   });
 });
 
+/** 始めの位置から見て、隣り合う点の白い縁が重なるか */
+function rimsTouch(dots: { x: number; y: number; z: number; radius: number }[]) {
+  const looks = dots.map((p) => new THREE.Vector3(p.x, p.y, p.z));
+  const rims = dots.map((p) => (p.radius * 1.5) / Math.hypot(p.x, p.y, p.z));
+  return looks.some((p, i) => {
+    const before = looks[i - 1];
+    return before && p.angleTo(before) < (rims[i] as number) + (rims[i - 1] as number);
+  });
+}
+
 describe('linkDots（R3・R4・R5）', () => {
   const a = spot(0, 5);
   const b = spot(72, 5);
@@ -211,21 +221,59 @@ describe('linkDots（R3・R4・R5）', () => {
     expect(middle).toBeGreaterThan(0.52);
   });
 
-  it.each([
-    [10, 3, 12],
-    [30, 3, 8],
-    [40, 12, 3],
-    [72, 5, 5],
-  ])(
-    '距離が違う 2 つの間でも、点の白い縁がくっつかない（%d 度・%d m → %d m）',
-    (turn, near, far) => {
-      const dots = linkDots(spot(0, near), spot(turn, far));
-      const looks = dots.map((p) => new THREE.Vector3(p.x, p.y, p.z));
-      const gaps = looks.slice(1).map((p, i) => p.angleTo(looks[i] as typeof p));
-      expect(Math.min(1, ...gaps)).toBeGreaterThan(0.024);
-      expect(dots.length).toBeGreaterThanOrEqual(3);
-    },
-  );
+  it('物の間がどれだけ狭くても、点は 3 つ前後残り、隣の点と白い縁がくっつかない', () => {
+    const bad: string[] = [];
+    for (const [near, far] of [
+      [3, 3],
+      [5, 5],
+      [12, 12],
+      [3, 8],
+      [12, 3],
+      [3, 15],
+    ] as const) {
+      for (const size of [0.3, 0.5, 1, 2]) {
+        for (let turn = 4; turn <= 180; turn += 1) {
+          const dots = linkDots(spot(0, near, 0, size), spot(turn, far, 0, size), 0.3);
+          const touching = rimsTouch(dots);
+          if (dots.length < 2 || touching) bad.push(`${turn} 度・${near} → ${far} m・${size}`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('距離も高さも違う 2 つの間でも、隣の点と白い縁がくっつかない', () => {
+    const bad: string[] = [];
+    for (const [near, far] of [
+      [3, 8],
+      [12, 3],
+      [2, 15],
+      [15, 2],
+    ] as const) {
+      for (const [low, high] of [
+        [0, 0],
+        [-1, 2],
+        [2, -1],
+        [3, 3],
+      ] as const) {
+        for (let turn = 8; turn <= 180; turn += 4) {
+          const dots = linkDots(spot(0, near, low, 0.3), spot(turn, far, high, 0.3), 0.3);
+          const touching = rimsTouch(dots);
+          if (touching) bad.push(`${turn} 度・${near} → ${far} m・高さ ${low} → ${high}`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('間が狭いときだけ、点を小さくする', () => {
+    const largest = (turn: number) =>
+      Math.max(...linkDots(spot(0, 5, 0, 0.3), spot(turn, 5, 0, 0.3), 0.3).map((p) => p.radius));
+    expect(largest(72)).toBeCloseTo(0.0075 * 5, 5);
+    expect(largest(20)).toBeCloseTo(0.0075 * 5, 5);
+    expect(largest(5)).toBeLessThan(0.0075 * 5 * 0.7);
+    expect(largest(0.5)).toBeGreaterThan(0.0075 * 5 * 0.35);
+  });
 
   it.each([
     [0, 3, 8, 1],
