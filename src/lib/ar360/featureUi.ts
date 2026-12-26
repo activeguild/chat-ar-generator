@@ -26,7 +26,7 @@ const isGame = ({ features }: Ar360Config) => features.findGame;
  * 360 度の機能を変えた後の体験中の UI をそろえる（docs/specs/editor-feature-off.md）。
  * 機能が無くなって使えなくなる物は、出したままだと確定できないので一緒に出さなくし、
  * 機能を戻したら元の場所に戻す。元の場所は、取り消しの履歴（steps。最後がいまの設定）から探す。
- * 別に覚えると、「元に戻す」と食い違う
+ * 別に覚えると、「元に戻す」と食い違う。履歴の上限（100 回分）より前に OFF にした物は戻さない
  */
 export function settleUi(steps: Ar360Config[], next: Ar360Config): Ar360Config {
   const now = steps[steps.length - 1] as Ar360Config;
