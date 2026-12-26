@@ -628,6 +628,8 @@ export const Ar360ConfigSchema = z
         pickUp: z.boolean().optional(),
         // しばらく触らないと、景色がゆっくり回る（docs/specs/ar360-auto-look.md）。無ければ回らない
         autoLook: z.boolean().optional(),
+        // 置いた物を、並びの順に線でつなぐ（docs/specs/ar360-link-line.md）。無ければつながない
+        linkLine: z.boolean().optional(),
         // この項目より前に作った設定には無く、流さないとみなす
         ambientSound: z.enum(AMBIENT_SOUNDS).optional(),
         // この項目より前に作った設定には無く、鳴らさないとみなす
@@ -794,6 +796,16 @@ export function hidesNames({ features }: Ar360Config): boolean {
 /** 押した物を手に取って見られるか（見つけるゲームが ON の間は効かない） */
 export function picksUp({ features }: Ar360Config): boolean {
   return !features.findGame && features.pickUp === true;
+}
+
+/** 線でつなげる物が 2 つ以上あるか。周りを回る物と、見つけるゲームのはずれはつながない（runtime/link-line.js の linkOrder と同じ） */
+export function canLink({ features, objects }: Ar360Config): boolean {
+  return objects.filter((o) => !o.orbit && !(features.findGame && o.decoy)).length > 1;
+}
+
+/** 置いた物を線でつなぐか */
+export function linksObjects(config: Ar360Config): boolean {
+  return config.features.linkLine === true && canLink(config);
 }
 
 /** 説明の出る物があるか。見つけるゲームなら見つけたとき（docs/specs/find-game-info.md）、ほかは押したときに出る */
@@ -1004,7 +1016,7 @@ function carriedPhotoFrame(
 }
 
 /**
- * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・写真の日付・写真の QR コード・写真の枠・クリアのメッセージ（と、その中のコード）・押したときの演出・登場のしかた・見つける順番・名前を隠す設定・見つからないときのヒント・全部見つけたときの景色・景色めぐり・手に取って見る設定・自動で見回す設定・環境音・押したときの音・背景の正面の向きを省いていたら前の値を残す（決定 121・156・164・194）。
+ * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・写真の日付・写真の QR コード・写真の枠・クリアのメッセージ（と、その中のコード）・押したときの演出・登場のしかた・見つける順番・名前を隠す設定・見つからないときのヒント・全部見つけたときの景色・景色めぐり・手に取って見る設定・自動で見回す設定・物をつなぐ線・環境音・押したときの音・背景の正面の向きを省いていたら前の値を残す（決定 121・156・164・194）。
  * set_ar_config は設定を丸ごと置き換えるので、書き忘れると記録や演出が黙って消えるため。
  * 演出を消すときは type "none" を明示させる
  */
@@ -1075,6 +1087,9 @@ export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar
   const autoLook = carriedAutoLook(previous, next);
   if (autoLook !== undefined) {
     kept = { ...kept, features: { ...kept.features, autoLook } };
+  }
+  if (next.features.linkLine === undefined && previous.features.linkLine !== undefined) {
+    kept = { ...kept, features: { ...kept.features, linkLine: previous.features.linkLine } };
   }
   const completion = carriedCompletion(previous, next);
   if (completion !== undefined) {
@@ -1164,6 +1179,8 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
   if (pickUpKept) kept.push('features.pickUp（true）');
   const autoLookKept = carriedAutoLook(previous, next) === true;
   if (autoLookKept) kept.push('features.autoLook（true）');
+  const linkLineKept = next.features.linkLine === undefined && previous.features.linkLine === true;
+  if (linkLineKept) kept.push('features.linkLine（true）');
   const ambientSound =
     next.features.ambientSound === undefined ? previous.features.ambientSound : undefined;
   const ambientSoundKept = ambientSound !== undefined && ambientSound !== 'none';
@@ -1228,6 +1245,9 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
     pickUpKept ? '手に取って見るのをやめるときは features.pickUp に false を書いてください。' : '',
     autoLookKept
       ? '自動で見回すのをやめるときは features.autoLook に false を書いてください。'
+      : '',
+    linkLineKept
+      ? '置いた物をつなぐ線をやめるときは features.linkLine に false を書いてください。'
       : '',
     ambientSoundKept ? '環境音を消すときは features.ambientSound に "none" を書いてください。' : '',
     tapSoundKept ? '押したときの音を消すときは features.tapSound に "none" を書いてください。' : '',

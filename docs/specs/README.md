@@ -217,3 +217,4 @@
 | [image-tracking-ambient-sound.md](./image-tracking-ambient-sound.md) | 画像トラッキングで、画像が見えている間、絵に合う環境音を流せるようにする | 確定 |
 | [ambient-rose-feather.md](./ambient-rose-feather.md) | 周囲の演出に、舞い落ちるバラの花びらと羽を足す（360 度・画像トラッキング） | 確定 |
 | [image-tracking-found-light.md](./image-tracking-found-light.md) | 画像トラッキングで、画像を見つけた瞬間に光が走ってから、中身が出るようにする | 確定 |
+| [ar360-link-line.md](./ar360-link-line.md) | 360 度の体験で、置いた物どうしを順に線でつなぐ | 確定 |

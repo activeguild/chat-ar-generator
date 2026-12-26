@@ -56,6 +56,7 @@ beforeEach(async () => {
   await writeFile(join(root, 'runtime', 'scenery-tour.js'), '// scenery tour');
   await writeFile(join(root, 'runtime', 'ambient-sound.js'), '// ambient sound');
   await writeFile(join(root, 'runtime', 'auto-look.js'), '// auto look');
+  await writeFile(join(root, 'runtime', 'link-line.js'), '// link line');
   await writeFile(join(root, 'runtime', 'frame-pace.js'), '// frame pace');
   await writeFile(join(root, 'runtime', 'look-hint.js'), '// look hint');
   await writeFile(join(root, 'runtime', 'image-tracking.js'), '// image tracking');
@@ -113,6 +114,7 @@ describe('GET /editor/<ファイル>', () => {
       ['scenery-tour.js', '// scenery tour'],
       ['ambient-sound.js', '// ambient sound'],
       ['auto-look.js', '// auto look'],
+      ['link-line.js', '// link line'],
       ['frame-pace.js', '// frame pace'],
       ['look-hint.js', '// look hint'],
       ['image-tracking.js', '// image tracking'],

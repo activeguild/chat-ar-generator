@@ -13,6 +13,7 @@ import {
   hidesNames,
   type Lp,
   type LpBlock,
+  linksObjects,
   lpMoves,
   picksUp,
   playsAmbientSound,
@@ -102,6 +103,13 @@ function howTo(config: Ar360Config): HowTo {
   }
   if (tourScenes(config).length > 0) {
     more.push('画面の下の「‹」「›」を押すと、ほかの景色に移れます。');
+  }
+  if (linksObjects(config)) {
+    more.push(
+      features.findGame
+        ? '見つけた物は、順番に線でつながっていきます。'
+        : '置いた物は、順番に線でつながっています。',
+    );
   }
   if (playsAmbientSound(config)) {
     more.push(
@@ -565,6 +573,7 @@ const NESTED_SCRIPTS = [
   'firework-shapes.js',
   'found-list.js',
   'frame-pace.js',
+  'link-line.js',
   'look-hint.js',
   'lp-compare.js',
   'lp-countdown.js',
