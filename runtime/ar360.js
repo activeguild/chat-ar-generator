@@ -800,6 +800,8 @@ export function startAr360(THREE, config) {
           const settle = (ok, next) => {
             next();
             if (first && kind === 'fine') settleBase(ok);
+            // 見えていない間に読み直せた。戻ったときに、読めなかった文を出さない
+            else if (i === 0 && kind === 'fine' && ok) tourGuide.settleBase(true);
             if (first && kind === 'rough' && !ok) showLpPanorama();
           };
           if (!file) {

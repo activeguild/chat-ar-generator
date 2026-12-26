@@ -120,8 +120,10 @@ export function createSceneTour({ count, load, show, light, tell, lost, instant 
         if (!pictureOf(0)) askBoth(0);
       }
       const order = places.map((_, step) => (chosen + step + 1) % count);
-      const next = order.find((i) => i !== chosen && pictureOf(i));
+      const next = order.find((i) => i !== chosen && i !== shown && pictureOf(i));
       if (next !== undefined) moveTo(next, true);
+      // 押した景色が届かず、ほかに行ける景色も無ければ、見えている景色に戻す
+      else if (chosen !== shown) moveTo(shown, true);
     },
     update(dt) {
       const leaving = chosen !== shown && pictureOf(chosen) !== null;

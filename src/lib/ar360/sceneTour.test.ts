@@ -482,6 +482,18 @@ describe('触らないでいる間に、自動で次の景色へ進む（scene-t
     expect(view.chosen).toBe(2);
   });
 
+  it('「‹」で選んだ景色が届かないときも、見えている景色に戻らず、ほかの届いている景色へ進む', () => {
+    const { scenes, view, arrive } = start();
+    scenes.begin();
+    arrive('0-fine');
+    scenes.prepare();
+    arrive('1-rough');
+    scenes.go(-1);
+    expect(view.chosen).toBe(2);
+    scenes.advance();
+    expect(view.chosen).toBe(1);
+  });
+
   it('替わっている途中なら、飛ばさずに待つ', () => {
     const { scenes, view, ready } = start();
     ready();
