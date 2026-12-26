@@ -31,6 +31,7 @@ describe('予定表の設定（lp-schedule.md の R1）', () => {
         plan({ time: 'あ'.repeat(20), title: 'あ'.repeat(30), detail: 'あ'.repeat(100) }),
       ),
     ],
+    ['空白だけの日時と名前', [plan({ time: ' ' }), plan({ title: ' ' })]],
     ['説明が空', [plan(), plan({ detail: '' })]],
   ])('%s は、360 度・画像トラッキングのどちらでも通す', (_, plans) => {
     const ar = withBlocks(editConfig, schedule(...plans), start);
@@ -102,8 +103,8 @@ describe('予定表のページ（lp-schedule.md の R1・R2）', () => {
 });
 
 describe('予定表の編集と、文の確かめ（lp-schedule.md の R3・R5）', () => {
-  it('足したときは、日時が「10:00」、名前が「予定」、説明が空の 2 個で始まる', () => {
-    const first = { time: '10:00', title: '予定', detail: '' };
+  it('足したときは、日時が「日時」、名前が「予定」、説明が空の 2 個で始まる', () => {
+    const first = { time: '日時', title: '予定', detail: '' };
     expect(newBlock('schedule', [])).toEqual(schedule(first, first));
   });
 
@@ -113,8 +114,8 @@ describe('予定表の編集と、文の確かめ（lp-schedule.md の R3・R5�
     expect(setBlockItems(base, 0, ['x'])).toBe(base);
   });
 
-  it('公開の前に確かめる文に出し、名前が「予定」のままなら仮の文と知らせる。空の説明は出さない', () => {
-    const block = schedule(plan(), plan({ time: '〇〇時', title: '予定', detail: '' }));
+  it('公開の前に確かめる文に出し、足したままの日時・名前なら仮の文と知らせる。空の説明は出さない', () => {
+    const block = schedule(plan(), plan({ time: '日時', title: '予定', detail: '' }));
     const texts = pageTexts(withBlocks(editConfig, block, start))
       .flatMap((g) => g.items)
       .filter(({ name }) => name.startsWith('予定'));
@@ -122,20 +123,24 @@ describe('予定表の編集と、文の確かめ（lp-schedule.md の R3・R5�
       ['予定 1 の日時', '10:00', false],
       ['予定 1', '開場', false],
       ['予定 1 の説明', '入口で受付', false],
-      ['予定 2 の日時', '〇〇時', true],
+      ['予定 2 の日時', '日時', true],
       ['予定 2', '予定', true],
     ]);
   });
 
-  it('日付に合わない曜日は知らせ、過ぎた日付は知らせない', () => {
-    const notes = (time: string) =>
+  it('日付に合わない曜日・暦に無い日付は、どの欄でも知らせ、過ぎた日付は知らせない', () => {
+    const notes = (first: object) =>
       dateMarks(
-        withBlocks(editConfig, schedule(plan({ time }), plan({ time: '1975 年' })), start),
+        withBlocks(editConfig, schedule(plan(first), plan({ time: '1975 年' })), start),
         Date.parse('2026-12-26T12:00:00+09:00'),
-      ).flatMap((mark) => mark.notes);
-    expect(notes('2026年12月20日（日）')).toEqual([]);
-    expect(notes('2026年12月20日（月）')).toEqual([
-      '2026年12月20日は日曜日です。日付か曜日が違っているかもしれません',
+      ).map(({ heading, index, notes }) => [heading, index, notes]);
+    const wrong = ['2026年12月20日は日曜日です。日付か曜日が違っているかもしれません'];
+    expect(notes({ time: '2026年12月20日（日）' })).toEqual([]);
+    expect(notes({ time: '2026年12月20日（月）' })).toEqual([['開始画面', 0, wrong]]);
+    expect(notes({ title: '2026年12月20日（月）' })).toEqual([['開始画面', 1, wrong]]);
+    expect(notes({ detail: '2026年12月20日（月）' })).toEqual([['開始画面', 2, wrong]]);
+    expect(notes({ time: '2月30日' })).toEqual([
+      ['開始画面', 0, ['2月30日という日付はありません']],
     ]);
   });
 });
@@ -147,13 +152,18 @@ describe('予定表を Claude に伝える（lp-schedule.md の R4）', () => {
       '時刻や日付の付いた予定・出来事を 2 つ以上話したら',
       '開始ボタンの後に置く提案をする',
       '場所の希望があれば従う',
+      '文や開催概要に書く代わりに',
       '早い順に並べる',
       'ユーザーが話したことだけを書き、作らない',
       '時刻の分からない予定があれば ask_user で聞く',
       '任されていて聞けないときは、その予定を載せずに、そのことを伝える',
+      '1 つしか残らなければ、予定表を使わずに文か開催概要に書く',
+      '長くて入らない日時・名前は、短くできる分だけを残し、残りを説明に書く',
       '催し全体に 1 つだけの期間・時間は開催概要に、手順は流れに書く',
       '11 個以上あれば、日ごとなどで 2 つの予定表に分けるか、載せる 10 個を ask_user で聞く',
+      '任されていて聞けないときは、2 つに分け、部品が 12 個を超えるなら早い順に 10 個を載せて、残りがあることを伝える',
       '時刻が来ても表示は変わらない',
+      '予定ごとに写真やリンクを付ける・カレンダーに入れることもできない',
     ]) {
       expect(line).toContain(part);
     }

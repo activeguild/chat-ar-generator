@@ -124,7 +124,7 @@ function blockTexts(block: LpBlock): PageText[] {
       ]);
     case 'schedule':
       return block.plans.flatMap(({ time, title, detail }, i) => [
-        entry(`予定 ${i + 1} の日時`, [time]),
+        entry(`予定 ${i + 1} の日時`, [time, '日時']),
         entry(`予定 ${i + 1}`, [title, '予定']),
         entry(`予定 ${i + 1} の説明`, [detail]),
       ]);

@@ -983,7 +983,7 @@ function ScheduleFields({
         variant="soft"
         disabled={plans.length >= MAX_PLANS}
         onClick={() =>
-          onChange({ ...block, plans: [...plans, { time: '10:00', title: '予定', detail: '' }] })
+          onChange({ ...block, plans: [...plans, { time: '日時', title: '予定', detail: '' }] })
         }
       >
         <Plus size={16} aria-hidden="true" />

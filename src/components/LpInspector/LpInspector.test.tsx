@@ -400,7 +400,7 @@ describe('LpInspector', () => {
     expect(group.getByRole('button', { name: '1 つ目の予定を消す' })).toBeDisabled();
 
     await userEvent.click(add());
-    expect(plans()).toEqual([first, second, { time: '10:00', title: '予定', detail: '' }]);
+    expect(plans()).toEqual([first, second, { time: '日時', title: '予定', detail: '' }]);
     const time = group.getByLabelText('日時 3（20 文字まで）');
     const title = group.getByLabelText('名前 3（30 文字まで）');
     const detail = group.getByLabelText('説明 3（100 文字まで。空なら出さない）');
@@ -416,6 +416,8 @@ describe('LpInspector', () => {
     fireEvent.change(time, { target: { value: '' } });
     expect(time).toHaveAccessibleDescription('1 文字以上にしてください');
     fireEvent.change(time, { target: { value: '14:00' } });
+    fireEvent.change(title, { target: { value: '' } });
+    expect(title).toHaveAccessibleDescription('1 文字以上にしてください');
     fireEvent.change(title, { target: { value: 'あ'.repeat(31) } });
     expect(title).toHaveAccessibleDescription('30 文字以下にしてください');
     fireEvent.change(title, { target: { value: '閉会' } });

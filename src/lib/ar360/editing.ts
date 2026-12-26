@@ -283,8 +283,8 @@ export function newBlock(type: NewBlockType, uploads: UploadedImage[]): LpBlock 
       return {
         type,
         plans: [
-          { time: '10:00', title: '予定', detail: '' },
-          { time: '10:00', title: '予定', detail: '' },
+          { time: '日時', title: '予定', detail: '' },
+          { time: '日時', title: '予定', detail: '' },
         ],
       };
     case 'countdown':
