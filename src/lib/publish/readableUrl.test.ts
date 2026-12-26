@@ -24,7 +24,7 @@ describe('readableUrl（R1・R2）', () => {
     'https://example.com/秋祭り/',
     'https://example.com/ar/',
     'https://example.com/カフェ/だがし屋/?店=渋谷#地図',
-    'https://example.com/スーパー・ヶ丘/佐々木/𠮷野家/',
+    'https://example.com/スーパー・ヶ丘/佐々木/𠮷野家/いすゞ/',
   ])('入れた文字のまま書く（%s）', (input) => {
     expect(readableUrl(published(input))).toBe(input);
   });
@@ -51,6 +51,7 @@ describe('readableUrl（R1・R2）', () => {
     ['点字の空白', '%E7%A7%8B%E2%A0%80%E5%86%AC/', '%E7%A7%8B%E2%A0%80%E5%86%AC/'],
     ['右から左に書く文字', '%D9%85%D8%B1/2026/', '%D9%85%D8%B1/2026/'],
     ['漢字に見える部首', '%E2%BC%80/', '%E2%BC%80/'],
+    ['似た字のある漢字', '%E5%B1%B1%EF%A8%91/%E3%80%87/', '%E5%B1%B1%EF%A8%91/%E3%80%87/'],
     ['絵文字', '%F0%9F%8E%AA/', '%F0%9F%8E%AA/'],
   ])('かな・カタカナ・漢字だけを元に戻す（%s）', (_, path, expected) => {
     expect(readableUrl(`https://example.com/${path}`)).toBe(`https://example.com/${expected}`);
@@ -80,13 +81,29 @@ const scene: LoadedPicture = {
   image: { width: 4096, height: 2048 } as HTMLImageElement,
 };
 
-const PAPERS: [name: string, make: (post: Poster) => string, height: number][] = [
-  ['ポスター', (post) => createPoster(post), 3508],
-  ['絵の入ったポスター', (post) => createPoster(post, scene), 3508],
-  ['SNS の画像', (post) => createSnsPost(post, scene), 1350],
-  ['ストーリーズの画像', (post) => createSnsStory(post, scene), 1550],
-  ['横長の画像', (post) => createWideScreen(post, scene), 1080],
+const target: LoadedPicture = {
+  kind: 'target',
+  image: { width: 1200, height: 900 } as HTMLImageElement,
+};
+
+const KINDS: [
+  name: string,
+  make: (post: Poster, picture: LoadedPicture | null) => string,
+  height: number,
+][] = [
+  ['ポスター', createPoster, 3508],
+  ['SNS の画像', createSnsPost, 1350],
+  ['ストーリーズの画像', createSnsStory, 1550],
+  ['横長の画像', createWideScreen, 1080],
 ];
+const PICTURES = { 絵なし: null, 景色: scene, かざす画像: target };
+const PAPERS = KINDS.flatMap(([name, make, height]) =>
+  Object.entries(PICTURES).map(([kind, picture]): [string, (post: Poster) => string, number] => [
+    `${name}・${kind}`,
+    (post) => make(post, picture),
+    height,
+  ]),
+);
 
 const START = 'https://example.com/';
 const long = (unit: string) => {
@@ -136,25 +153,35 @@ it.each(PAPERS)('QR コードの中身は % の形のまま（R3・%s）', (_, m
   const { rects } = stubCanvas();
   const url = published('https://example.com/秋祭り/');
   make({ ...poster, url });
+  // 色の地に続く黒い四角が、QR コードの黒いマス
   const black = rects().filter((r) => r.fill === '#000000');
-  const { data } = QRCode.create(url, { errorCorrectionLevel: 'M' }).modules;
-  expect(black.length).toBe(data.filter((dark) => dark).length);
-  const read = QRCode.create(readableUrl(url), { errorCorrectionLevel: 'M' }).modules.data;
-  expect(black.length).not.toBe(read.filter((dark) => dark).length);
+  const cell = black[0]?.box[2] ?? 1;
+  const [left, top] = [0, 1].map((axis) => Math.min(...black.map((r) => r.box[axis] ?? 0)));
+  const drawn = black.map(({ box: [x = 0, y = 0] }) => [
+    (x - (left ?? 0)) / cell,
+    (y - (top ?? 0)) / cell,
+  ]);
+  const { size, data } = QRCode.create(url, { errorCorrectionLevel: 'M' }).modules;
+  const dark = [...data].flatMap((on, i) => (on ? [[i % size, Math.floor(i / size)]] : []));
+  expect(drawn).toEqual(dark);
 });
 
 it.each([
-  ['SNS の画像', createSnsPost],
-  ['ストーリーズの画像', createSnsStory],
-] as const)('いままで場所に収まっていた長い URL は、小さくしない（R4・%s）', (_, make) => {
-  const { g, texts } = stubCanvas();
-  // 半角の小文字は、文字の大きさの 6 割ほどの幅
-  g.measureText = (text: string) => ({ width: square(text, fontSize(g.font)) * 0.6 });
-  make({ ...poster, url: long('a') }, scene);
-  const written = texts().filter((t) => /^(https:|a)/.test(t.text));
-  expect(written.map((t) => t.text).join('')).toBe(long('a'));
-  expect(written.map((t) => fontSize(t.font))).toEqual([16, 16, 16, 16, 16]);
-});
+  ['SNS の画像', createSnsPost, 16, 5],
+  ['ストーリーズの画像', createSnsStory, 16, 5],
+  ['横長の画像', createWideScreen, 16, 5],
+] as const)(
+  'いままで場所に収まっていた長い URL は、小さくしない（R4・%s）',
+  (_, make, size, lines) => {
+    const { g, texts } = stubCanvas();
+    // 半角の小文字は、文字の大きさの 6 割ほどの幅
+    g.measureText = (text: string) => ({ width: square(text, fontSize(g.font)) * 0.6 });
+    make({ ...poster, url: long('a') }, scene);
+    const written = texts().filter((t) => /^(https:|a)/.test(t.text));
+    expect(written.map((t) => t.text).join('')).toBe(long('a'));
+    expect(written.map((t) => fontSize(t.font))).toEqual(Array(lines).fill(size));
+  },
+);
 
 it('長い語の続く URL が、下限より大きな文字で収まるなら、小さくしない（R4）', () => {
   const { g, texts } = stubCanvas();
