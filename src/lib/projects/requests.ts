@@ -95,10 +95,18 @@ export function parseEditRequest(value: unknown): EditRequest | null {
   return { target, baseVersion, config };
 }
 
-const RestoreRequestSchema = z.object({ version: z.number().int().min(1) }).strict();
+const RestoreRequestSchema = z
+  .object({
+    version: z.number().int().min(1),
+    baseVersion: z.number().int().min(1).optional(),
+  })
+  .strict();
 
-/** POST /api/projects/<ID>/restore の本文（戻す版） */
-export function parseRestoreRequest(value: unknown): { version: number } | null {
+/** version は戻す版。baseVersion は「この変更を元に戻す」を出したときの版（一覧から戻すときは無い） */
+export type RestoreRequestBody = z.infer<typeof RestoreRequestSchema>;
+
+/** POST /api/projects/<ID>/restore の本文 */
+export function parseRestoreRequest(value: unknown): RestoreRequestBody | null {
   const result = RestoreRequestSchema.safeParse(value);
   return result.success ? result.data : null;
 }

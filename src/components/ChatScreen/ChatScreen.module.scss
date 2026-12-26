@@ -120,6 +120,11 @@
   overflow-wrap: anywhere;
 }
 
+.undo {
+  align-self: flex-start;
+  margin: rem($spacing-sm) 0 0 rem($size-mascot + $spacing-sm);
+}
+
 .notice {
   align-self: center;
 }
