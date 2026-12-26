@@ -255,6 +255,8 @@ describe('AMBIENT_DEFAULT_COLORS', () => {
       butterflies: ['#FFA03C', '#4FB3FF', '#FFE27A'],
       fireflies: ['#D8FF5C', '#A8F06A', '#FFF07A'],
       shootingStars: ['#FFFFFF', '#BFE3FF', '#FFE9B0'],
+      rosePetals: ['#C8193C', '#E8607F', '#F9C6D0'],
+      feathers: ['#FFFFFF', '#F6EEDF', '#DCE9F7'],
     });
   });
 });
