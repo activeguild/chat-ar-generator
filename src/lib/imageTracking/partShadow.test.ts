@@ -350,11 +350,13 @@ describe('書き出すページと Claude への説明（R8・R9）', () => {
     expect(SYSTEM_PROMPT).not.toContain('寝かせた部品なら、書き出し直しても');
     // 前に書き出したページには、書き出し直すまで付かない
     expect(SYSTEM_PROMPT).toContain(
-      '影の付く部品なら、同じ設定で set_image_tracking_config を呼んで書き出し直してから伝える',
+      '影の付く部品なら、まず同じ設定で set_image_tracking_config を呼んで書き出し直してから伝える',
     );
     expect(SYSTEM_PROMPT).toContain(
-      '影の付かない部品なら、書き出し直しても付かないので、tilt か z を上げる提案をする',
+      '影の付かない部品と、書き出し直しても影が見えない部品なら、書き出し直しをくり返さず、tilt か z を上げる提案をする',
     );
+    // 影は黒いので、暗い画像の上では付いていても見えにくい
+    expect(SYSTEM_PROMPT).toContain('かざす画像が暗いと影は見えにくいことも伝える');
     // 画像全体に重ねた動画は tilt・z を使わないので、起こす提案をしない
     expect(SYSTEM_PROMPT).toContain('画像全体に重ねた動画なら、付けられないと伝える');
     expect(SYSTEM_PROMPT).toContain('ほかの部品は、tilt が 0 で z が 0.02 以下なら付かない');
