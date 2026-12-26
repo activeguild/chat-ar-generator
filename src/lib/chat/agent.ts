@@ -95,9 +95,11 @@ export type AgentDeps = {
 export class TurnInputError extends Error {}
 
 export const UNANSWERED = '（ユーザーはこの質問には答えず、次のメッセージを送りました）';
-/** 書いた文から作りきる返答が、書き出しに失敗したまま文で終わったときに、その文の後に置く文 */
-export const UNMADE_NOTE =
-  '（AR はまだ書き出せていません。続きの返答では、質問せずに、誤りを直して書き出してください）';
+/**
+ * 書いた文から作りきる返答が、書き出しに失敗したまま文で終わったときに、その文の後に置く文。
+ * 続きが画像の添付なら用途を聞くので、質問してよいかは書かない
+ */
+export const UNMADE_NOTE = '（AR はまだ書き出せていません）';
 /** 断られた発言の代わりに会話に置く文（ツールの呼び出しの前にあった発言は、消すと会話の形が崩れる） */
 export const WITHDRAWN = '（ユーザーはこの発言を取り消しました）';
 
@@ -298,6 +300,12 @@ function mergeTarget(record: ProjectRecord) {
   return last?.role === 'user' ? last : undefined;
 }
 
+/** 最後の返答が、書き出しに失敗したまま文で終わったか（その後にまだ何も送っていない） */
+function endsUnmade(record: ProjectRecord): boolean {
+  const note = JSON.stringify(textBlocks([UNMADE_NOTE]));
+  return JSON.stringify(record.history.at(-1)?.content) === note;
+}
+
 /** この送信の発言を会話に足す。まとめる先（mergeTarget）があればそこへ、無ければ新しい発言として足す */
 function appendUser(record: ProjectRecord, blocks: BetaContentBlockParam[]): void {
   const last = mergeTarget(record);
@@ -431,7 +439,9 @@ export async function runTurn(
 ): Promise<ProjectRecord> {
   const record = structuredClone(original);
   // 失敗した送信の続き（再送や、続けて送った発言）は、同じ送信として最初の位置を使い続ける
-  if (!(record.needsRetry && record.sendStart)) {
+  // ただし、Claude が文で答えた後の新しい発言は、断られてもその前の発言まで外さないよう、別の送信とする
+  const answered = input.kind !== 'retry' && endsUnmade(record);
+  if (answered || !(record.needsRetry && record.sendStart)) {
     // appendUser と同じ決まりで、この送信の発言が前の発言にまとめて入るかを決める
     const from = mergeTarget(record) ? record.history.length - 1 : record.history.length;
     record.sendStart = { from, answerId: record.pendingToolUseId };
@@ -581,8 +591,6 @@ export async function runTurn(
       if (unmade && said) {
         // 画面に出た文は会話に残し、続きの文で答えても通じるようにする（最後が Claude の発言だと再送を API が受け付けない）
         record.history.push({ role: 'user', content: textBlocks([UNMADE_NOTE]) });
-        // ここまでは Claude が読んで答えているので、続きが断られても外さない
-        record.sendStart = null;
         return failTurn(record, MESSAGES.failed);
       }
       // 文も質問も書き出しも無いまま終わった。空の返答は会話から外し、同じ依頼を再送できるようにする

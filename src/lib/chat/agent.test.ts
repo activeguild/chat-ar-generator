@@ -418,6 +418,8 @@ describe('runTurn', () => {
         { kind: 'assistant', text: 'リンク無しで作ってもよいですか？' },
         { kind: 'error', text: MESSAGES.failed },
       ]);
+      // 続きが画像の添付なら用途を聞くので、質問を禁じる文は入れない
+      expect(UNMADE_NOTE).toBe('（AR はまだ書き出せていません）');
       const note = { type: 'text', text: UNMADE_NOTE };
       expect(failed.history.at(-1)).toEqual({ role: 'user', content: [note] });
       const refused = await runTurn(failed, { kind: 'text', text: '断られる文' }, d);
@@ -427,6 +429,22 @@ describe('runTurn', () => {
       expect(told).toContain('リンク無しで作ってもよいですか？');
       expect(told).not.toContain('断られる文');
       expect(result.publishedVersion).toBe(1);
+    });
+
+    it('書き出しに失敗した後の再送が断られたら、書いた文も会話から外す（R5）', async () => {
+      const broken = { ...config, layout: { type: 'ring', distance: 0 } };
+      const { deps: d, calls } = deps([
+        message([tool('toolu_2', 'set_ar_config', broken)], 'tool_use'),
+        message([text('お任せで作りました')]),
+        message([], 'refusal'),
+        message([text('はい')]),
+      ]);
+      const failed = await runTurn(started(), { kind: 'start' }, d);
+      const refused = await runTurn(failed, { kind: 'retry' }, d);
+      await runTurn(refused, { kind: 'text', text: '花火の AR' }, d);
+      const told = JSON.stringify(calls[3]?.messages);
+      expect(told).not.toContain(idea);
+      expect(told).toContain('花火の AR');
     });
 
     it('書き出した後に失敗して再送しても、書いた文から作るときの断り方と締めの文にする（R3）', async () => {
