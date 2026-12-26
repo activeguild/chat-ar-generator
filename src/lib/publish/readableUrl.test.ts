@@ -24,7 +24,7 @@ describe('readableUrl（R1・R2）', () => {
     'https://example.com/秋祭り/',
     'https://example.com/ar/',
     'https://example.com/カフェ/だがし屋/?店=渋谷#地図',
-    'https://example.com/スーパー・ヶ丘/佐々木/𠮷野家/いすゞ/',
+    'https://example.com/スーパー・ヶ丘/佐々木/吉野家/いすゞ/熙龠/亜腕/',
   ])('入れた文字のまま書く（%s）', (input) => {
     expect(readableUrl(published(input))).toBe(input);
   });
@@ -52,6 +52,9 @@ describe('readableUrl（R1・R2）', () => {
     ['右から左に書く文字', '%D9%85%D8%B1/2026/', '%D9%85%D8%B1/2026/'],
     ['漢字に見える部首', '%E2%BC%80/', '%E2%BC%80/'],
     ['似た字のある漢字', '%E5%B1%B1%EF%A8%91/%E3%80%87/', '%E5%B1%B1%EF%A8%91/%E3%80%87/'],
+    ['「高」に似た「髙」', '%E9%AB%99%E6%A9%8B/', '%E9%AB%99%E6%A9%8B/'],
+    ['「吉」に似た「𠮷」', '%F0%A0%AE%B7%E9%87%8E/', '%F0%A0%AE%B7%E9%87%8E/'],
+    ['「ゞ」に似た「ヾ」', '%E3%83%9F%E3%82%B9%E3%83%BE/', '%E3%83%9F%E3%82%B9%E3%83%BE/'],
     ['絵文字', '%F0%9F%8E%AA/', '%F0%9F%8E%AA/'],
   ])('かな・カタカナ・漢字だけを元に戻す（%s）', (_, path, expected) => {
     expect(readableUrl(`https://example.com/${path}`)).toBe(`https://example.com/${expected}`);

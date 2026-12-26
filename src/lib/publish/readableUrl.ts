@@ -1,10 +1,21 @@
 /** % の形で書いた、半角でない文字の続き */
 const ENCODED = /(?:%[89a-f][0-9a-f])+/gi;
+
+/** JIS の第 1・第 2 水準の漢字（EUC-JP の 16〜84 区）。「髙」「﨑」「𠮷」のような、よく似た別の字を含まない */
+function commonKanji(): string {
+  const bytes: number[] = [];
+  for (let row = 0xb0; row <= 0xf4; row += 1) {
+    for (let cell = 0xa1; cell <= 0xfe; cell += 1) bytes.push(row, cell);
+  }
+  // 字の割り当てが無い所は U+FFFD になる
+  return new TextDecoder('euc-jp').decode(Uint8Array.from(bytes)).replaceAll('\uFFFD', '');
+}
+
 /**
- * 元の文字で書く文字（ひらがな・全角のカタカナ・漢字と、「ー」「・」「々」「〆」「ゝ」「ゞ」「ヽ」「ヾ」）。
- * 全角の英数字・半角のカタカナ・分かれた濁点・見えない文字・似た字のある「〇」「﨑」などは、見たとおりに打っても別の URL になるので入れない
+ * 元の文字で書く文字。全角の英数字・半角のカタカナ・分かれた濁点・見えない文字・似た字のある「〇」「ヾ」などは、
+ * 見たとおりに打っても別の URL になるので入れない
  */
-const TYPEABLE = /^[ぁ-ゖゝゞァ-ヺ・ーヽヾ々〆\u3400-\u4DBF\u4E00-\u9FFF\u{20000}-\u{2A6DF}]+$/u;
+const TYPEABLE = new RegExp(`^[ぁ-ゖゝゞァ-ヺ・ー々〆${commonKanji()}]+$`, 'u');
 
 function decodeRun(encoded: string): string {
   const bytes = encoded.slice(1).split('%');
