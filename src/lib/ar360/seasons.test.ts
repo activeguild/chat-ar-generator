@@ -355,7 +355,10 @@ describe('画像トラッキング（editor-part-season-sets.md）', () => {
     expect(
       seasonOf({
         ...sakura,
-        features: { ...features, tap: { type: 'confetti' as const, colors: ['#000000', '#FFFFFF'] } },
+        features: {
+          ...features,
+          tap: { type: 'confetti' as const, colors: ['#000000', '#FFFFFF'] },
+        },
       }),
     ).toBeNull();
     // 季節で変わらない物を直しても外れない
