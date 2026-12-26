@@ -240,3 +240,4 @@
 | [publish-date-check.md](./publish-date-check.md) | 公開の前に、過ぎた日時と、日付に合わない曜日を自動で見つけて知らせる（360 度・画像トラッキング） | 確定 |
 | [ambient-balloon.md](./ambient-balloon.md) | 周囲の演出に、空へ昇る風船を足す（360 度・画像トラッキング） | 確定 |
 | [find-game-scratch-code.md](./find-game-scratch-code.md) | 見つけるゲームのクリアのカードのコードを、指でこすって出せるようにする（スクラッチ。360 度） | 確定 |
+| [wizard-mascot.md](./wizard-mascot.md) | カメレオンを魔法使いの姿にする（トップのロゴ・チャットのマスコット・タブのアイコン） | 確定 |
