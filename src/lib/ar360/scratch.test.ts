@@ -203,6 +203,22 @@ describe('startScratch（コードを隠す銀色の面。同）', () => {
     expect(context.lineTo).toHaveBeenLastCalledWith(130, 36);
   });
 
+  it('こすっている途中でカードが閉じても、全部こすったことにしない（決定 9）', () => {
+    const scratch = startScratch(resized);
+    scratch.fit();
+    point('pointerdown', 10, 10);
+    const strokes = context.stroke.mock.calls.length;
+    size = { width: 0, height: 0 };
+    observed?.();
+    point('pointermove', 90, 10);
+    expect(isCovered()).toBe(true);
+    // カードに戻った後、離し忘れた指の続きも引かない
+    size = { width: 260, height: 72 };
+    scratch.fit();
+    point('pointermove', 90, 10);
+    expect(context.stroke).toHaveBeenCalledTimes(strokes);
+  });
+
   it('こすっている途中で大きさが変わったら、新しい面に前の位置からの線を引かない（R8）', () => {
     startScratch(resized).fit();
     point('pointerdown', 10, 10);

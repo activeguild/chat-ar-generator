@@ -107,6 +107,11 @@ export function startScratch(resized) {
   function rubTo(e) {
     // カードは小さい所から広がって出るので、その途中は見えている大きさが違う
     const { left, top, width, height } = canvas.getBoundingClientRect();
+    // なぞっている途中でカードが閉じた。大きさ 0 で割ると、全部こすったことになる
+    if (width === 0 || height === 0) {
+      finger = null;
+      return;
+    }
     const x = ((e.clientX - left) * canvas.offsetWidth) / width;
     const y = ((e.clientY - top) * canvas.offsetHeight) / height;
     const from = finger ?? { x, y };
