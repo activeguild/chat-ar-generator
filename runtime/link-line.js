@@ -64,7 +64,9 @@ export function linkDots(a, b, flow = 0, grown = 1) {
   const start = (before * fit) / length;
   const end = 1 - (after * fit) / length;
   const wanted = Math.min(Math.ceil((FEWEST + 1) / (end - start)), Math.round(seen / TIGHT_STEP));
-  const count = Math.min(MAX_DOTS, Math.max(1, wanted, Math.round(seen / STEP)));
+  // 同じ方角に重なる 2 つでは seen がほぼ 0 になる。「歩いて近づく」で横から見えるので、点は残す
+  const least = Math.ceil(FEWEST / (end - start));
+  const count = Math.min(MAX_DOTS, Math.max(least, wanted, Math.round(seen / STEP)));
   const tip = Math.min(end, start + (end - start) * grown);
   const dots = [];
   for (let i = 0; i < count; i++) {

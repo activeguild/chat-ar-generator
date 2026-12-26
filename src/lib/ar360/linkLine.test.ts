@@ -216,7 +216,6 @@ describe('linkDots（R3・R4・R5）', () => {
     [30, 3, 8],
     [40, 12, 3],
     [72, 5, 5],
-    [0, 3, 8],
   ])(
     '距離が違う 2 つの間でも、点の白い縁がくっつかない（%d 度・%d m → %d m）',
     (turn, near, far) => {
@@ -224,7 +223,25 @@ describe('linkDots（R3・R4・R5）', () => {
       const looks = dots.map((p) => new THREE.Vector3(p.x, p.y, p.z));
       const gaps = looks.slice(1).map((p, i) => p.angleTo(looks[i] as typeof p));
       expect(Math.min(1, ...gaps)).toBeGreaterThan(0.024);
-      if (turn >= 30) expect(dots.length).toBeGreaterThanOrEqual(3);
+      expect(dots.length).toBeGreaterThanOrEqual(3);
+    },
+  );
+
+  it.each([
+    [0, 3, 8, 1],
+    [2, 3, 12, 1],
+    [0, 3, 8, 0.3],
+    [3, 3, 3, 3],
+  ])(
+    '同じ方角に重なる 2 つの間にも、詰まらない数の点が残る（%d 度・%d m → %d m・大きさ %d）',
+    (turn, near, far, size) => {
+      // 「歩いて近づく」で横へ回ると、間が見える
+      const counts = Array.from(
+        { length: 50 },
+        (_, i) => linkDots(spot(0, near, 0, size), spot(turn, far, 0, size), i / 50).length,
+      );
+      expect(Math.min(...counts)).toBeGreaterThanOrEqual(2);
+      expect(Math.max(...counts)).toBeLessThanOrEqual(5);
     },
   );
 
