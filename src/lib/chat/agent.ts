@@ -22,7 +22,7 @@ import {
   restoreBubble,
   restoreMessage,
 } from './edit';
-import { FINISH_CLOSING, IDEA_CLOSING, refuseQuestion, resolveAnswer } from './finish';
+import { closingText, refuseQuestion, resolveAnswer } from './finish';
 import { tellLayoutMove } from './layoutMove';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished, publishedChanges } from './published';
@@ -445,8 +445,7 @@ export async function runTurn(
   // 成功で終わる回だけ、書き出していれば最後の発言に印を付ける
   const succeed = () => {
     if (declined) {
-      const text = original.config === null ? IDEA_CLOSING : FINISH_CLOSING;
-      record.timeline.push({ kind: 'assistant', text });
+      record.timeline.push({ kind: 'assistant', text: closingText(record.timeline) });
     }
     record.timeline = withHiddenReply(
       record.timeline,
@@ -525,9 +524,7 @@ export async function runTurn(
           results.push({ type: 'tool_result', tool_use_id: block.id, is_error: true, content });
         const parsed = questionId === null ? parseQuestion(block.id, block.input) : null;
         const barred =
-          record.finishing && questionId === null
-            ? refuseQuestion(original.config, record, parsed)
-            : null;
+          record.finishing && questionId === null ? refuseQuestion(record, parsed) : null;
         if (barred !== null) {
           refuse(barred);
           declined = true;
@@ -569,7 +566,9 @@ export async function runTurn(
     if (results.length === 0) {
       const published = record.publishedVersion > publishedBefore;
       // 質問を断った回は、断る前の文を仕上がりの説明とは数えない。書き出しの誤りが残っていれば失敗にする
-      const unmade = declined && record.config === null;
+      // 書いた文から作りきる返答では、書き出せていないのに「作りました」という文で終わっても失敗にする
+      const unmade =
+        record.finishing === true && record.config === null && (declined || configFailed);
       const unfixed = unmade || (configFailed && (declined || (askedOnFailure && unexplained)));
       if (!unfixed && (declined || published || wrote)) {
         // 思考だけ・空白だけの返答は、会話に残すと次の依頼を API が受け付けない

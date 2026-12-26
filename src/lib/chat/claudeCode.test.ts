@@ -547,6 +547,70 @@ describe('runClaudeCodeTurn', () => {
       expect(result.publishedVersion).toBe(1);
     });
 
+    const published = { publishedVersion: 1, pendingQuestion: null, needsRetry: false };
+    const making: Parameters<typeof fakeSdk>[0] = async function* ({ callTool }) {
+      await callTool('ask_user', ask);
+      await callTool('set_ar_config', config);
+      yield* reply(init, text('できました'), success);
+    };
+
+    it('失敗の再送・断られた後の別の内容でも、質問せずに作りきる。作りきった後は質問する（R3・R5）', async () => {
+      const silent = fakeSdk(async function* ({ callTool }) {
+        await callTool('ask_user', ask);
+        yield* reply(init, success);
+      });
+      const failed = await runClaudeCodeTurn(started, { kind: 'start' }, deps(silent.sdk));
+      const refusing = fakeSdk(() =>
+        reply(init, { type: 'system', subtype: 'model_refusal_no_fallback' }, success),
+      );
+      const refused = await runClaudeCodeTurn(started, { kind: 'start' }, deps(refusing.sdk));
+      expect(refused.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.refusal });
+      const { sdk } = fakeSdk(making);
+      const made = await runClaudeCodeTurn(failed, { kind: 'retry' }, deps(sdk));
+      expect(made).toMatchObject(published);
+      const other: TurnInput = { kind: 'text', text: '花火の AR' };
+      expect(await runClaudeCodeTurn(refused, other, deps(sdk))).toMatchObject(published);
+      const asking = fakeSdk(async function* ({ callTool }) {
+        await callTool('ask_user', ask);
+        yield* reply(init, success);
+      });
+      const next = await runClaudeCodeTurn(made, other, deps(asking.sdk));
+      expect(next.pendingQuestion?.text).toBe('これでよいですか？');
+    });
+
+    it('書き出しに失敗したまま「作りました」と文で終わったら、失敗にする（R5）', async () => {
+      const { sdk } = fakeSdk(async function* ({ callTool }) {
+        await callTool('ask_user', ask);
+        await callTool('set_ar_config', { ...config, layout: { type: 'ring', distance: 0 } });
+        yield* reply(init, text('お任せで作りました'), success);
+      });
+      const failed = await runClaudeCodeTurn(started, { kind: 'start' }, deps(sdk));
+      expect(failed.needsRetry).toBe(true);
+    });
+
+    it('かざす画像のカードに文を送ると、出し直しは 1 度だけで、画像が無ければ質問せずに作りきる（R10）', async () => {
+      const target = { ...ask, allowText: false, image: true, purpose: 'target' };
+      const showing = fakeSdk(async function* ({ callTool }) {
+        await callTool('ask_user', target);
+        yield* reply(init, text('大丈夫です'), success);
+      });
+      const typed: TurnInput = { kind: 'text', text: 'スマホの写真でもいい？' };
+      const first = await runClaudeCodeTurn(
+        { ...started, uploads: [] },
+        { kind: 'start' },
+        deps(showing.sdk),
+      );
+      const again = await runClaudeCodeTurn(first, typed, deps(showing.sdk));
+      expect(again.pendingQuestion?.purpose).toBe('target');
+      expect((await runClaudeCodeTurn(again, typed, deps(showing.sdk))).pendingQuestion).toBeNull();
+      const { sdk } = fakeSdk(making);
+      const none: TurnInput = { kind: 'text', text: '画像はまだ無いです' };
+      const uploads = project().uploads;
+      expect(await runClaudeCodeTurn({ ...first, uploads }, none, deps(sdk))).toMatchObject(
+        published,
+      );
+    });
+
     it('画像を送った返答が届かずに失敗し、再送せずに文を送っても、届いた画像を伝える（R10）', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       const image = {
@@ -594,6 +658,15 @@ describe('runClaudeCodeTurn', () => {
       const result = await runClaudeCodeTurn(started, { kind: 'start' }, deps(sdk));
       expect(result.pendingQuestion?.parts).toHaveLength(4);
       expect(result.timeline.at(-1)?.kind).toBe('question');
+      const asking = fakeSdk(async function* ({ callTool }) {
+        await callTool('ask_user', ask);
+        yield* reply(init, success);
+      });
+      const parts = opening.questions.map((_, i) => ({ choices: [], text: i === 0 ? '宣伝' : '' }));
+      const questionId = result.pendingQuestion?.id ?? '';
+      const answer: TurnInput = { kind: 'answer', questionId, choices: [], text: '', parts };
+      const next = await runClaudeCodeTurn(result, answer, deps(asking.sdk));
+      expect(next.pendingQuestion?.text).toBe('これでよいですか？');
     });
   });
 

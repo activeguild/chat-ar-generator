@@ -26,7 +26,7 @@ export const NO_MORE_QUESTIONS =
  * 答える欄の無い質問の前置きだけが、会話の最後に残らないようにする。
  * 書き出したかは、失敗して再送した回では分からないので、文では触れない（書き出しの印は発言に付く）
  */
-export const FINISH_CLOSING =
+const FINISH_CLOSING =
   '残りの質問はここまでにしました。変えたいところがあれば、いつでも教えてください。';
 
 /** 作りたいものを書いて始めた返答（docs/specs/start-from-idea.md）の中で質問を出そうとしたときに、Claude に返す文 */
@@ -36,8 +36,11 @@ export const NO_QUESTIONS_FOR_IDEA =
 /** まだ何も聞いていないとき。出してよいカードも伝える */
 export const ONLY_QUESTIONS_FOR_IDEA = `${NO_QUESTIONS_FOR_IDEA}ただし、書き出す前に限り、次のどちらかのときだけ ask_user を呼べます。決めた画像にカメラをかざす AR を求められているとき、image: true・purpose: "target" でかざす画像を頼む。何を作りたいか読み取れないとき、questions に見出し「用途」「雰囲気」「オブジェクト」「機能」の 4 問をちょうどそろえて聞く。`;
 
+/** かざす画像のカードを出したが、まだ届いていないとき。出し直してよいことも伝える */
+export const TARGET_AGAIN_FOR_IDEA = `${NO_QUESTIONS_FOR_IDEA}ただし、ユーザーがかざす画像について質問しているなら、文で答えてから、image: true・purpose: "target" のカードだけは、もう 1 度だけ ask_user で出せます。`;
+
 /** 書いた文から作って質問を断った後、Claude が何も言わずに終わったときに、代わりに出す締めの文 */
-export const IDEA_CLOSING = 'お任せで作りました。変えたいところがあれば、いつでも教えてください。';
+const IDEA_CLOSING = 'お任せで作りました。変えたいところがあれば、いつでも教えてください。';
 
 /** かざす画像のカードを出せる回数 */
 const MAX_TARGET_CARDS = 2;
@@ -52,28 +55,35 @@ function isOpening({ parts = [] }: Question): boolean {
   );
 }
 
-/**
- * 質問させない返答で出そうとした質問（形が正しくなければ null）を断る文。出してよければ null。
- * before は返答の始まりの設定、now はいまの状態。「残りはお任せ」は書き出した後だけなので、無ければ書いた文から作っている
- */
+/** いまの返答が「残りはお任せで仕上げる」への返答か。再送でも変わらないように、最後の吹き出しで見る */
+function leavesRest(timeline: ProjectRecord['timeline']): boolean {
+  const last = timeline.findLast((t) => t.kind === 'user');
+  return last?.kind === 'user' && last.text.split('\n').at(-1) === FINISH_TEXT;
+}
+
+/** 質問を断った後、Claude が何も言わずに終わったときの締めの文 */
+export const closingText = (timeline: ProjectRecord['timeline']): string =>
+  leavesRest(timeline) ? FINISH_CLOSING : IDEA_CLOSING;
+
+/** 質問させない返答（残りはお任せ・書いた文から作る）で出そうとした質問（形が正しくなければ null）を断る文。出してよければ null */
 export function refuseQuestion(
-  before: ArConfig | null,
-  now: Pick<ProjectRecord, 'config' | 'timeline' | 'uploads'>,
+  { config, timeline, uploads }: Pick<ProjectRecord, 'config' | 'timeline' | 'uploads'>,
   question: Question | null,
 ): string | null {
-  if (before !== null) return NO_MORE_QUESTIONS;
-  if (now.config !== null) return NO_QUESTIONS_FOR_IDEA;
-  const cards = now.timeline.filter(
+  // 書いた文から作り始めた後の「残りはお任せ」は、いつも書き出した後
+  if (config !== null) return leavesRest(timeline) ? NO_MORE_QUESTIONS : NO_QUESTIONS_FOR_IDEA;
+  const target = question?.purpose === 'target';
+  const cards = timeline.filter(
     (t) => t.kind === 'question' && t.question.purpose === 'target',
   ).length;
-  if (cards > 0) {
-    // 画像の代わりに質問を書かれたときに出し直せるよう、届くまでにもう 1 度だけ通す（文を送るとカードは閉じる）
-    const arrived = now.uploads.some((image) => image.target !== undefined);
-    const again = question?.purpose === 'target' && !arrived && cards < MAX_TARGET_CARDS;
-    return again ? null : NO_QUESTIONS_FOR_IDEA;
+  if (cards === 0) {
+    const allowed = target || (question !== null && isOpening(question));
+    return allowed ? null : ONLY_QUESTIONS_FOR_IDEA;
   }
-  const allowed = question !== null && (question.purpose === 'target' || isOpening(question));
-  return allowed ? null : ONLY_QUESTIONS_FOR_IDEA;
+  // 画像の代わりに質問を書かれたときに出し直せるよう、届くまでにもう 1 度だけ通す（文を送るとカードは閉じる）
+  const arrived = uploads.some((image) => image.target !== undefined);
+  if (arrived || cards >= MAX_TARGET_CARDS) return NO_QUESTIONS_FOR_IDEA;
+  return target ? null : TARGET_AGAIN_FOR_IDEA;
 }
 
 /** 残りを任せられる質問か。用途と型が決まって 1 度書き出した後の、画像・動画・声のカードではない質問だけ */

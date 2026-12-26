@@ -27,7 +27,7 @@ import {
 } from './agent';
 import { assistantText, withHiddenReply } from './assistantText';
 import { editBubble, editMessage, restoreBubble, restoreMessage, unheardEdit } from './edit';
-import { FINISH_CLOSING, IDEA_CLOSING, refuseQuestion, resolveAnswer } from './finish';
+import { closingText, refuseQuestion, resolveAnswer } from './finish';
 import { tellLayoutMove } from './layoutMove';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished, publishedChanges } from './published';
@@ -228,8 +228,7 @@ export async function runClaudeCodeTurn(
   // 成功で終わる回だけ、書き出していれば最後の発言に印を付ける
   const succeed = () => {
     if (declined) {
-      const text = original.config === null ? IDEA_CLOSING : FINISH_CLOSING;
-      record.timeline.push({ kind: 'assistant', text });
+      record.timeline.push({ kind: 'assistant', text: closingText(record.timeline) });
     }
     record.timeline = withHiddenReply(
       record.timeline,
@@ -273,7 +272,7 @@ export async function runClaudeCodeTurn(
     async (args) => {
       if (asked) return error(ONE_QUESTION);
       const parsed = parseQuestion(randomUUID(), args);
-      const barred = record.finishing ? refuseQuestion(original.config, record, parsed) : null;
+      const barred = record.finishing ? refuseQuestion(record, parsed) : null;
       if (barred !== null) {
         declined = true;
         return error(barred);
@@ -441,7 +440,9 @@ export async function runClaudeCodeTurn(
   // 質問を断った回は、断る前の文を仕上がりの説明とは数えない。形の合わない書き出しは SDK が断り、ここには
   // 誤りが届かないので、何も書き出せていなければ失敗にする（再送は、答えと指示を丸ごと送り直す）
   const published = record.publishedVersion > publishedBefore;
-  const unfixed = configFailed && (declined || (askedOnFailure && unexplained));
+  // 書いた文から作りきる返答では、書き出せていないのに「作りました」という文で終わっても失敗にする
+  const unmade = record.finishing === true && record.config === null;
+  const unfixed = configFailed && (unmade || declined || (askedOnFailure && unexplained));
   if (!unfixed && (published || (wrote && !declined))) return succeed();
   // 文も質問も書き出しも無いまま終わった
   return failTurn(record, MESSAGES.failed);

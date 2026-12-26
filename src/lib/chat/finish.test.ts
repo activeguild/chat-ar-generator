@@ -3,6 +3,7 @@ import { exampleConfig } from '../ar360/examples';
 import type { Question } from '../projects/types';
 import {
   canFinish,
+  closingText,
   FINISH_NOTE,
   FINISH_TEXT,
   NO_MORE_QUESTIONS,
@@ -10,6 +11,7 @@ import {
   ONLY_QUESTIONS_FOR_IDEA,
   refuseQuestion,
   resolveAnswer,
+  TARGET_AGAIN_FOR_IDEA,
 } from './finish';
 
 const question: Question = {
@@ -241,15 +243,16 @@ describe('refuseQuestion', () => {
   const none = { config: null, timeline: [], uploads: [] };
 
   it('残りを任された返答では、どの質問も断る（chat-leave-rest.md の R5）', () => {
-    const made = { config, timeline: [], uploads: [] };
-    expect(refuseQuestion(config, made, question)).toBe(NO_MORE_QUESTIONS);
-    expect(refuseQuestion(config, made, opening)).toBe(NO_MORE_QUESTIONS);
-    expect(refuseQuestion(config, made, target)).toBe(NO_MORE_QUESTIONS);
+    const bubble = { kind: 'user' as const, text: `夜\n${FINISH_TEXT}` };
+    const made = { config, timeline: [bubble], uploads: [] };
+    expect(refuseQuestion(made, question)).toBe(NO_MORE_QUESTIONS);
+    expect(refuseQuestion(made, opening)).toBe(NO_MORE_QUESTIONS);
+    expect(refuseQuestion(made, target)).toBe(NO_MORE_QUESTIONS);
   });
 
   it('書いた文から作るときは、最初の 4 問のカードだけを、書き出す前に限って通す（start-from-idea.md の R3・R8）', () => {
-    expect(refuseQuestion(null, none, opening)).toBeNull();
-    expect(refuseQuestion(null, { ...none, config }, opening)).toBe(NO_QUESTIONS_FOR_IDEA);
+    expect(refuseQuestion(none, opening)).toBeNull();
+    expect(refuseQuestion({ ...none, config }, opening)).toBe(NO_QUESTIONS_FOR_IDEA);
     for (const other of [
       question,
       bundle,
@@ -257,30 +260,45 @@ describe('refuseQuestion', () => {
       card(['用途', '雰囲気', 'オブジェクト', '場所']),
       null,
     ]) {
-      expect(refuseQuestion(null, none, other)).toBe(ONLY_QUESTIONS_FOR_IDEA);
+      expect(refuseQuestion(none, other)).toBe(ONLY_QUESTIONS_FOR_IDEA);
     }
   });
 
   it('書いた文から作るときも、かざす画像のカードは、届くまでに出し直しを 1 度だけ含めて通す（start-from-idea.md の R10）', () => {
-    expect(refuseQuestion(null, none, target)).toBeNull();
+    expect(refuseQuestion(none, target)).toBeNull();
     const lp: Question = { ...target, purpose: 'lp' };
-    expect(refuseQuestion(null, none, lp)).toBe(ONLY_QUESTIONS_FOR_IDEA);
-    expect(refuseQuestion(null, { ...none, config }, target)).toBe(NO_QUESTIONS_FOR_IDEA);
+    expect(refuseQuestion(none, lp)).toBe(ONLY_QUESTIONS_FOR_IDEA);
+    expect(refuseQuestion({ ...none, config }, target)).toBe(NO_QUESTIONS_FOR_IDEA);
     const item = { kind: 'question' as const, question: target, answer: 'スマホの写真でもいい？' };
     const asked = { ...none, timeline: [item] };
     // 質問に答えた後の出し直しは 1 度だけ通す
-    expect(refuseQuestion(null, asked, target)).toBeNull();
+    expect(refuseQuestion(asked, target)).toBeNull();
+    // 形が違うだけのときも、出し直せることを伝える
     for (const next of [opening, question, null]) {
-      expect(refuseQuestion(null, asked, next)).toBe(NO_QUESTIONS_FOR_IDEA);
+      expect(refuseQuestion(asked, next)).toBe(TARGET_AGAIN_FOR_IDEA);
     }
+    expect(TARGET_AGAIN_FOR_IDEA).toContain('purpose: "target"');
     const again = { ...none, timeline: [item, item] };
-    expect(refuseQuestion(null, again, target)).toBe(NO_QUESTIONS_FOR_IDEA);
+    expect(refuseQuestion(again, target)).toBe(NO_QUESTIONS_FOR_IDEA);
     const image = { file: 'image-1.jpg', width: 1200, height: 1600, bytes: 1 };
-    expect(refuseQuestion(null, { ...asked, uploads: [image] }, target)).toBeNull();
+    expect(refuseQuestion({ ...asked, uploads: [image] }, target)).toBeNull();
     const arrived = { ...asked, uploads: [{ ...image, target: { features: 900 } }] };
-    expect(refuseQuestion(null, arrived, target)).toBe(NO_QUESTIONS_FOR_IDEA);
+    expect(refuseQuestion(arrived, target)).toBe(NO_QUESTIONS_FOR_IDEA);
     // 頼めるものが残っていないときは、頼んでよいとは伝えない
     expect(NO_QUESTIONS_FOR_IDEA).not.toContain('呼べる');
     expect(ONLY_QUESTIONS_FOR_IDEA).toContain('purpose: "target"');
+  });
+});
+
+describe('closingText', () => {
+  it('残りを任された返答と、書いた文から作った返答で、締めの文を分ける', () => {
+    const idea = { kind: 'user' as const, text: `作りたいもの: 花火。${FINISH_TEXT}` };
+    const made = 'お任せで作りました。変えたいところがあれば、いつでも教えてください。';
+    expect(closingText([idea])).toBe(made);
+    expect(closingText([])).toBe(made);
+    const left = { kind: 'user' as const, text: FINISH_TEXT };
+    expect(closingText([idea, left, { kind: 'error', text: '失敗' }])).toBe(
+      '残りの質問はここまでにしました。変えたいところがあれば、いつでも教えてください。',
+    );
   });
 });

@@ -402,6 +402,36 @@ describe('runTurn', () => {
       expect(result.publishedVersion).toBe(1);
     });
 
+    it('書き出しに失敗したまま「作りました」と文で終わったら、失敗にする（R5）', async () => {
+      const broken = { ...config, layout: { type: 'ring', distance: 0 } };
+      const { deps: d } = deps([
+        message([ask('toolu_1')], 'tool_use'),
+        message([tool('toolu_2', 'set_ar_config', broken)], 'tool_use'),
+        message([text('お任せで作りました')]),
+      ]);
+      const failed = await runTurn(started(), { kind: 'start' }, d);
+      expect(failed.needsRetry).toBe(true);
+      expect(failed.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
+    });
+
+    it('書き出した後に失敗して再送しても、書いた文から作るときの断り方と締めの文にする（R3）', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { deps: d, calls } = deps([
+        message([tool('toolu_1', 'set_ar_config', config)], 'tool_use'),
+        new Error('500'),
+        message([ask('toolu_2')], 'tool_use'),
+        message([]),
+      ]);
+      const failed = await runTurn(started(), { kind: 'start' }, d);
+      expect(failed).toMatchObject({ publishedVersion: 1, needsRetry: true });
+      const result = await runTurn(failed, { kind: 'retry' }, d);
+      expect(JSON.stringify(calls[3]?.messages)).toContain(NO_QUESTIONS_FOR_IDEA);
+      expect(result.timeline.at(-1)).toMatchObject({
+        kind: 'assistant',
+        text: 'お任せで作りました。変えたいところがあれば、いつでも教えてください。',
+      });
+    });
+
     it('書いた文が断られた後に内容を変えて送っても、質問せずに作りきる（R5）', async () => {
       const { deps: d } = deps([
         message([], 'refusal'),
@@ -424,7 +454,14 @@ describe('runTurn', () => {
       const asked = await runTurn(started(), { kind: 'start' }, d);
       expect(asked.pendingQuestion?.id).toBe('toolu_1');
       expect(asked.timeline.at(-1)?.kind).toBe('question');
-      const result = await runTurn(asked, { kind: 'text', text: 'お店の宣伝' }, d);
+      const answer: TurnInput = {
+        kind: 'answer',
+        questionId: 'toolu_1',
+        choices: [],
+        text: '',
+        parts: labels.map((_, i) => ({ choices: [], text: i === 0 ? 'お店の宣伝' : '' })),
+      };
+      const result = await runTurn(asked, answer, d);
       expect(result.pendingQuestion?.id).toBe('toolu_2');
     });
 
@@ -516,11 +553,14 @@ describe('runTurn', () => {
         const sent = { ...(await waiting()), uploads: [poster] };
         const failed = await runTurn(sent, upload, deps([new Error('500')]).deps);
         for (const next of [{ kind: 'retry' }, { kind: 'text', text: '青く' }] as const) {
-          const { deps: d } = deps([
+          const { deps: d, calls } = deps([
             message([ask('toolu_1')], 'tool_use'),
             message([text('はい')]),
           ]);
           expect((await runTurn(failed, next, d)).pendingQuestion).toBeNull();
+          // 届いた画像は 1 回だけ伝わる
+          const told = JSON.stringify(calls[0]?.messages);
+          expect(told.split('ファイル名 image-1.jpg')).toHaveLength(2);
         }
       });
 
