@@ -1,4 +1,4 @@
-// 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタン・蝶・ホタル・流れ星・バラの花びら・羽）。生成ページ（ar360.js）と 3D の編集画面（scene-editor.js）の両方で使う。
+// 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタン・蝶・ホタル・流れ星・バラの花びら・羽・風船）。生成ページ（ar360.js）と 3D の編集画面（scene-editor.js）の両方で使う。
 // 位置は体験する人が原点（高さ 0 が目の高さ）。粒は体験する人の周り（水平に INNER〜OUTER m）を満たし、
 // 群ごと体験する人に付いて動く（歩いて近づくで前後に動いても、周りから粒が無くならない）。
 // three.js は呼び出し側から受け取る（生成ページと編集画面で読み込み方が違うため）
@@ -29,6 +29,7 @@ const COUNTS = {
   shootingStars: { few: 20, normal: 40, many: 80 },
   rosePetals: { few: 90, normal: 180, many: 360 },
   feathers: { few: 70, normal: 140, many: 280 },
+  balloons: { few: 40, normal: 90, many: 160 },
 };
 
 // 種類ごとの動き。fall は落ちる速さ（m/秒。負なら昇る）、sway は横の揺れ（m）、spin は回る速さ（rad/秒）
@@ -48,10 +49,13 @@ const MOTION = {
   rosePetals: { fall: [0.35, 0.6], sway: 0.5, spin: 1.3 },
   // 羽は回さず、横の揺れに合わせて傾ける（回すと落ち葉に見える）
   feathers: { fall: [0.2, 0.35], sway: 0.8, spin: 0 },
+  balloons: { fall: [-0.6, -0.3], sway: 0.3, spin: 0 },
 };
 // 大きいので、東西と南北の揺れが重なって内側へ寄っても、体験する人から 2 m より近づかない所に置く
 const WIDE_SHEET_INNER = { rosePetals: 2.75, feathers: 3.2 };
 const FEATHER_ROCK = (35 * Math.PI) / 180;
+// 立体の粒（ランタン・風船）が、上下の端で大きさを変える高さ（m）
+const SOLID_FADE = 0.8;
 
 // 画面に正対する点で描く種類と、点の大きさ（m）。それ以外は向きのある板を回しながら動かす
 const POINT_SIZES = {
@@ -77,9 +81,12 @@ const TWINKLE_BY_ALPHA = ['stars'];
 
 // ランタンは大きいので、近すぎて景色とオブジェクトをふさがないよう、横に揺れても 3.5 m より近くに来ない所に置く
 const LANTERN_INNER = 4;
-const LANTERN_FADE = 0.8; // 上下の端で大きさを変える高さ（m）
 const LANTERN_DIM = 0.8; // 揺らぎのいちばん暗いときの明るさ
 const LANTERN_HALO = 0.95; // にじみの直径（m）
+
+// 風船も大きいので、横に揺れても 3 m より近くに来ない所に置く
+const BALLOON_INNER = 3.5;
+const SOLID_INNER = { lanterns: LANTERN_INNER, balloons: BALLOON_INNER };
 
 // 蝶は、大きな輪に小さな輪を重ねた道を飛ぶ。小さな輪の速さ（半径 × 速さの倍率）を大きな輪より遅くして、
 // 止まる・急に向きを変える所を作らない。輪の外側でも体験する人の 2 m より近くに来ない所に置く
@@ -481,6 +488,70 @@ function lanternGeometry(THREE) {
   return shape;
 }
 
+// 風船: ひもの下の端から、結び目・丸い風船の頂まで（半径, 高さ）。全体の高さ 1.1 m・幅 0.44 m
+const BALLOON_KNOT = -0.29;
+const BALLOON_STRING_END = -0.84;
+const BALLOON_STRING_RADIUS = 0.008;
+const BALLOON_STRING_STEPS = 6;
+const BALLOON_BODY = [
+  [0.035, -0.29],
+  [0.018, -0.26],
+  [0.06, -0.225],
+  [0.13, -0.15],
+  [0.19, -0.05],
+  [0.22, 0.05],
+  [0.21, 0.14],
+  [0.165, 0.21],
+  [0.09, 0.25],
+  [0, 0.26],
+];
+const BALLOON_SIDES = 16;
+
+function balloonGeometry(THREE) {
+  const profile = [];
+  for (let i = 0; i <= BALLOON_STRING_STEPS; i++) {
+    const y = BALLOON_STRING_END + ((BALLOON_KNOT - BALLOON_STRING_END) * i) / BALLOON_STRING_STEPS;
+    profile.push([BALLOON_STRING_RADIUS, y]);
+  }
+  const shape = new THREE.LatheGeometry(
+    [...profile, ...BALLOON_BODY].map(([r, y]) => new THREE.Vector2(r, y)),
+    BALLOON_SIDES,
+  );
+  // ひもだけをゆるく波打たせる。結び目の所では 0 にして、風船から離れないようにする
+  const at = shape.getAttribute('position');
+  const normal = shape.getAttribute('normal');
+  for (let i = 0; i < at.count; i++) {
+    const down = (BALLOON_KNOT - at.getY(i)) / (BALLOON_KNOT - BALLOON_STRING_END);
+    if (down <= 0) continue;
+    at.setX(i, at.getX(i) + 0.03 * Math.sin(down * Math.PI * 2));
+    at.setZ(i, at.getZ(i) + 0.03 * down * Math.sin(down * Math.PI * 3));
+    // 細いひもに照りが付くと、白い点がちらつく。照りの付かない下向きの面にする
+    normal.setXYZ(i, 0, -1, 0);
+  }
+  return shape;
+}
+
+/**
+ * 風船の材質。光の向きは見る人から決める（左上が明るく、縁が暗い。左上に小さな照り）。
+ * 白い背景でも白い風船の輪郭が分かるように、明るい左上の縁も少し暗くする。
+ * 場面のライトを使うと、360 度・編集画面・画像トラッキングで明るさが変わり、選んだ色に見えなくなる
+ */
+function balloonMaterial(THREE) {
+  const material = new THREE.MeshMatcapMaterial();
+  // uv は、見る人から見た面の向き（0.5 が正面、左上が uv の左上）
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      'vec3 outgoingLight = diffuseColor.rgb * matcapColor.rgb;',
+      `vec2 facingUv = ( uv - 0.5 ) * 2.0;
+      float lit = 1.0 - 0.42 * smoothstep( 0.35, 1.45, distance( facingUv, vec2( - 0.3, 0.4 ) ) );
+      lit *= 1.0 - 0.16 * smoothstep( 0.78, 0.98, length( facingUv ) );
+      float shine = 0.75 * ( 1.0 - smoothstep( 0.1, 0.24, distance( facingUv * vec2( 1.25, 1.0 ), vec2( - 0.5, 0.5 ) ) ) );
+      vec3 outgoingLight = mix( diffuseColor.rgb * lit, vec3( 1.0 ), shine );`,
+    );
+  };
+  return material;
+}
+
 /** 右の羽（上から見て +X が右・-Z が頭）。前の羽・後ろの羽・体の右半分。明るさは頂点の色で付け、粒ごとの色が掛かる */
 function wingGeometry(THREE) {
   const position = [];
@@ -844,7 +915,7 @@ export function createAmbient(THREE, ambient, { reduceMotion = false, place = 's
   const { type } = ambient;
   const count = COUNTS[type][ambient.amount] ?? COUNTS[type].normal;
   const motion = MOTION[type];
-  const inner = type === 'lanterns' ? LANTERN_INNER : (WIDE_SHEET_INNER[type] ?? INNER);
+  const inner = SOLID_INNER[type] ?? WIDE_SHEET_INNER[type] ?? INNER;
   // 色は粒ごとに順に割り当てる（3 色ならおよそ 3 分の 1 ずつ）
   const palette = ambient.colors.map((hex) => new THREE.Color(hex));
   if (type === 'butterflies') return createButterflies(THREE, palette, count, reduceMotion);
@@ -867,7 +938,7 @@ export function createAmbient(THREE, ambient, { reduceMotion = false, place = 's
   // 一度置いたか。経過時間では見分けない（最初のフレームは 0 秒しか進まないことがある）
   let placed = false;
 
-  // 上下の端を越えた粒を反対側から出し直す（きらめきは上にも下にも漂い、シャボン玉・ハート・音符・ランタンは昇る）
+  // 上下の端を越えた粒を反対側から出し直す（きらめきは上にも下にも漂い、シャボン玉・ハート・音符・ランタン・風船は昇る）
   function wrap(i) {
     const j = i * 3;
     if (home[j + 1] >= BOTTOM && home[j + 1] <= TOP) return;
@@ -875,6 +946,27 @@ export function createAmbient(THREE, ambient, { reduceMotion = false, place = 's
     home[j] = spot.x;
     home[j + 1] = home[j + 1] < BOTTOM ? TOP : BOTTOM;
     home[j + 2] = spot.z;
+  }
+
+  // 立体の粒（ランタン・風船）を passed 秒ぶん昇らせて、dummy をその姿勢に置く（頭は lean の上の向き）。端での大きさ（0〜1）を返す
+  function floatUp(i, passed, lean, dummy) {
+    const j = i * 3;
+    home[j + 1] -= fall[i] * passed;
+    wrap(i);
+    const y = home[j + 1];
+    // 上下の端では小さくして、急に出たり消えたりしないようにする
+    const grown = Math.max(0, Math.min(1, (y - BOTTOM) / SOLID_FADE, (TOP - y) / SOLID_FADE));
+    const swing = Math.sin(time * 0.6 + phase[i]);
+    dummy.position.set(
+      home[j] + swing * motion.sway,
+      y,
+      home[j + 2] + Math.cos(time * 0.45 + phase[i]) * motion.sway,
+    );
+    dummy.rotation.set(0, phase[i], swing * 0.08);
+    dummy.quaternion.premultiply(lean);
+    dummy.scale.setScalar(grown);
+    dummy.updateMatrix();
+    return grown;
   }
 
   const group = new THREE.Group();
@@ -1005,25 +1097,7 @@ export function createAmbient(THREE, ambient, { reduceMotion = false, place = 's
         time += passed;
         if (facing) lean.copy(facing);
         for (let i = 0; i < count; i++) {
-          const j = i * 3;
-          home[j + 1] -= fall[i] * passed;
-          wrap(i);
-          const y = home[j + 1];
-          // 上下の端では小さくして、急に出たり消えたりしないようにする
-          const grown = Math.max(
-            0,
-            Math.min(1, (y - BOTTOM) / LANTERN_FADE, (TOP - y) / LANTERN_FADE),
-          );
-          const swing = Math.sin(time * 0.6 + phase[i]);
-          dummy.position.set(
-            home[j] + swing * motion.sway,
-            y,
-            home[j + 2] + Math.cos(time * 0.45 + phase[i]) * motion.sway,
-          );
-          dummy.rotation.set(0, phase[i], swing * 0.08);
-          dummy.quaternion.premultiply(lean);
-          dummy.scale.setScalar(grown);
-          dummy.updateMatrix();
+          const grown = floatUp(i, passed, lean, dummy);
           body.setMatrixAt(i, dummy.matrix);
           // 揺らぎは 1 往復 3〜5 秒。光の刺激にならないよう、速く・強くしない
           const speed = (Math.PI * 2) / (3 + (phase[i] % 2));
@@ -1031,7 +1105,7 @@ export function createAmbient(THREE, ambient, { reduceMotion = false, place = 's
             LANTERN_DIM + (1 - LANTERN_DIM) * (0.5 + 0.5 * Math.sin(time * speed + phase[i]));
           color.copy(palette[i % palette.length]).multiplyScalar(light);
           body.setColorAt(i, color);
-          dummy.position.toArray(pos, j);
+          dummy.position.toArray(pos, i * 3);
           // にじみは大きさを粒ごとに変えられないので、端では透かして消す。色を暗くすると、
           // カメラの映像に重ねる透明なキャンバスでは、不透明度だけが残って黒ずんだ丸に見える
           col[i * 4 + 3] = grown * light;
@@ -1048,6 +1122,41 @@ export function createAmbient(THREE, ambient, { reduceMotion = false, place = 's
         geo.dispose();
         haloMaterial.dispose();
         texture.dispose();
+      },
+    };
+  }
+
+  if (type === 'balloons') {
+    const shape = balloonGeometry(THREE);
+    const material = balloonMaterial(THREE);
+    const mesh = new THREE.InstancedMesh(shape, material, count);
+    mesh.frustumCulled = false;
+    for (let i = 0; i < count; i++) mesh.setColorAt(i, palette[i % palette.length]);
+    group.add(mesh);
+    const dummy = new THREE.Object3D();
+    const lean = new THREE.Quaternion();
+
+    return {
+      object: group,
+      update(dt, center, facing) {
+        if (center) group.position.copy(center);
+        // 見る人の向きは変わるので、動かさない設定でも合わせ続ける
+        const still = reduceMotion && placed;
+        if (still && !facing) return;
+        const passed = still ? 0 : dt;
+        placed = true;
+        time += passed;
+        if (facing) lean.copy(facing);
+        for (let i = 0; i < count; i++) {
+          floatUp(i, passed, lean, dummy);
+          mesh.setMatrixAt(i, dummy.matrix);
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+      },
+      dispose() {
+        shape.dispose();
+        material.dispose();
+        mesh.dispose();
       },
     };
   }

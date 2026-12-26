@@ -22,6 +22,7 @@ export const AMBIENT_DEFAULT_COLORS: Record<AmbientType, string[]> = {
   shootingStars: ['#FFFFFF', '#BFE3FF', '#FFE9B0'],
   rosePetals: ['#C8193C', '#E8607F', '#F9C6D0'],
   feathers: ['#FFFFFF', '#F6EEDF', '#DCE9F7'],
+  balloons: ['#E8384F', '#FFC93C', '#2F6FED'],
 };
 
 /** 花火の色を「色を選ぶ」にしたときの始めの色（紅白。docs/specs/firework-colors.md の決定 5） */

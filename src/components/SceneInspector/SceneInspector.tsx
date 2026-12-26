@@ -152,6 +152,7 @@ const AMBIENTS = [
   ambientSample('shootingStars', '流れ星'),
   ambientSample('rosePetals', 'バラの花びら'),
   ambientSample('feathers', '羽'),
+  ambientSample('balloons', '風船'),
 ] as const;
 
 const PHOTO_FRAME_NAMES: Record<(typeof PHOTO_FRAMES)[number], string> = {
