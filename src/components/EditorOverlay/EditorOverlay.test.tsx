@@ -884,7 +884,7 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
 
   it('見つけたときの光の見本は、続けて押しても 1 回ずつ戻り、いまの光では増えない。開いたかどうかは移っても続く（editor-found-light-picker.md の R4・R6）', async () => {
     stubMatchMedia(true);
-    const config = { ...itConfig, parts: [], ui: { sound: 'none' } } as const;
+    const config: Props['config'] = { ...itConfig, parts: [], ui: { sound: 'none' } };
     const { unmount } = setup({ target: 'scene', config });
     const field = () => screen.getByLabelText('見つけたときの光');
     const list = () => screen.queryByRole('list', { name: '見つけたときの光の見本' });
