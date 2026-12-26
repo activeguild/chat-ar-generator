@@ -9,6 +9,7 @@ import { PublishPanel } from './PublishPanel';
 vi.mock('../../lib/api/projects', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/api/projects')>()),
   downloadZip: vi.fn(),
+  fetchDateMarks: vi.fn(async () => ({ version: 0, marks: [] })),
 }));
 
 const picture = { kind: 'scene', file: 'scene-beach-day.jpg' } as const;

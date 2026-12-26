@@ -29,6 +29,7 @@ import {
 
 vi.mock('../../lib/api/projects', async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  fetchDateMarks: vi.fn(async () => ({ version: 0, marks: [] })),
   fetchProject: vi.fn(),
   fetchShare: vi.fn(),
   sendMessage: vi.fn(),

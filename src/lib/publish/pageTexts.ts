@@ -31,7 +31,7 @@ const PLACEHOLDERS = [
 ];
 
 /** 全角・半角と、続いた空白をそろえる（改行は残す） */
-const evened = (text: string) => text.normalize('NFKC').replace(/[ \t]+/g, ' ');
+export const evened = (text: string) => text.normalize('NFKC').replace(/[ \t]+/g, ' ');
 
 /** initial は、編集画面で部品・行・説明を足したときに、その欄に入る文（省くと、そのまま使える文か、空） */
 export const isPlaceholder = (text: string, initial?: string): boolean =>
@@ -48,6 +48,10 @@ const entry = (name: string, ...parts: Part[]): PageText => ({
     .join('\n'),
   placeholder: parts.some((part) => isPlaceholder(...part)),
 });
+
+/** 日付を確かめる側（dateChecks.ts）が、どの文かを見分ける名前 */
+export const COUNTDOWN_AT_NAME = 'カウントダウンの日時';
+export const OVERVIEW_NAME = '開催概要: ';
 
 const WEEKDAYS = '日月火水木金土';
 
@@ -83,7 +87,7 @@ function blockTexts(block: LpBlock): PageText[] {
       ]);
     case 'overview':
       return block.rows.map(({ label, value }) => {
-        const row = entry(`開催概要: ${label}`, [value, '内容']);
+        const row = entry(`${OVERVIEW_NAME}${label}`, [value, '内容']);
         return { ...row, placeholder: row.placeholder || isPlaceholder(label, '項目') };
       });
     case 'steps':
@@ -96,7 +100,7 @@ function blockTexts(block: LpBlock): PageText[] {
     case 'countdown':
       return [
         entry('カウントダウン', [block.label]),
-        entry('カウントダウンの日時', [dateWithWeekday(block.at)]),
+        entry(COUNTDOWN_AT_NAME, [dateWithWeekday(block.at)]),
         entry('過ぎた後の文', [block.done]),
       ];
     case 'callout':

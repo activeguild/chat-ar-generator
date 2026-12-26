@@ -28,7 +28,9 @@ export function PublishPanel({ projectId, version, poster, config, updating }: P
   const { downloading, downloadError, download } = useZipDownload();
   return (
     <>
-      {config !== null && <PageTexts config={config} updating={updating} />}
+      {config !== null && (
+        <PageTexts projectId={projectId} version={version} config={config} updating={updating} />
+      )}
       <div className={styles.download}>
         <Button
           className={styles.button}

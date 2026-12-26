@@ -3,6 +3,7 @@ import { makePanoramaPreview } from '../images/panoramaPreview';
 import { readImageColors } from '../images/readImageColors';
 import type {
   CreateRequest,
+  DateMarksResponse,
   EditRequestBody,
   ImageResponse,
   MediaResponse,
@@ -259,6 +260,10 @@ export async function fetchShare(id: string, signal?: AbortSignal): Promise<Shar
   );
   return body.share;
 }
+
+/** 書き出した文の、過ぎた日時・日付に合わない曜日（docs/specs/publish-date-check.md） */
+export const fetchDateMarks = (id: string, signal?: AbortSignal): Promise<DateMarksResponse> =>
+  request<DateMarksResponse>(`/api/projects/${id}/dates`, {}, REQUEST_TIMEOUT_MS, signal);
 
 /**
  * 書き出した AR ページの ZIP。card を渡すと、リンクを送ったときのカードを付けた ZIP になる。

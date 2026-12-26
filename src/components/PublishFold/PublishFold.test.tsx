@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Printer } from 'lucide-react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { iconOf } from '../../../test/iconOf';
 import { PublishFold } from './PublishFold';
 
@@ -31,5 +32,26 @@ describe('PublishFold', () => {
     );
     expect(screen.getByText('確かめる所 2')).toHaveClass('badge');
     expect(screen.getByText('文を確かめる')).toContainElement(screen.getByText('確かめる所 2'));
+  });
+
+  it('開くたびに知らせ、閉じたときは知らせない', async () => {
+    const onOpen = vi.fn();
+    const toggled = vi.fn();
+    render(
+      <PublishFold icon={Printer} title="文を確かめる" onOpen={onOpen}>
+        <p>中身</p>
+      </PublishFold>,
+    );
+    const summary = screen.getByText('文を確かめる');
+    summary.closest('details')?.addEventListener('toggle', toggled);
+    expect(onOpen).not.toHaveBeenCalled();
+    await userEvent.click(summary);
+    await waitFor(() => expect(toggled).toHaveBeenCalledTimes(1));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    await userEvent.click(summary);
+    await waitFor(() => expect(toggled).toHaveBeenCalledTimes(2));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    await userEvent.click(summary);
+    await waitFor(() => expect(onOpen).toHaveBeenCalledTimes(2));
   });
 });
