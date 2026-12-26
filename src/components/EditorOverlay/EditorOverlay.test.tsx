@@ -2361,14 +2361,15 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
         const row = screen.getByRole('button', { name: '2. い' });
         touch(row);
         row.focus();
-        const waits = vi.fn();
-        (frame().contentWindow as Window).addEventListener('nudge', waits);
+        const held: boolean[] = [];
+        (frame().contentWindow as Window).addEventListener('nudge', (e) =>
+          held.push((e as CustomEvent<boolean>).detail),
+        );
         const send = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
         press(row, RIGHT);
-        expect(waits).not.toHaveBeenCalled();
         press(row, { ...RIGHT, repeat: true });
         press(row, { ...RIGHT, repeat: true });
-        expect(waits).toHaveBeenCalledTimes(2);
+        expect(held).toEqual([false, true, true]);
         expect(place()).toEqual({ x: 0.1, y: 0, z: -5 });
         const orders = send.mock.calls.map(([data]) => data);
         expect(orders).toEqual([{ source: 'editor-overlay', settled: true }]);

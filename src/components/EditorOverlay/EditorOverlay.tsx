@@ -295,8 +295,8 @@ export function EditorOverlay({
         line({ settled: true });
       }
     }
-    // 描画より先に message を受け取れるよう、3D ビューに描くのを待たせる
-    if (to !== null && event.repeat) view?.page.dispatchEvent(new Event('nudge'));
+    // 押し続けた分は、描画より先に message を受け取れるよう、3D ビューに描くのを待たせる
+    if (to !== null) view?.page.dispatchEvent(new CustomEvent('nudge', { detail: event.repeat }));
     if (type === null || event.repeat) return;
     // 押した物は選ばれていないので、選んだままの別の物を消さない
     if (type === 'remove' && touched.current === 'waiting') return;

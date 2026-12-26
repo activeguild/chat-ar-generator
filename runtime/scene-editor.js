@@ -451,12 +451,11 @@ let skipped = null;
 // 届いた state をまだ描いていない。次のキーが先に来ても、必ず 1 コマ描いてから待つ
 let undrawn = false;
 const MAX_SKIPPED = 10;
-// チャット画面が、押し続けた矢印キーを受けるたびに起こす（左の一覧で押したキーは、このページには届かない）
-window.addEventListener('nudge', () => {
-  if (!undrawn) skipped ??= 0;
-});
-window.addEventListener('keyup', () => {
-  skipped = null;
+// チャット画面が矢印キーを受けるたびに起こす（左の一覧で押したキーは、このページには届かない）。
+// detail は、押し続けた分なら true。押し直したら、範囲の端で待つのをやめていても、また待てるようにする
+window.addEventListener('nudge', ({ detail: held }) => {
+  if (!held) skipped = null;
+  else if (!undrawn) skipped ??= 0;
 });
 
 window.addEventListener('message', (event) => {
@@ -514,7 +513,7 @@ function tellFacing() {
 let last = performance.now();
 renderer.setAnimationLoop(() => {
   undrawn = false;
-  // 上限まで待っても届かなければ（範囲の端で動かないなど）、届くかキーを離すまで、もう待たない
+  // 上限まで待っても届かなければ（範囲の端で動かないなど）、届くかキーを押し直すまで、もう待たない
   if (skipped !== null && skipped < MAX_SKIPPED) {
     skipped += 1;
     return;
