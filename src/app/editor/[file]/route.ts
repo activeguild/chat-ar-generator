@@ -38,6 +38,7 @@ const FILES: Record<string, string[]> = {
   'photo-timer.js': ['runtime', 'photo-timer.js'],
   'pick-up.js': ['runtime', 'pick-up.js'],
   'scenery-tour.js': ['runtime', 'scenery-tour.js'],
+  'scratch.js': ['runtime', 'scratch.js'],
   'ambient-sound.js': ['runtime', 'ambient-sound.js'],
   'auto-look.js': ['runtime', 'auto-look.js'],
   'frame-pace.js': ['runtime', 'frame-pace.js'],

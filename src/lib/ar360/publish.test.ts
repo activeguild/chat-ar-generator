@@ -52,6 +52,7 @@ const RUNTIME = [
   'part-info.js',
   'pick-up.js',
   'scenery-tour.js',
+  'scratch.js',
   'ambient-sound.js',
   'auto-look.js',
   'frame-pace.js',
@@ -109,6 +110,7 @@ beforeEach(async () => {
   await writeFile(join(sources.runtimeDir, 'part-info.js'), 'part-info');
   await writeFile(join(sources.runtimeDir, 'pick-up.js'), 'pick-up');
   await writeFile(join(sources.runtimeDir, 'scenery-tour.js'), 'scenery-tour');
+  await writeFile(join(sources.runtimeDir, 'scratch.js'), 'scratch');
   await writeFile(join(sources.runtimeDir, 'ambient-sound.js'), 'ambient-sound');
   await writeFile(join(sources.runtimeDir, 'auto-look.js'), 'auto-look');
   await writeFile(join(sources.runtimeDir, 'link-line.js'), 'link-line');
@@ -236,6 +238,7 @@ describe('publishAr360', () => {
       'scene-magic-forest-preview.jpg',
       'scene-magic-forest.jpg',
       'scenery-tour.js',
+      'scratch.js',
       'shapes.js',
       'share-url.js',
       'spark-points.js',

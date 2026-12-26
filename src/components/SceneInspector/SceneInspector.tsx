@@ -965,6 +965,16 @@ function CompletionFields({
             errors={errorsFor(errors, 'features.completion.code')}
             onChange={(code) => onChange({ ...completion, code })}
           />
+          <CheckField
+            label="コードをこすって出す"
+            checked={completion.codeScratch === true}
+            onChange={(codeScratch) => onChange({ ...completion, codeScratch })}
+          />
+          <p className={styles.note}>
+            {(completion.code ?? '').trim() === ''
+              ? 'コードを書くと使えます'
+              : '銀色の面を指でこすると出ます'}
+          </p>
           {errorsFor(errors, 'features.completion', true).map((e) => (
             <p key={e} className={styles.error}>
               {e}
