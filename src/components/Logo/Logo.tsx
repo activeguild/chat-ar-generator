@@ -17,7 +17,7 @@ export function Logo() {
       src="/logo.png"
       alt={NAME}
       width={460}
-      height={162}
+      height={187}
       loading="eager"
       onError={() => setFailed(true)}
     />

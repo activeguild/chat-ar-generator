@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { fireEvent, render } from '@testing-library/react';
+import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import { Mascot } from './Mascot';
 
@@ -17,6 +19,30 @@ describe('Mascot', () => {
     expect(img).toHaveAttribute('data-expression', expression);
     expect(img.className).toBe('mascot');
   });
+
+  it.each(['normal', 'thinking', 'wink'])(
+    '表情 %s の画像は、丸で切れない正方形で、背景が透過している',
+    (expression) => {
+      const { width, height, data } = PNG.sync.read(
+        readFileSync(`public/mascot/${expression}.png`),
+      );
+      expect(width).toBe(height);
+      const radius = width / 2;
+      let outside = 0;
+      let inside = 0;
+      for (let i = 0; i < width * height; i++) {
+        if (data.readUInt8(i * 4 + 3) < 128) continue;
+        const distance = Math.hypot(
+          (i % width) + 0.5 - radius,
+          Math.floor(i / width) + 0.5 - radius,
+        );
+        if (distance > radius) outside++;
+        else inside++;
+      }
+      expect(outside).toBe(0);
+      expect(inside).toBeGreaterThan(0);
+    },
+  );
 
   it('呼び出し側のクラスを足せる', () => {
     const { container } = render(<Mascot expression="normal" className="extra" />);
