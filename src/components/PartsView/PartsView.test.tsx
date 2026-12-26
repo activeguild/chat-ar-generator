@@ -162,6 +162,18 @@ describe('PartsView', () => {
     expect(latest).toBe(before);
   });
 
+  it('遠さを自分で決めていない視点（distance が null）も、組み直したページへ引き継ぐ', () => {
+    render(<Harness />);
+    post(from({ type: 'orbit', azimuth: 1, elevation: 0.5, distance: null }));
+    act(() => changeOutside({ ...latest, title: '別' }));
+    expect(page().editor.orbit).toEqual({ azimuth: 1, elevation: 0.5, distance: null });
+    // 遠さの形が違うものは受け取らない
+    post(from({ type: 'orbit', azimuth: 2, elevation: 0.5, distance: 'x' }));
+    post(from({ type: 'orbit', azimuth: 2, elevation: 0.5 }));
+    act(() => changeOutside({ ...latest, title: 'さらに別' }));
+    expect(page().editor.orbit).toEqual({ azimuth: 1, elevation: 0.5, distance: null });
+  });
+
   it('形の違うメッセージ・別の窓・別のオリジンからのメッセージは無視する', () => {
     render(<Harness />);
     const before = latest;
