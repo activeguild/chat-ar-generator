@@ -145,7 +145,7 @@ function readWritten(text: string): Written[] {
         weekday !== undefined ||
         (date <= 31 && (MARK_END.test(gap) ? ONLY_DAY_END : UNTIL).test(text.slice(end)));
       if (!dayLike && !exists(year ?? COMMON_YEAR, month, date)) continue;
-      all.push({ ...at, joined: true, year, month, date });
+      all.push({ ...at, joined: true, loose: before.loose, year, month, date });
       continue;
     }
     const year = yearOf(g);
@@ -295,9 +295,11 @@ export function dateNotes(source: string, now: number, years: number[] = []): st
       const near = dated ? nearToday(written, today) : [];
       const others = [...onPage, ...near];
       if (weekday !== undefined && others.some((other) => fits(other, written))) return [];
-      // うるう年の「2月29日」。期間の終わりは、始まりの年から決まる
-      const soon = !written.ranged && near.some((other) => other <= today + YEAR_DAYS);
-      if (day === undefined && (onPage.length > 0 || soon)) return [];
+      // うるう年の「2月29日」。始まりに年が書いてある期間の終わりは、その年から決まる
+      const start = all[i - 1];
+      const settled = written.ranged && start?.year !== null && start?.loose === false;
+      const exist = onPage.length > 0 || near.some((other) => other <= today + YEAR_DAYS);
+      if (day === undefined && !settled && exist) return [];
     }
     if (day === undefined) {
       return [`${year === null ? '' : `${year}年`}${month}月${date}日という日付はありません`];
