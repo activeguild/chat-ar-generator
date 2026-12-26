@@ -2311,7 +2311,7 @@ export function startAr360(THREE, config) {
     doneOpenedAt = performance.now();
     fitDoneCard();
     // 収めると列の幅が変わることがあるので、その後に敷く
-    scratch.fit();
+    scratch.lay();
     // 利用者がこのページを操作していない（チャット画面のプレビューの iframe など）ときはフォーカスを奪わない（決定 178）
     if (document.hasFocus()) {
       focusBeforeDone =

@@ -103,7 +103,7 @@ describe('startScratch（コードを隠す銀色の面。同）', () => {
   it('面の無いカードでは何もしない（R1）', () => {
     document.body.innerHTML = '';
     const scratch = startScratch(resized);
-    scratch.fit();
+    scratch.lay();
     scratch.cover();
     expect(resized).not.toHaveBeenCalled();
   });
@@ -113,10 +113,10 @@ describe('startScratch（コードを隠す銀色の面。同）', () => {
     expect(isCovered()).toBe(true);
     // 閉じている間は大きさが無いので、まだ描かない
     size = { width: 0, height: 0 };
-    scratch.fit();
+    scratch.lay();
     expect(context.fillRect).not.toHaveBeenCalled();
     size = { width: 260, height: 72 };
-    scratch.fit();
+    scratch.lay();
     const canvas = $('doneCover') as HTMLCanvasElement;
     expect([canvas.width, canvas.height]).toEqual([520, 144]);
     expect(context.setTransform).toHaveBeenLastCalledWith(2, 0, 0, 2, 0, 0);
@@ -127,14 +127,14 @@ describe('startScratch（コードを隠す銀色の面。同）', () => {
 
   it('狭い枠では、文が 1 行に収まる大きさにする（R2）', () => {
     size = { width: 184, height: 96 };
-    startScratch(resized).fit();
+    startScratch(resized).lay();
     const px = Number(/([\d.]+)px/.exec(context.font)?.[1]);
     expect(px * 13).toBeLessThanOrEqual(184 - 24);
     expect(px).toBeGreaterThanOrEqual(12);
   });
 
   it('なぞった所だけを消し、半分に届くまでは残す（R3・R4）', () => {
-    startScratch(resized).fit();
+    startScratch(resized).lay();
     const down = point('pointerdown', 10, 36);
     // 文字を選ぶ動きを始めさせない
     expect(down.defaultPrevented).toBe(true);
@@ -154,7 +154,7 @@ describe('startScratch（コードを隠す銀色の面。同）', () => {
   });
 
   it('動かさずに押しただけでも、数えた分は見た目も消える（R3）', () => {
-    startScratch(resized).fit();
+    startScratch(resized).lay();
     point('pointerdown', 40, 36);
     // 長さ 0 の線は、canvas に何も描かれない
     const [from] = context.moveTo.mock.lastCall as unknown as [number];
@@ -164,7 +164,7 @@ describe('startScratch（コードを隠す銀色の面。同）', () => {
   });
 
   it('半分以上こすると残りも消え、カードを収め直す。その後はなぞっても何もしない（R4）', () => {
-    startScratch(resized).fit();
+    startScratch(resized).lay();
     swipe(20);
     expect(isCovered()).toBe(true);
     swipe(52);
@@ -177,7 +177,7 @@ describe('startScratch（コードを隠す銀色の面。同）', () => {
   });
 
   it('2 本目の指・右ボタンでは消えず、途中で取り消されたら続きを消さない（R3）', () => {
-    startScratch(resized).fit();
+    startScratch(resized).lay();
     point('pointerdown', 10, 10, { isPrimary: false, pointerId: 2 });
     point('pointerdown', 10, 10, { button: 2 });
     point('pointermove', 90, 10);
@@ -191,7 +191,7 @@ describe('startScratch（コードを隠す銀色の面。同）', () => {
   });
 
   it('こすっている途中に 2 本目の指が触れて離れても、1 本目の続きが消える（R3）', () => {
-    startScratch(resized).fit();
+    startScratch(resized).lay();
     point('pointerdown', 10, 10);
     for (const type of ['pointerdown', 'pointerup', 'pointercancel']) {
       point(type, 200, 60, { isPrimary: false, pointerId: 2 });
@@ -202,7 +202,7 @@ describe('startScratch（コードを隠す銀色の面。同）', () => {
   });
 
   it('カードが広がる動きの途中でも、指の下を消す（R3）', () => {
-    startScratch(resized).fit();
+    startScratch(resized).lay();
     vi.mocked(HTMLCanvasElement.prototype.getBoundingClientRect).mockReturnValue({
       left: 30,
       top: 200,
@@ -215,7 +215,7 @@ describe('startScratch（コードを隠す銀色の面。同）', () => {
 
   it('こすっている途中でカードが閉じても、全部こすったことにしない（決定 9）', () => {
     const scratch = startScratch(resized);
-    scratch.fit();
+    scratch.lay();
     point('pointerdown', 10, 10);
     const strokes = context.stroke.mock.calls.length;
     size = { width: 0, height: 0 };
@@ -224,13 +224,13 @@ describe('startScratch（コードを隠す銀色の面。同）', () => {
     expect(isCovered()).toBe(true);
     // カードに戻った後、離し忘れた指の続きも引かない
     size = { width: 260, height: 72 };
-    scratch.fit();
+    scratch.lay();
     point('pointermove', 90, 10);
     expect(context.stroke).toHaveBeenCalledTimes(strokes);
   });
 
   it('こすっている途中で大きさが変わったら、新しい面に前の位置からの線を引かない（R8）', () => {
-    startScratch(resized).fit();
+    startScratch(resized).lay();
     point('pointerdown', 10, 10);
     size = { width: 300, height: 72 };
     observed?.();
@@ -242,7 +242,7 @@ describe('startScratch（コードを隠す銀色の面。同）', () => {
   it('ちょうど半分で全部出し、その手前では残す（R4）', () => {
     // 高さ 48 は 8px ずつの 6 段。y=12 の帯は上の 3 段
     size = { width: 80, height: 48 };
-    startScratch(resized).fit();
+    startScratch(resized).lay();
     swipe(12, 0, 60);
     expect(isCovered()).toBe(true);
     swipe(12, 60, 80);
@@ -250,7 +250,7 @@ describe('startScratch（コードを隠す銀色の面。同）', () => {
   });
 
   it('「こすらずに見る」で全部見え、そのボタンのフォーカスは「コピー」へ移る（R5）', () => {
-    startScratch(resized).fit();
+    startScratch(resized).lay();
     $('doneReveal').focus();
     $('doneReveal').click();
     expect(isCovered()).toBe(false);
@@ -259,16 +259,16 @@ describe('startScratch（コードを隠す銀色の面。同）', () => {
   });
 
   it('このページを操作していなければ、フォーカスを奪わない（R5）', () => {
-    startScratch(resized).fit();
+    startScratch(resized).lay();
     $('doneReveal').click();
     expect(document.activeElement).toBe(document.body);
   });
 
   it('同じ大きさで出直したらこすった分を残し、大きさが変わったら敷き直す（R7・R8）', () => {
     const scratch = startScratch(resized);
-    scratch.fit();
+    scratch.lay();
     swipe(20);
-    scratch.fit();
+    scratch.lay();
     expect(context.fillRect).toHaveBeenCalledTimes(1);
     size = { width: 300, height: 72 };
     observed?.();
@@ -281,21 +281,21 @@ describe('startScratch（コードを隠す銀色の面。同）', () => {
 
   it('出した後は、大きさが変わっても隠し直さず、遊び直すとまた隠す（R7・R8）', () => {
     const scratch = startScratch(resized);
-    scratch.fit();
+    scratch.lay();
     $('doneReveal').click();
     size = { width: 300, height: 72 };
     observed?.();
-    scratch.fit();
+    scratch.lay();
     expect(isCovered()).toBe(false);
     expect(context.fillRect).toHaveBeenCalledTimes(1);
     scratch.cover();
     expect(isCovered()).toBe(true);
-    scratch.fit();
+    scratch.lay();
     expect(context.fillRect).toHaveBeenCalledTimes(2);
   });
 
   it('ブラウザが描いた物を捨てて作り直したら、面を敷き直す。出した後は敷かない（R2・R8）', () => {
-    startScratch(resized).fit();
+    startScratch(resized).lay();
     swipe(20);
     $('doneCover').dispatchEvent(new Event('contextrestored'));
     expect(context.fillRect).toHaveBeenCalledTimes(2);
@@ -314,13 +314,13 @@ describe('startScratch（コードを隠す銀色の面。同）', () => {
     const scratch = startScratch(resized);
     expect(isCovered()).toBe(false);
     scratch.cover();
-    scratch.fit();
+    scratch.lay();
     expect(isCovered()).toBe(false);
   });
 
   it('大きさの変化を見られない端末でも、出したときに敷く（R2）', () => {
     vi.stubGlobal('ResizeObserver', undefined);
-    startScratch(resized).fit();
+    startScratch(resized).lay();
     expect(context.fillRect).toHaveBeenCalledTimes(1);
   });
 });

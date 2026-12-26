@@ -58,11 +58,11 @@ function paint(ctx, width, height) {
 
 /**
  * 面をこすれるようにする。面の無いカードでは何もしない。全部出すとカードの中身が縮むので、resized で収め直してもらう。
- * 返したもの: fit()（カードを出した後に呼ぶ。面を枠の大きさに敷く）、cover()（遊び直した。また隠す）
+ * 返したもの: lay()（カードを出した後に呼ぶ。面を枠の大きさに敷く）、cover()（遊び直した。また隠す）
  */
 export function startScratch(resized) {
   const canvas = document.getElementById('doneCover');
-  if (!canvas) return { fit: () => undefined, cover: () => undefined };
+  if (!canvas) return { lay: () => undefined, cover: () => undefined };
   const reveal = document.getElementById('doneReveal');
   const box = canvas.previousElementSibling;
   const ctx = canvas.getContext('2d');
@@ -89,7 +89,7 @@ export function startScratch(resized) {
     if (focused) document.getElementById('doneCopy').focus();
     resized();
   }
-  function fit() {
+  function lay() {
     const width = canvas.offsetWidth;
     const height = canvas.offsetHeight;
     const size = `${width}x${height}`;
@@ -126,7 +126,7 @@ export function startScratch(resized) {
 
   // 描けない端末では、コードを受け取れなくならないよう、始めから見せる
   setCovered(ctx !== null);
-  if (ctx === null) return { fit, cover: () => undefined };
+  if (ctx === null) return { lay, cover: () => undefined };
 
   canvas.addEventListener('pointerdown', (e) => {
     if (!covered || !e.isPrimary || e.button !== 0) return;
@@ -147,9 +147,9 @@ export function startScratch(resized) {
   // 別のアプリから戻ったときなどに、ブラウザが描いた物を捨てて作り直すと、面は透明に、線の描き方は元に戻る
   canvas.addEventListener('contextrestored', () => {
     painted = '';
-    fit();
+    lay();
   });
   reveal.addEventListener('click', uncover);
-  if (window.ResizeObserver) new ResizeObserver(fit).observe(canvas);
-  return { fit, cover: () => setCovered(true) };
+  if (window.ResizeObserver) new ResizeObserver(lay).observe(canvas);
+  return { lay, cover: () => setCovered(true) };
 }
