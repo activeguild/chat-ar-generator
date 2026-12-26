@@ -222,3 +222,4 @@
 | [image-tracking-ambient-sound.md](./image-tracking-ambient-sound.md) | 画像トラッキングで、画像が見えている間、絵に合う環境音を流せるようにする | 確定 |
 | [ambient-rose-feather.md](./ambient-rose-feather.md) | 周囲の演出に、舞い落ちるバラの花びらと羽を足す（360 度・画像トラッキング） | 確定 |
 | [image-tracking-found-light.md](./image-tracking-found-light.md) | 画像トラッキングで、画像を見つけた瞬間に光が走ってから、中身が出るようにする | 確定 |
+| [editor-season-sets.md](./editor-season-sets.md) | 3D の編集画面で、季節・行事を選んで 360 度 AR の景色・演出・音・色をまとめて変える | 確定 |

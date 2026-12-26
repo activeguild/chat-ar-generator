@@ -2150,4 +2150,22 @@ describe('SceneInspector', () => {
       'true',
     );
   });
+
+  it('季節・行事: 選ぶと景色と物の色がまとめて変わり、そのセットが選んだ見た目になる', async () => {
+    render(<Harness />);
+    await userEvent.click(screen.getByRole('button', { name: '季節・行事' }));
+    const group = screen.getByRole('group', { name: '季節・行事' });
+    await userEvent.click(within(group).getByRole('button', { name: 'クリスマス' }));
+    expect(latest.background).toEqual({ type: 'scene', scene: 'christmas-room' });
+    expect(latest.objects.map((o) => o.color)).toEqual([
+      '#C81E3A',
+      '#1E8E3E',
+      '#F4C542',
+      '#FFFFFF',
+    ]);
+    expect(within(group).getByRole('button', { name: 'クリスマス' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
 });

@@ -65,6 +65,7 @@ import { SampleChoices } from '../SampleChoices/SampleChoices';
 import { SamplePicker } from '../SamplePicker/SamplePicker';
 import { objectName, type SceneSelection } from '../SceneHierarchy/SceneHierarchy';
 import { ScenePicker } from '../ScenePicker/ScenePicker';
+import { SeasonPicker } from '../SeasonPicker/SeasonPicker';
 import { ShapePicker } from '../ShapePicker/ShapePicker';
 import { TapPicker } from '../TapPicker/TapPicker';
 import styles from './SceneInspector.module.scss';
@@ -399,6 +400,11 @@ export function SceneInspector({
       {selection.section === 'colors' && (
         <FieldGroup title="配色">
           <PalettePicker config={config} onChange={onChange} />
+        </FieldGroup>
+      )}
+      {selection.section === 'season' && (
+        <FieldGroup title="季節・行事">
+          <SeasonPicker config={config} onChange={onChange} />
         </FieldGroup>
       )}
       {selection.section === 'features' && (

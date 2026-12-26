@@ -705,6 +705,22 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(undo()).toBeDisabled();
   });
 
+  it('季節・行事は続けて押しても 1 回ずつ戻り、同じものを押し直しても戻す回数は増えない', async () => {
+    stubMatchMedia(true);
+    setup({ target: 'scene' });
+    const button = (name: string) => screen.getByRole('button', { name });
+    await userEvent.click(button('季節・行事'));
+    await userEvent.click(button('お正月'));
+    await userEvent.click(button('お正月'));
+    await userEvent.click(button('紅葉'));
+    expect(button('紅葉')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(undo());
+    expect(button('お正月')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(undo());
+    expect(button('お正月')).toHaveAttribute('aria-pressed', 'false');
+    expect(undo()).toBeDisabled();
+  });
+
   it('画像トラッキングでも、配色は続けて押すと 1 回ずつ戻り、打ちかけの色の誤りも消える', async () => {
     stubMatchMedia(true);
     const at = { x: 0, y: 0, z: 0, size: 0.5, tilt: 90, appear: 'fade' } as const;

@@ -1,0 +1,104 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { editConfig } from '../../../test/editConfig';
+import type { Ar360Config } from '../../lib/ar360/config';
+import { SeasonPicker } from './SeasonPicker';
+
+const onChange = vi.fn();
+
+function Harness({ start = editConfig }: { start?: Ar360Config }) {
+  const [config, setConfig] = useState(start);
+  return (
+    <SeasonPicker
+      config={config}
+      onChange={(next, separate) => {
+        onChange(next, separate);
+        setConfig(next);
+      }}
+    />
+  );
+}
+
+const buttons = () => within(screen.getByRole('list')).getAllByRole('button');
+const pressed = () =>
+  buttons()
+    .filter((b) => b.getAttribute('aria-pressed') === 'true')
+    .map((b) => b.textContent);
+const LP = /LP の背景が「.+」なので、LP の背景も変わります。文字が読めるかを確かめてください/;
+const SAME_SCENE = '景色めぐり・全部見つけたときの景色に同じ景色があれば、そちらからは外れます';
+const SOUND = '音を消せるように、体験中の UI で「音のボタン」を出すのがおすすめです';
+
+describe('SeasonPicker', () => {
+  it('10 種類を、景色の絵つきで 1 年の順に並べる', () => {
+    render(<Harness />);
+    expect(screen.getByRole('list')).toHaveAccessibleName('季節・行事の見本');
+    expect(buttons().map((b) => b.textContent)).toEqual([
+      'お正月',
+      'バレンタイン',
+      'さくら',
+      'あじさい',
+      '夏祭り',
+      'ひまわり',
+      '紅葉',
+      'ハロウィン',
+      'クリスマス',
+      '雪',
+    ]);
+    expect(buttons()[4]?.querySelector('img')).toHaveAttribute(
+      'src',
+      '/scenes/summer-festival-night.jpg',
+    );
+    expect(pressed()).toEqual([]);
+    expect(screen.getByText(/物の形・場所・文字は変わりません/)).toBeInTheDocument();
+  });
+
+  it('押すと、元に戻す 1 回分として設定を渡し、選んだ見た目になる。押し直しても渡さない', async () => {
+    render(<Harness />);
+    await userEvent.click(screen.getByRole('button', { name: '雪' }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ background: { type: 'scene', scene: 'snow-forest-dusk' } }),
+      true,
+    );
+    expect(pressed()).toEqual(['雪']);
+    await userEvent.click(screen.getByRole('button', { name: '雪' }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('LP に景色を映している・景色めぐりがある・音のボタンが無いときだけ、その断りを出す', async () => {
+    const { unmount } = render(
+      <Harness
+        start={{
+          ...editConfig,
+          features: { ...editConfig.features, sceneTour: ['candy-land'] },
+          lp: { ...editConfig.lp, background: { type: 'blurredPanorama' } },
+          ui: { ...editConfig.ui, sound: 'none' },
+        }}
+      />,
+    );
+    expect(screen.queryByText(SOUND)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: '雪' }));
+    for (const text of [LP, SAME_SCENE, SOUND]) expect(screen.getByText(text)).toBeInTheDocument();
+    // 環境音の無いセットなら、音のボタンは要らない
+    await userEvent.click(screen.getByRole('button', { name: 'バレンタイン' }));
+    expect(screen.queryByText(SOUND)).toBeNull();
+    unmount();
+    render(<Harness start={{ ...editConfig, ui: { ...editConfig.ui, sound: 'top' } }} />);
+    await userEvent.click(screen.getByRole('button', { name: '雪' }));
+    for (const text of [LP, SAME_SCENE, SOUND]) expect(screen.queryByText(text)).toBeNull();
+  });
+
+  it('全部見つけたときの景色があるときも、同じ景色が外れることを出す', () => {
+    render(
+      <Harness
+        start={{
+          ...editConfig,
+          features: { ...editConfig.features, findGame: true, clearScene: 'candy-land' },
+        }}
+      />,
+    );
+    expect(screen.getByText(SAME_SCENE)).toBeInTheDocument();
+  });
+});
