@@ -520,6 +520,7 @@ export function withoutImplicitNone(value: unknown): unknown {
       sceneTour?: unknown;
       pickUp?: unknown;
       autoLook?: unknown;
+      linkLine?: unknown;
       ambientSound?: unknown;
       tapSound?: unknown;
       clearSound?: unknown;
@@ -576,6 +577,9 @@ export function withoutImplicitNone(value: unknown): unknown {
   }
   if (config?.features?.autoLook === false) {
     result = { ...result, features: { ...result?.features, autoLook: undefined } };
+  }
+  if (config?.features?.linkLine === false) {
+    result = { ...result, features: { ...result?.features, linkLine: undefined } };
   }
   if (config?.features?.ambientSound === 'none') {
     result = { ...result, features: { ...result?.features, ambientSound: undefined } };

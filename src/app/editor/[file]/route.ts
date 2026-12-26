@@ -39,6 +39,7 @@ const FILES: Record<string, string[]> = {
   'ambient-sound.js': ['runtime', 'ambient-sound.js'],
   'auto-look.js': ['runtime', 'auto-look.js'],
   'frame-pace.js': ['runtime', 'frame-pace.js'],
+  'link-line.js': ['runtime', 'link-line.js'],
   'look-hint.js': ['runtime', 'look-hint.js'],
   'lp-editor.js': ['runtime', 'lp-editor.js'],
   'lp-compare.js': ['runtime', 'lp-compare.js'],

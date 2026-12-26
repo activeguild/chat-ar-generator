@@ -48,6 +48,7 @@ const full: Ar360Config = {
     findHint: true,
     clearScene: 'beach-day',
     clearSound: 'fanfare',
+    linkLine: true,
     ambientSound: 'waves',
     tapSound: 'bell',
     entrance: 'drop',
@@ -127,6 +128,7 @@ describe('nextRequests（360 度）', () => {
         '触らないと自動で見回すようにする',
         'しばらく触らないでいると、景色がゆっくり回って周りを見せるようにしてください。',
       ],
+      ['物を順に線でつなぐ', '置いた物どうしを、順番に線でつないでください。'],
       ['物の並べ方を変える', '置いた物の並べ方を変えたいです。合う並べ方の候補を見せてください。'],
       ['背景の景色を選び直す', '背景の景色を変えたいです。合う景色の候補を見せてください。'],
       ['色や雰囲気を変える', '全体の色や雰囲気を変えたいです。案をいくつか出してください。'],
@@ -331,6 +333,21 @@ describe('nextRequests（360 度）', () => {
     expect(make({ autoLook: false })).toContain(AUTO_LOOK);
     expect(make({ autoLook: true })).not.toContain(AUTO_LOOK);
     expect(make({ findGame: true })).not.toContain(AUTO_LOOK);
+  });
+
+  it('つなげる物が 2 つ以上あり、線が無ければ、線でつなぐ案を返す（ar360-link-line.md の R12）', () => {
+    const LINK = '物を順に線でつなぐ';
+    const make = (features: Partial<Ar360Config['features']>, objects = editConfig.objects) =>
+      labels({ ...editConfig, objects, features: { ...editConfig.features, ...features } });
+    expect(make({})).toContain(LINK);
+    expect(make({ findGame: true })).toContain(LINK);
+    expect(make({ linkLine: false })).toContain(LINK);
+    expect(make({ linkLine: true })).not.toContain(LINK);
+    expect(make({}, editConfig.objects.slice(0, 1))).not.toContain(LINK);
+    const orbiting = editConfig.objects.map((o, i) =>
+      i > 0 ? { ...o, orbit: 'slow' as const } : o,
+    );
+    expect(make({}, orbiting)).not.toContain(LINK);
   });
 
   it('物が 2 つ以上で、手で場所を決めていなければ、並べ方を変える案を返す（layout-choice-samples.md の R7）', () => {
