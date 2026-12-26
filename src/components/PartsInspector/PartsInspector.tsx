@@ -4,6 +4,8 @@ import { errorsFor } from '../../lib/ar360/editing';
 import { LP_IMAGE_LIMITS, withinLimits } from '../../lib/ar360/images';
 import {
   APPEARS,
+  FOUND_LIGHTS,
+  type FoundLight,
   type ImageTrackingConfig,
   type ImageTrackingPart,
   linkUrls,
@@ -108,6 +110,17 @@ const MOTION_NAMES: Record<(typeof PART_MOTIONS)[number], string> = {
   pulse: '脈打つ',
 };
 
+const FOUND_LIGHT_NAMES: Record<FoundLight, string> = {
+  none: 'なし',
+  frame: '縁を走る光',
+  sweep: '横切る光',
+  ripple: '広がる輪',
+};
+const FOUND_LIGHT_OPTIONS = FOUND_LIGHTS.map((value) => ({
+  value,
+  label: FOUND_LIGHT_NAMES[value],
+}));
+
 const TAPS = [
   { value: 'none', label: '出さない' },
   { value: 'confetti', label: '紙吹雪' },
@@ -160,6 +173,17 @@ export function PartsInspector({
   if (selection.section === 'features') {
     return (
       <FieldGroup title="機能">
+        <SelectField
+          label="見つけたときの光"
+          value={config.features.foundLight ?? 'none'}
+          options={FOUND_LIGHT_OPTIONS}
+          onChange={(foundLight) =>
+            onChange({ ...config, features: { ...config.features, foundLight } })
+          }
+        />
+        <p className={styles.note}>
+          光の後に、中身が出ます。中央の「再生」で確かめられます。色は開始ボタンの色です
+        </p>
         <CheckField
           label="花火"
           checked={config.features.fireworks}

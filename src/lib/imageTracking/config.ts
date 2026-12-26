@@ -221,6 +221,14 @@ export type ImageTrackingPart = z.infer<typeof Part>;
 export const SHOW_ON_PC_DESCRIPTION =
   'PC でこのページを開いた人に、かざす画像を PC の画面いっぱいに出すボタンを見せるか（新しく作るときの省略は false = 見せない。省くと前の値が残るので、やめるときは false を書く）。スマホを PC の画面にかざして試せる';
 
+/** 画像を見つけた瞬間に、画像の面に出す光（docs/specs/image-tracking-found-light.md） */
+export const FOUND_LIGHTS = ['none', 'frame', 'sweep', 'ripple'] as const;
+export type FoundLight = (typeof FOUND_LIGHTS)[number];
+
+/** Claude に渡す features.foundLight の説明。zod の説明は Claude Code の経路、ツールの定義は API の経路で届く */
+export const FOUND_LIGHT_DESCRIPTION =
+  '見つけたときの光。画像を見つけた瞬間に光が約 1.4 秒出て、その途中（0.7 秒後）から部品が出始める。none（光らせない）/ frame（縁を走る光。画像の縁を一周して縁全体が光る。ポスター・写真・カード）/ sweep（横切る光。光の帯が画像を斜めに横切る。商品のパッケージ・高級感・新発売）/ ripple（広がる輪。中心から光の輪が 3 つ広がる。イベント・音楽・水や魔法）。色は開始ボタンの色で決まり、選べない。省くと前の値が残る（消すときは none を書く）';
+
 /** Claude に渡す features.pickUp の説明。zod の説明は Claude Code の経路、ツールの定義は API の経路で届く */
 export const PART_PICK_UP_DESCRIPTION =
   '手に取って見る。true なら、押した 3D の形・画像（押すと出る説明（info）の無いもの）が画面の中央に大きく出て、なぞって回しながら見られ、もう一度押すと戻る。スマホをかざす画像から外しても見ていられる。文字・動画・解説カード・キャラクター・リンク・ページ送りは手に取れない。新しく作るときの省略は false。省くと前の値が残るので、やめるときは false を書く';
@@ -250,6 +258,7 @@ export const ImageTrackingConfigSchema = z
     features: z
       .object({
         fireworks: z.boolean(),
+        foundLight: z.enum(FOUND_LIGHTS).optional().describe(FOUND_LIGHT_DESCRIPTION),
         ambient: Ambient,
         tap: Tap.optional(),
         pickUp: z.boolean().optional().describe(PART_PICK_UP_DESCRIPTION),

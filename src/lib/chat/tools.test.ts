@@ -6,6 +6,7 @@ import { SCENE_IDS, sceneGuide } from '../ar360/scenes';
 import {
   APPEAR_DESCRIPTION,
   APPEARS,
+  FOUND_LIGHTS,
   IMAGE_TRACKING_PRESET_IDS,
   ImageTrackingConfigSchema,
   PART_MOTION_DESCRIPTION,
@@ -2071,6 +2072,30 @@ describe('画像トラッキングの新しい部品・演出（R21〜R25）', (
     }
   });
 
+  it('見つけたときの光を、2 つの経路のどちらにも同じ説明で、プロンプトには勧めどきとできないことを伝える（image-tracking-found-light.md の R8）', () => {
+    const { features } = schema.properties as unknown as {
+      features: { properties: { foundLight: { enum: string[]; description: string } } };
+    };
+    const { foundLight } = features.properties;
+    expect(foundLight.enum).toEqual([...FOUND_LIGHTS]);
+    expect(foundLight.description).toContain('省くと前の値が残る（消すときは none を書く）');
+    expect(ImageTrackingInput.shape.features.shape.foundLight.description).toBe(
+      foundLight.description,
+    );
+    const line = SYSTEM_PROMPT.split('\n').find((l) =>
+      l.startsWith('- 見つけたときの光（features.foundLight）は'),
+    );
+    for (const text of [
+      '頼まれるか「はい」をもらってから付ける',
+      '部品が出るのが 0.7 秒遅くなる',
+      '色・速さ・太さは選べない',
+      '省くと前の光が残り、消すときは none を書く',
+    ]) {
+      expect(line).toContain(text);
+    }
+    expect(SYSTEM_PROMPT).toContain('タップの演出・見つけたときの光）を伝え');
+  });
+
   it('手に取って見る設定を、2 つの経路のどちらにも同じ説明で、プロンプトには勧めどきを伝える（part-pick-up.md の R11）', () => {
     const { features } = schema.properties as unknown as {
       features: {
@@ -2110,7 +2135,9 @@ describe('画像トラッキングの新しい部品・演出（R21〜R25）', (
       '付けた delay・orbit・features.tap は、消すとき以外は毎回書く（省くと消える）',
     );
     // 種類を 360 度へ変えるときに使わなくなるもの（R2）
-    expect(SYSTEM_PROMPT).toContain('画像の部品・ページ送り・ナレーション・タップの演出）');
+    expect(SYSTEM_PROMPT).toContain(
+      '画像の部品・ページ送り・ナレーション・タップの演出・見つけたときの光）',
+    );
   });
 });
 

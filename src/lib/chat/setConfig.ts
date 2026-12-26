@@ -11,10 +11,10 @@ import { missingLineupBadges, withoutNoBadges } from './lineupBadges';
 import { lpNotice } from './lpNotice';
 import { keepLpOmitted } from './lpOmitted';
 import { keepObjectInfo, lostByKind } from './objectInfo';
+import { keepPartFeatures } from './partFeatures';
 import { keepPartInfo } from './partInfo';
 import { keepPartMotion } from './partMotion';
 import { keepPartPickUp } from './partPickUp';
-import { keepPartSounds } from './partSounds';
 import { keepShowOnPc } from './showOnPc';
 import { missingStepIcons, withoutNoneIcons } from './stepIcons';
 import { type SET_AR_CONFIG, SET_IMAGE_TRACKING_CONFIG } from './tools';
@@ -110,14 +110,14 @@ function parseInput(
     if (!parsed.ok) return parsed;
     const { target, notice } = keepShowOnPc(before?.target ?? null, parsed.config.target);
     const pickUp = keepPartPickUp(before?.features ?? null, parsed.config.features);
-    const sounds = keepPartSounds(before?.features ?? null, pickUp.features);
+    const features = keepPartFeatures(before?.features ?? null, pickUp.features);
     const motion = keepPartMotion(before?.parts ?? null, parsed.config.parts);
     const info = keepPartInfo(before?.parts ?? null, motion.parts);
     const lost = before === null ? lostByKind(itemsOf(record.config), itemsOf(parsed.config)) : '';
     return {
       ok: true,
-      config: { ...parsed.config, target, features: sounds.features, parts: info.parts },
-      notice: notice + pickUp.notice + sounds.notice + motion.notice + info.notice + lost,
+      config: { ...parsed.config, target, features: features.features, parts: info.parts },
+      notice: notice + pickUp.notice + features.notice + motion.notice + info.notice + lost,
     };
   }
   // 画像トラッキングから切り替えたときは、引き継ぐ前の 360 度の値が無い

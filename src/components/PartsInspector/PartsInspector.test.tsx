@@ -1261,6 +1261,29 @@ describe('PartsInspector', () => {
     expect(latest.ui.sound).toBe('none');
   });
 
+  it('機能: 見つけたときの光を選べる（image-tracking-found-light.md の R7）', async () => {
+    render(<Harness initial={itConfig} selection={{ kind: 'section', section: 'features' }} />);
+    const field = screen.getByLabelText('見つけたときの光');
+    expect(field).toHaveValue('none');
+    expect(within(field).getAllByRole('option')).toHaveLength(4);
+    const fireworks = screen.getByLabelText('花火');
+    expect(field.compareDocumentPosition(fireworks)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(
+      screen.getByText(
+        '光の後に、中身が出ます。中央の「再生」で確かめられます。色は開始ボタンの色です',
+      ),
+    ).toBeInTheDocument();
+    for (const [label, value] of [
+      ['縁を走る光', 'frame'],
+      ['横切る光', 'sweep'],
+      ['広がる輪', 'ripple'],
+      ['なし', 'none'],
+    ] as const) {
+      await userEvent.selectOptions(field, label);
+      expect(latest.features.foundLight).toBe(value);
+    }
+  });
+
   it('機能: タップの演出の種類と色（1〜3 色）を直せる', async () => {
     render(<Harness initial={itConfig} selection={{ kind: 'section', section: 'features' }} />);
     const tap = screen.getByLabelText('タップの演出');
