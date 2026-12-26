@@ -1,43 +1,47 @@
 import { type Ar360Config, makesSound } from './config';
 
-type Features = Ar360Config['features'];
-
-/** 機能を OFF にしたときに出さなくした体験中の UI の、元の場所・ON/OFF */
-export type HiddenUi = Partial<Pick<Ar360Config['ui'], 'sound' | 'counter' | 'reticle'>>;
+type Ui = Ar360Config['ui'];
 
 /**
- * 360 度の機能を変える（docs/specs/editor-feature-off.md）。機能が無くなって使えなくなる体験中の UI は、
- * 出したままだと確定できないので一緒に出さなくし、元の場所を hidden に入れて返す。
- * 次に機能を戻すときに同じ hidden を渡すと、元の場所に戻す（その間に選び直してある物は変えない）
+ * 機能が無くなる前に出していた場所。steps は直してきた設定（古い順）。
+ * 無くなってから自分で選び直していれば、前の場所には戻さない（off を返す）
  */
-export function changeFeatures(
-  config: Ar360Config,
-  patch: Partial<Features>,
-  hidden: HiddenUi,
-): { config: Ar360Config; hidden: HiddenUi } {
-  const before = config.features;
-  const features = { ...before, ...patch };
-  let { ui } = config;
-  let kept = hidden;
-
-  if (makesSound(before) && !makesSound(features)) {
-    kept = { ...kept, sound: ui.sound };
-    ui = { ...ui, sound: 'none' };
-  } else if (!makesSound(before) && makesSound(features)) {
-    const { sound = 'none', ...rest } = kept;
-    if (ui.sound === 'none') ui = { ...ui, sound };
-    kept = rest;
+function placeBefore<K extends 'sound' | 'counter' | 'reticle'>(
+  steps: Ar360Config[],
+  available: (config: Ar360Config) => boolean,
+  key: K,
+  off: Ui[K],
+): Ui[K] {
+  for (const step of [...steps].reverse()) {
+    if (available(step)) return step.ui[key];
+    if (step.ui[key] !== off) return off;
   }
+  return off;
+}
 
-  if (before.findGame && !features.findGame) {
-    kept = { ...kept, counter: ui.counter, reticle: ui.reticle };
-    ui = { ...ui, counter: 'none', reticle: false };
-  } else if (!before.findGame && features.findGame) {
-    const { counter = 'none', reticle = false, ...rest } = kept;
-    if (ui.counter === 'none') ui = { ...ui, counter };
-    ui = { ...ui, reticle: ui.reticle || reticle };
-    kept = rest;
+const hasSound = ({ features }: Ar360Config) => makesSound(features);
+const isGame = ({ features }: Ar360Config) => features.findGame;
+
+/**
+ * 360 度の機能を変えた後の体験中の UI をそろえる（docs/specs/editor-feature-off.md）。
+ * 機能が無くなって使えなくなる物は、出したままだと確定できないので一緒に出さなくし、
+ * 機能を戻したら元の場所に戻す。元の場所は、取り消しの履歴（steps。最後がいまの設定）から探す。
+ * 別に覚えると、「元に戻す」と食い違う
+ */
+export function settleUi(steps: Ar360Config[], next: Ar360Config): Ar360Config {
+  const now = steps[steps.length - 1] as Ar360Config;
+  const ui = { ...next.ui };
+  if (hasSound(now) && !hasSound(next)) ui.sound = 'none';
+  if (!hasSound(now) && hasSound(next) && ui.sound === 'none') {
+    ui.sound = placeBefore(steps, hasSound, 'sound', 'none');
   }
-
-  return { config: { ...config, features, ui }, hidden: kept };
+  if (isGame(now) && !isGame(next)) {
+    ui.counter = 'none';
+    ui.reticle = false;
+  }
+  if (!isGame(now) && isGame(next)) {
+    if (ui.counter === 'none') ui.counter = placeBefore(steps, isGame, 'counter', 'none');
+    if (!ui.reticle) ui.reticle = placeBefore(steps, isGame, 'reticle', false);
+  }
+  return { ...next, ui };
 }

@@ -2,26 +2,30 @@ import { describe, expect, it } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
 import type { Ar360Config } from './config';
 import { draftErrors } from './editing';
-import { changeFeatures, type HiddenUi } from './featureUi';
+import { settleUi } from './featureUi';
 
 type Features = Ar360Config['features'];
 type Ui = Ar360Config['ui'];
 
-const configOf = (features: Partial<Features>, ui: Partial<Ui>): Ar360Config => ({
-  ...editConfig,
-  features: { ...editConfig.features, ...features },
-  ui: { ...editConfig.ui, ...ui },
-});
 const errorsOf = (config: Ar360Config) => draftErrors(config, editUploads, []);
 
-/** 続けて機能を変え、最後の設定を返す */
-function change(config: Ar360Config, ...patches: Partial<Features>[]): Ar360Config {
-  let state: { config: Ar360Config; hidden: HiddenUi } = { config, hidden: {} };
-  for (const patch of patches) state = changeFeatures(state.config, patch, state.hidden);
-  return state.config;
-}
+const on = (config: Ar360Config, features: Partial<Features>, ui: Partial<Ui> = {}) => ({
+  ...config,
+  features: { ...config.features, ...features },
+  ui: { ...config.ui, ...ui },
+});
+const configOf = (features: Partial<Features>, ui: Partial<Ui>) => on(editConfig, features, ui);
 
-describe('changeFeatures（docs/specs/editor-feature-off.md）', () => {
+/** 続けて機能を変えた、設定の履歴（古い順。最後がいまの設定） */
+const changes = (steps: Ar360Config[], ...patches: Partial<Features>[]): Ar360Config[] =>
+  patches.reduce(
+    (past, patch) => [...past, settleUi(past, on(past.at(-1) as Ar360Config, patch))],
+    steps,
+  );
+const change = (config: Ar360Config, ...patches: Partial<Features>[]) =>
+  changes([config], ...patches).at(-1) as Ar360Config;
+
+describe('settleUi（docs/specs/editor-feature-off.md）', () => {
   it('R1: 見つけるゲームを OFF にすると、見つけた数と照準だけを出さなくする', () => {
     const before = configOf(
       { findGame: true },
@@ -44,8 +48,8 @@ describe('changeFeatures（docs/specs/editor-feature-off.md）', () => {
     ['押したときの音', { tapSound: 'bell' }, { tapSound: 'none' }],
     ['クリアの音', { findGame: true, clearSound: 'fanfare' }, { clearSound: 'none' }],
     ['見つけるゲーム', { findGame: true, clearSound: 'fanfare' }, { findGame: false }],
-  ])('R2: 音の出る物が%sだけのとき、OFF にすると音のボタンも出さなくする', (_, on, off) => {
-    const before = configOf(on, { sound: 'bottom' });
+  ])('R2: 音の出る物が%sだけのとき、OFF にすると音のボタンも出さなくする', (_, sounds, off) => {
+    const before = configOf(sounds, { sound: 'bottom' });
     expect(errorsOf(before)).toEqual([]);
     const after = change(before, off);
     expect(after.ui.sound).toBe('none');
@@ -73,23 +77,39 @@ describe('changeFeatures（docs/specs/editor-feature-off.md）', () => {
     expect(change(editConfig, { findGame: true, fireworks: true }).ui).toEqual(editConfig.ui);
   });
 
-  it('R3: 選び直してある物は、覚えていた場所で上書きしない', () => {
-    const { config, hidden } = changeFeatures(
-      configOf({ findGame: true, fireworks: true }, { counter: 'top', sound: 'top' }),
-      { findGame: false, fireworks: false },
-      {},
+  it('R3: OFF の間に選び直した物は、覚えていた場所に戻さない', () => {
+    const start = configOf(
+      { findGame: true, fireworks: true },
+      { counter: 'top', sound: 'top', reticle: true },
     );
-    expect(hidden).toEqual({ counter: 'top', reticle: false, sound: 'top' });
-    const chosen = { ...config, ui: { ...config.ui, counter: 'bottom', sound: 'bottom' } as Ui };
-    const back = changeFeatures(chosen, { findGame: true, fireworks: true }, hidden);
-    expect(back.config.ui).toMatchObject({ counter: 'bottom', sound: 'bottom', reticle: false });
-    expect(back.hidden).toEqual({});
+    const past = changes([start], { findGame: false, fireworks: false });
+    const chosen = on(past.at(-1) as Ar360Config, {}, { counter: 'bottom', sound: 'bottom' });
+    const back = { findGame: true, fireworks: true };
+    expect(settleUi([...past, chosen], on(chosen, back)).ui).toMatchObject({
+      counter: 'bottom',
+      sound: 'bottom',
+      reticle: true,
+    });
+    // 選んでから「出さない」にした
+    const removed = on(chosen, {}, { counter: 'none', sound: 'none' });
+    expect(settleUi([...past, chosen, removed], on(removed, back)).ui).toMatchObject({
+      counter: 'none',
+      sound: 'none',
+      reticle: true,
+    });
+    // 照準を ON にしたまま・ON にしてから OFF にした
+    const aimed = on(past.at(-1) as Ar360Config, {}, { reticle: true });
+    expect(settleUi([...past, aimed], on(aimed, back)).ui.reticle).toBe(true);
+    const unaimed = on(aimed, {}, { reticle: false });
+    expect(settleUi([...past, aimed, unaimed], on(unaimed, back)).ui.reticle).toBe(false);
   });
 
-  it('R3: 次に OFF にしたときは、そのときの場所を覚え直す（前に覚えた場所へ戻さない）', () => {
-    const none = configOf({ findGame: true }, {});
-    const off = changeFeatures(none, { findGame: false }, { counter: 'top', reticle: true });
-    expect(changeFeatures(off.config, { findGame: true }, off.hidden).config).toEqual(none);
+  it('R3: 何度か OFF と ON をくり返していても、いちばん新しい場所に戻す', () => {
+    const top = configOf({ findGame: true }, { counter: 'top' });
+    const past = changes([top], { findGame: false }, { findGame: true });
+    const none = on(past.at(-1) as Ar360Config, {}, { counter: 'none' });
+    const last = changes([...past, none], { findGame: false }, { findGame: true }).at(-1);
+    expect(last?.ui.counter).toBe('none');
   });
 
   it('R5: 音が無いのに出してある音のボタンは、音に関わらない切り替えで変えない', () => {
