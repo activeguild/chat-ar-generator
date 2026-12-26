@@ -550,6 +550,25 @@ describe('TOOLS', () => {
     }
   });
 
+  it('見つけたときの光を選ぶときは、foundlight- を付けた値の選択肢で、見本つきで候補を出させる（found-light-choice-samples.md の R7）', () => {
+    const lines = SYSTEM_PROMPT.split('\n').filter((l) => l.includes('foundlight- に'));
+    expect(lines).toHaveLength(1);
+    for (const text of [
+      '画像トラッキングで、',
+      'いまの光を除いて 2〜3 個',
+      'multiple は false・allowText は true',
+      'foundlight- に features.foundLight の値をつなげたもの',
+      'foundlight-none',
+      'foundlight- の値は書かない',
+      '本物の光は開始ボタンの色から決まる',
+      '光を選ぶ質問以外では、value を foundlight- で始めない',
+      '光を言われた・任されたときは、見本を出さずに書き出す',
+      '360 度の AR には付かない',
+    ]) {
+      expect(lines[0]).toContain(text);
+    }
+  });
+
   it('物を押したときの演出を選ぶときは、tapburst- か tapfall- を付けた値の選択肢で、見本つきで候補を出させる（tap-choice-samples.md の R7）', () => {
     const lines = SYSTEM_PROMPT.split('\n').filter((l) => l.includes('tapburst- に'));
     expect(lines).toHaveLength(1);
@@ -1908,7 +1927,7 @@ describe('BAD_QUESTION', () => {
 
   it('選択肢の文字数の上限も伝える（上限を超えた質問を Claude が直せるように）', () => {
     expect(BAD_QUESTION).toBe(
-      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look-・season-・partseason- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・tapsound-・layout-・season-・partseason-・lpblock-・lphead-・lpgo-・tapburst-・tapfall-・motion-・entrance-・appear-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・tapsound-・layout-・season-・partseason-・lphead-・lpgo-・tapburst-・tapfall-・motion-・entrance-・appear- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・tapsound-・layout-・season-・partseason-・lpblock-・lphead-・lpgo-・tapburst-・tapfall-・motion-・entrance-・appear- の選択肢には colors を付けず、season- と partseason-、lphead- と lpgo-、tapburst- と tapfall- は 1 つの質問に混ぜない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look-・season-・partseason- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・tapsound-・layout-・season-・partseason-・lpblock-・lphead-・lpgo-・tapburst-・tapfall-・foundlight-・motion-・entrance-・appear-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・tapsound-・layout-・season-・partseason-・lphead-・lpgo-・tapburst-・tapfall-・foundlight-・motion-・entrance-・appear- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・tapsound-・layout-・season-・partseason-・lpblock-・lphead-・lpgo-・tapburst-・tapfall-・foundlight-・motion-・entrance-・appear- の選択肢には colors を付けず、season- と partseason-、lphead- と lpgo-、tapburst- と tapfall- は 1 つの質問に混ぜない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
     );
     const label = (n: number) => ({
       text: '？',
@@ -2891,6 +2910,25 @@ describe('parseQuestion', () => {
     expect(
       ask('どれですか', { label: '帯', value: 'lphead-ribbon' }, { multiple: true }),
     ).not.toBeNull();
+  });
+
+  it('見つけたときの光の見本の質問で、値の前置きを見せる・複数選べる・色を付けるものは作り直させる（found-light-choice-samples.md の R4）', () => {
+    const frame = { label: '縁を走る光：額のように', value: 'foundlight-frame' };
+    const ask = (text: string, option: object = {}, multiple = false) =>
+      parseQuestion('q1', {
+        text,
+        options: [{ ...frame, ...option }],
+        multiple,
+        allowText: true,
+      });
+    expect(ask('どの光にしますか')).not.toBeNull();
+    expect(ask('どの光にしますか', {}, true)).toBeNull();
+    expect(ask('どの光にしますか', { colors: ['#E8505B'] })).toBeNull();
+    expect(ask('どの光にしますか', { label: '縁を走る光（foundlight-frame）' })).toBeNull();
+    expect(ask('foundlight- から選んでください')).toBeNull();
+    // 見本の付かない質問は、いままでどおり
+    expect(ask('どれですか', { value: 'foundlight-flash' }, true)).not.toBeNull();
+    expect(ask('foundlight- とは何ですか', { value: 'any' })).not.toBeNull();
   });
 
   it('押したときの演出の見本が付く質問は、文や選択肢に値がある・複数選べる・色が付いているなら受け付けない（tap-choice-samples.md の R4）', () => {

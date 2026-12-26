@@ -284,6 +284,43 @@ describe('SampleChoices', () => {
     expect(setValue).toHaveBeenCalledWith(['tapburst-confetti']);
   });
 
+  it('見つけたときの光の付いた選択肢には、かざす画像の面を走る光と、中身の印の見本を文の上に出す（found-light-choice-samples.md の R1）', async () => {
+    const setValue = vi.fn();
+    render(
+      <SampleChoices
+        options={[
+          { label: '縁を走る光', value: 'foundlight-frame', foundLight: 'frame' },
+          { label: '横切る光', value: 'foundlight-sweep', foundLight: 'sweep' },
+          { label: '広がる輪', value: 'foundlight-ripple', foundLight: 'ripple' },
+          { label: '光なし', value: 'foundlight-none', foundLight: 'none' },
+          { label: 'おまかせ', value: 'any' },
+        ]}
+        multiple={false}
+        value={[]}
+        setValue={setValue}
+      />,
+    );
+    for (const [name, light, edges, rays, rings] of [
+      ['縁を走る光', 'frame', 4, 0, 0],
+      ['横切る光', 'sweep', 0, 1, 0],
+      ['広がる輪', 'ripple', 0, 0, 3],
+      ['光なし', 'none', 0, 0, 0],
+    ] as const) {
+      const sample = screen.getByRole('button', { name }).firstElementChild as HTMLElement;
+      expect(sample).toHaveClass('foundLight');
+      expect(sample).toHaveAttribute('aria-hidden', 'true');
+      expect(sample).toHaveAttribute('data-light', light);
+      expect(sample.querySelectorAll('.lucide-gift')).toHaveLength(1);
+      expect(sample.querySelectorAll('.lightEdge')).toHaveLength(edges);
+      expect(sample.querySelectorAll('.lightRay')).toHaveLength(rays);
+      expect(sample.querySelectorAll('.lightRing')).toHaveLength(rings);
+    }
+    expect(screen.getByRole('button', { name: 'おまかせ' }).querySelector('svg')).toBeNull();
+    expect(document.body.textContent).not.toContain('foundlight-');
+    await userEvent.click(screen.getByRole('button', { name: '横切る光' }));
+    expect(setValue).toHaveBeenCalledWith(['foundlight-sweep']);
+  });
+
   it('LP の見出しの飾り・開始ボタンの動きの付いた選択肢には、その見本を文の上に出す（lp-accent-choice-samples.md の R1）', async () => {
     const setValue = vi.fn();
     render(
@@ -437,6 +474,7 @@ describe('SampleChoices', () => {
         { label: '光が横切る', value: 'lpgo-shine' },
         { label: '紙吹雪', value: 'tapburst-confetti' },
         { label: '星が降る', value: 'tapfall-stars' },
+        { label: '広がる輪', value: 'foundlight-ripple' },
       ],
       multiple: false,
       allowText: false,
@@ -469,6 +507,10 @@ describe('SampleChoices', () => {
     ).toHaveAttribute('data-accent', 'lpgo-shine');
     expect(screen.getByRole('button', { name: '星が降る' }).firstElementChild).toHaveClass(
       'tapFall',
+    );
+    expect(screen.getByRole('button', { name: '広がる輪' }).firstElementChild).toHaveAttribute(
+      'data-light',
+      'ripple',
     );
     expect(pressed()).toEqual(['海の中']);
   });
