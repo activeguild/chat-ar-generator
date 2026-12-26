@@ -2302,8 +2302,8 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       const front: Ar360Config = placeObjectAt(three, 1, { x: 0, y: 0, z: -5 });
       const place = () => {
         const at = within(screen.getByRole('group', { name: /位置/ }));
-        const [x, y, z] = ['X', 'Y', 'Z'].map((name) =>
-          Number((at.getByLabelText(new RegExp(`^${name}`)) as HTMLInputElement).value),
+        const [x, y, z] = [/^X/, /^Y/, /^Z/].map((name) =>
+          Number((at.getByLabelText(name) as HTMLInputElement).value),
         );
         return { x, y, z };
       };
