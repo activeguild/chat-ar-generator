@@ -203,6 +203,10 @@ export const MAX_STATS = 4;
 /** お客様の声の数の上限（docs/specs/lp-voices.md） */
 export const MAX_VOICES = 4;
 
+/** 予定表の予定の数の下限と上限（docs/specs/lp-schedule.md） */
+export const MIN_PLANS = 2;
+export const MAX_PLANS = 10;
+
 /** ロゴの並びの数の下限と上限（docs/specs/lp-logos.md） */
 export const MIN_LOGOS = 2;
 export const MAX_LOGOS = 8;
@@ -391,6 +395,24 @@ const LpBlock = z.discriminatedUnion('type', [
         .min(MIN_LOGOS)
         .max(MAX_LOGOS),
       plate: z.boolean(),
+    })
+    .strict(),
+  // 予定表。時刻や日付と予定を、順に線でつないで見せる（docs/specs/lp-schedule.md）
+  z
+    .object({
+      type: z.literal('schedule'),
+      plans: z
+        .array(
+          z
+            .object({
+              time: z.string().min(1).max(20),
+              title: z.string().min(1).max(30),
+              detail: z.string().max(100),
+            })
+            .strict(),
+        )
+        .min(MIN_PLANS)
+        .max(MAX_PLANS),
     })
     .strict(),
 ]);

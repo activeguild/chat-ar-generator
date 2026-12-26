@@ -382,6 +382,56 @@ describe('LpInspector', () => {
     expect(add()).toBeDisabled();
   });
 
+  it('予定表: 日時・名前・説明を直し、予定を足す・消す（lp-schedule.md の R3）', async () => {
+    const first = { time: '10:00', title: '開場', detail: '' };
+    const second = { time: '11:00', title: '太鼓', detail: '' };
+    render(
+      <Harness
+        initial={withBlocks([
+          { type: 'button', text: '始める' },
+          { type: 'schedule', plans: [first, second] },
+        ])}
+      />,
+    );
+    await userEvent.click(blockList()[1]?.querySelector('button') as HTMLElement);
+    const group = within(screen.getByRole('group', { name: '2 番目: 予定表' }));
+    const plans = () => (latest.lp.blocks[1] as { plans: object[] }).plans;
+    const add = () => group.getByRole('button', { name: '予定を足す' });
+    expect(group.getByRole('button', { name: '1 つ目の予定を消す' })).toBeDisabled();
+
+    await userEvent.click(add());
+    expect(plans()).toEqual([first, second, { time: '日時', title: '予定', detail: '' }]);
+    const time = group.getByLabelText('日時 3（20 文字まで）');
+    const title = group.getByLabelText('名前 3（30 文字まで）');
+    const detail = group.getByLabelText('説明 3（100 文字まで。空なら出さない）');
+    expect(detail.tagName).toBe('TEXTAREA');
+    fireEvent.change(time, { target: { value: '14:00' } });
+    fireEvent.change(title, { target: { value: '閉会' } });
+    fireEvent.change(detail, { target: { value: '広場で\n配布' } });
+    const third = { time: '14:00', title: '閉会', detail: '広場で\n配布' };
+    expect(plans()[2]).toEqual(third);
+
+    fireEvent.change(time, { target: { value: 'あ'.repeat(21) } });
+    expect(time).toHaveAccessibleDescription('20 文字以下にしてください');
+    fireEvent.change(time, { target: { value: '' } });
+    expect(time).toHaveAccessibleDescription('1 文字以上にしてください');
+    fireEvent.change(time, { target: { value: '14:00' } });
+    fireEvent.change(title, { target: { value: '' } });
+    expect(title).toHaveAccessibleDescription('1 文字以上にしてください');
+    fireEvent.change(title, { target: { value: 'あ'.repeat(31) } });
+    expect(title).toHaveAccessibleDescription('30 文字以下にしてください');
+    fireEvent.change(title, { target: { value: '閉会' } });
+    fireEvent.change(detail, { target: { value: 'あ'.repeat(101) } });
+    expect(detail).toHaveAccessibleDescription('100 文字以下にしてください');
+    fireEvent.change(detail, { target: { value: third.detail } });
+
+    await userEvent.click(group.getByRole('button', { name: '1 つ目の予定を消す' }));
+    expect(plans()).toEqual([second, third]);
+    for (let i = 0; i < 8; i++) await userEvent.click(add());
+    expect(plans()).toHaveLength(10);
+    expect(add()).toBeDisabled();
+  });
+
   it('流れ: 見出しと説明を直し、手順を足す・消す（lp-steps.md の R4）', async () => {
     render(
       <Harness
