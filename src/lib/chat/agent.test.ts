@@ -647,6 +647,15 @@ describe('runTurn', () => {
     expect(result.timeline[1]).toEqual({ kind: 'user', text: '落ち着いた感じ / ボタンは青に' });
   });
 
+  it('景色めぐりと自動で見回すを一緒に選ぶと、景色が自動で進むことを Claude に伝える（scene-tour-auto.md の R7）', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      '店頭の画面・展示のように置いたまま見せるときは、自動で見回す（features.autoLook）も一緒に提案する',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '20 秒ごとに次の景色へ自動で進む（画面に触ると止まる。進むまでの秒は選べない）',
+    );
+  });
+
   it('LP の見た目を選んでもらうときの決まりを Claude に伝える（look-choice-samples.md の R5）', () => {
     const rule = SYSTEM_PROMPT.split('\n').find((line) =>
       line.startsWith('- LP（開始画面）の雰囲気・見た目・書体を変えたい'),

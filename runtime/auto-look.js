@@ -6,6 +6,8 @@ const SPEED = (6 * Math.PI) / 180;
 const LEVEL = 0.8;
 /** 押したままの指をあきらめるまでの秒数。離した知らせが届かない端末で、二度と回らなくならないようにする */
 const HOLD_MAX = 30;
+/** 回り続けている間、onEvery を呼ぶ間隔の秒数（docs/specs/scene-tour-auto.md） */
+const EVERY = 20;
 
 /** 触ったとみなす操作。macOS の Safari は、トラックパッドのピンチをホイールではなく gesture イベントで送る */
 const TOUCHES = [
@@ -25,10 +27,12 @@ const TOUCHES = [
 /**
  * target（window）への操作を見て、触られたら数え直す。
  * 返したもの: step(dt, view, busy)（毎コマ呼ぶ。view = { yaw, pitch } から次の向きを返す。
- * busy の間と、指・マウスのボタンを押したままの間は回らず、終わってから数え直す）
+ * busy の間と、指・マウスのボタンを押したままの間は回らず、終わってから数え直す）。
+ * onEvery は、回り始めてから 20 秒ごとに呼ぶ
  */
-export function createAutoLook(target) {
+export function createAutoLook(target, onEvery = () => {}) {
   let idle = 0;
+  let turned = 0; // 回り始めてから（onEvery を呼んだら、そこから）の秒数
   let held = 0; // 最後の操作からの秒数
   const pressed = new Map(); // pointerId → pointerType
   function touch(e) {
@@ -52,7 +56,15 @@ export function createAutoLook(target) {
       held += dt;
       if (held > HOLD_MAX) pressed.clear();
       idle = busy || pressed.size > 0 ? 0 : idle + dt;
-      if (idle <= WAIT) return view;
+      if (idle <= WAIT) {
+        turned = 0;
+        return view;
+      }
+      turned += dt;
+      if (turned >= EVERY) {
+        turned -= EVERY;
+        onEvery();
+      }
       const k = Math.min(1, (idle - WAIT) / EASE);
       return { yaw: view.yaw + SPEED * k * dt, pitch: view.pitch * LEVEL ** (k * dt) };
     },

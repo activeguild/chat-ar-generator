@@ -47,6 +47,7 @@
 | [announce-text.md](./announce-text.md) | AR ページの内容から、SNS・LINE・メールに貼る告知の文を作ってコピーする（360 度・画像トラッキング） | 確定 |
 | [wide-screen-image.md](./wide-screen-image.md) | 店頭のテレビや会場のスクリーンに出せる、横長 16:9 の告知の画像（PNG）を作る（360 度・画像トラッキング） | 確定 |
 | [sns-story-image.md](./sns-story-image.md) | ストーリーズや縦型の画面に出せる、縦長 9:16 の告知の画像（PNG）を作る（360 度・画像トラッキング） | 確定 |
+| [readable-url.md](./readable-url.md) | ポスター・SNS・横長の画像に入る URL を、日本語のまま読める形で書く（360 度・画像トラッキング） | 確定 |
 | [embed-code.md](./embed-code.md) | AR ページを置いた先の URL から、自分のサイトに埋め込むコード（iframe）を作る | 確定 |
 | [chat-change-summary.md](./chat-change-summary.md) | Claude が書き出し直すたびに、前の内容から変わった所をチャットに出す | 確定 |
 | [next-requests.md](./next-requests.md) | 書き出した後のチャットに、次に頼めること（まだ使っていない機能）を出す | 確定 |
@@ -136,6 +137,7 @@
 | [scene-choice-samples.md](./scene-choice-samples.md) | チャットで背景の景色を選ぶとき、見本の画像を見て選ぶ（360 度） | 確定 |
 | [color-choice-samples.md](./color-choice-samples.md) | チャットで配色を選ぶとき、色の見本を見て選ぶ（360 度・画像トラッキング） | 確定 |
 | [shape-choice-samples.md](./shape-choice-samples.md) | チャットで置く物の形を選ぶとき、形の見本の画像を見て選ぶ（360 度・画像トラッキング） | 確定 |
+| [first-card-shape-samples.md](./first-card-shape-samples.md) | 最初の質問のカードで、浮かべる物の形を見本の絵から選ぶ（360 度・画像トラッキング） | 確定 |
 | [image-tracking-start-trouble.md](./image-tracking-start-trouble.md) | 画像トラッキングを始められないとき、理由に合う案内と次に押せるボタンを出す | 確定 |
 | [lp-season-themes.md](./lp-season-themes.md) | LP の見た目のセットに、お正月・夏祭り・紅葉など季節・行事のものを足す（360 度・画像トラッキング） | 確定 |
 | [look-choice-samples.md](./look-choice-samples.md) | チャットで LP の雰囲気を選ぶとき、見た目のセットの見本を見て選ぶ（360 度・画像トラッキング） | 確定 |
@@ -225,3 +227,4 @@
 | [editor-season-sets.md](./editor-season-sets.md) | 3D の編集画面で、季節・行事を選んで 360 度 AR の景色・演出・音・色をまとめて変える | 確定 |
 | [ar360-link-line.md](./ar360-link-line.md) | 360 度の体験で、置いた物どうしを順に線でつなぐ | 確定 |
 | [info-photo.md](./info-photo.md) | 「押すと出る説明」に、写真を 1 枚付けられるようにする（360 度・画像トラッキング） | 確定 |
+| [scene-tour-auto.md](./scene-tour-auto.md) | 触らないでいる間、景色めぐりを自動で次の景色へ進める（360 度） | 確定 |
